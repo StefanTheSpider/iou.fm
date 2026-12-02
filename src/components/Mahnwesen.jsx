@@ -68,7 +68,8 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
     setBusy(doc.id);
     try {
       const anhaenge = [{ filename: mahnDateiname(doc, m), bytes: await mahnPdf(doc, m) }];
-      if (doc.blobs?.pdf && blobs) anhaenge.push({ filename: pdfDateiname(doc), bytes: await blobs.get(doc.blobs.pdf) });
+      const rRef = doc.blobs?.pdfZugferd || doc.blobs?.pdf;
+      if (rRef && blobs) anhaenge.push({ filename: pdfDateiname(doc), bytes: await blobs.get(rRef) });
       const r = await sendeMail({ to: an, replyTo: data.company?.email, subject: betreff, text, attachments: anhaenge, art: "mahnung" });
       const neu = (doc.mahnungen || []).map((x) => (x.id === m.id ? { ...x, versand: { am: r.at, an, art: "email", id: r.id }, updatedAt: Date.now() } : x));
       saveDoc(aendern(doc, { mahnungen: neu }));

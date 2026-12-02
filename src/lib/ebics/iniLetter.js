@@ -3,6 +3,7 @@
 // Der INI-Brief enthält die öffentlichen Schlüssel-Hashes und wird unterschrieben
 // per Post/Fax an die Bank geschickt, damit sie den Zugang freischaltet.
 import { formatHashBlocks } from "./keys.js";
+import { getEbicsBank, guessEbicsBankId, iniLetterDeadline } from "./banks.js";
 import { toast } from "../toast.js";
 
 function row(label, value) {
@@ -14,6 +15,14 @@ export function buildIniLetterHtml(cfg, keys) {
   const dateStr = now.toLocaleDateString("de-DE", { year: "numeric", month: "long", day: "numeric" });
   const h = keys?.hashes || {};
   const v = keys?.versions || { signature: "A006", authentication: "X002", encryption: "E002" };
+  const bank = getEbicsBank(guessEbicsBankId(cfg));
+  const d = bank?.delivery || {};
+  const deadline = iniLetterDeadline(cfg.iniSentAt);
+  const sendTo = [
+    d.email && `<div><b>E-Mail (Scan):</b> ${d.email}</div>`,
+    d.fax && `<div><b>Fax:</b> ${d.fax}</div>`,
+    d.post && `<div><b>Post:</b> ${d.post}</div>`,
+  ].filter(Boolean).join("") || "<div>Adresse aus den EBICS-Unterlagen Ihrer Bank</div>";
   return `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <title>EBICS INI-Brief</title>
 <style>
@@ -30,14 +39,22 @@ export function buildIniLetterHtml(cfg, keys) {
   .key h3 { margin: 0 0 6px; font-size: 13px; }
   .sign { margin-top: 48px; display: flex; gap: 60px; }
   .sign div { flex: 1; border-top: 1px solid #111; padding-top: 6px; color: #555; }
+  .send { margin: 0 0 18px; padding: 10px 14px; border: 2px solid #111; border-radius: 6px; line-height: 1.6; }
+  .here { color: #b00020; font-weight: 700; }
   .hint { margin-top: 28px; padding: 12px 14px; background: #fff8e1; border: 1px solid #f0d98a; border-radius: 6px; color: #5b4a00; }
   @media print { body { margin: 18mm; } .noprint { display: none; } }
 </style></head><body onload="setTimeout(function(){try{window.print()}catch(e){}},400)">
 <h1>EBICS INI-Brief</h1>
 <p class="sub">Initialisierung der elektronischen Unterschrift · erstellt am ${dateStr}</p>
 
+<div class="send">
+  <div style="font-weight:700;margin-bottom:4px">Unterschrieben zurück an ${bank?.name || "Ihre Bank"}${deadline ? ` – bis spätestens ${deadline.toLocaleDateString("de-DE")}` : " – innerhalb von 10 Kalendertagen nach dem Einreichen"}</div>
+  ${sendTo}
+  <div style="margin-top:6px">Rückmeldung der Bank bitte an (E-Mail/Fax): ______________________________</div>
+</div>
+
 <table>
-  ${row("Bank", cfg.bankName || "Commerzbank")}
+  ${row("Bank", bank?.name || cfg.bankName)}
   ${row("EBICS-Host-ID", cfg.hostId)}
   ${row("Kunden-ID (Partner-ID)", cfg.partnerId)}
   ${row("Teilnehmer-ID (User-ID)", cfg.userId)}
@@ -59,7 +76,7 @@ export function buildIniLetterHtml(cfg, keys) {
 
 <div class="sign">
   <div>Ort, Datum</div>
-  <div>Unterschrift Teilnehmer</div>
+  <div><span class="here">✍ Hier unterschreiben</span> – Teilnehmer bzw. Kontoinhaber/Bevollmächtigter</div>
 </div>
 
 <div class="hint">

@@ -3,6 +3,7 @@ import { toast, toastError } from "../lib/toast.js";
 import { aendern, ARTEN } from "../lib/kreislauf/documents.js";
 import { pdfDateiname } from "../lib/kreislauf/pdfModel.js";
 import { belegPdf, bilderFuerLayout, layoutFuerBeleg, isTauri } from "../lib/kreislauf/pdf.js";
+import { buildEInvoice } from "../lib/einvoice/index.js";
 import { openExternal } from "../lib/openExternal.js";
 import { datevStatus, datevVerbinden, gueltigesToken, datevMandanten, datevBelegHochladen, datevWarteschlange, uploadVermerk } from "../lib/kreislauf/datevOnline.js";
 
@@ -57,9 +58,12 @@ export default function DatevOnline({ data, updateData, canEdit, session, blobs 
             // PDF noch nicht archiviert → jetzt erzeugen und archivieren (wie Knopf „PDF“).
             if (!isTauri()) throw new Error("PDF fehlt; bitte in der installierten App erzeugen.");
             const layout = layoutFuerBeleg(doc, data.layouts);
-            bytes = await belegPdf(doc, { layout, bilder: await bilderFuerLayout(layout, blobs?.get) });
+            // Rechnungen als E-Rechnung (ZUGFeRD), sonst normales PDF.
+            let xml;
+            if (ARTEN[doc.art]?.istRechnung) { try { xml = buildEInvoice(doc, "zugferd-en16931").xml; } catch { xml = undefined; } }
+            bytes = await belegPdf(doc, { layout, bilder: await bilderFuerLayout(layout, blobs?.get), xml });
             ref = await blobs.put(bytes, { mime: "application/pdf", name: pdfDateiname(doc) });
-            doc = aendern(doc, { blobs: { ...(doc.blobs || {}), pdf: ref } });
+            doc = aendern(doc, { blobs: { ...(doc.blobs || {}), [xml ? "pdfZugferd" : "pdf"]: ref } });
           } else bytes = await blobs.get(ref);
           const r = await datevBelegHochladen({ token: t, api: dv.documentsApi || status?.documentsApi, clientId: status?.clientId, mandantId: dv.mandant.id, bytes, filename: pdfDateiname(doc), belegtyp: e.belegtyp });
           saveDoc(aendern(doc, { datevUpload: uploadVermerk(ref, { ok: true, id: r.id }) }));

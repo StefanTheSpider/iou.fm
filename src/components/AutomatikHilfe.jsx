@@ -79,7 +79,7 @@ const ANWENDUNGEN = [
 ];
 
 // Platzhalter-Hilfe im Vorlagen-Editor: Anwendungsfälle zum Einfügen, alle Platzhalter, Billbee-Namen.
-export function PlatzhalterHilfe({ onEinfuegen, kontext = "email" }) {
+export function PlatzhalterHilfe({ onEinfuegen, kontext = "email", anwendungen = ANWENDUNGEN }) {
   const [reiter, setReiter] = useState("faelle");
   const alle = placeholdersFor(kontext);
   const knopf = (x) => <button key={x[0]} className={`btn small ${reiter === x[0] ? "" : "ghost"}`} onClick={() => setReiter(x[0])}>{x[1]}</button>;
@@ -90,7 +90,7 @@ export function PlatzhalterHilfe({ onEinfuegen, kontext = "email" }) {
       <div className="row" style={{ gap: 6, margin: "6px 0" }}>{[["faelle", "Was möchtest du schreiben?"], ["alle", "Alle Platzhalter"], ["billbee", "Von Billbee umsteigen"]].map(knopf)}</div>
       {reiter === "faelle" && (
         <table style={tab}><tbody>
-          {ANWENDUNGEN.map(([wozu, code, ergebnis]) => (
+          {anwendungen.map(([wozu, code, ergebnis]) => (
             <tr key={wozu}>
               <td style={td}>{wozu}</td>
               <td style={td}><code>{code}</code><div className="note">→ {ergebnis}</div></td>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast, toastError } from "../lib/toast.js";
 import FarbFeld from "./FarbFeld.jsx";
+import LayoutTexte from "./LayoutTexte.jsx";
 import { ARTEN, berechne } from "../lib/kreislauf/documents.js";
 import { beispielKontext } from "../lib/kreislauf/placeholders.js";
 import { STILE, STANDARD_LAYOUT, belegZuPdfDaten, layoutFuer } from "../lib/kreislauf/pdfModel.js";
@@ -16,7 +17,7 @@ const SPALTEN = [["nr", "Pos.-Nr."], ["menge", "Menge"], ["einheit", "Einheit"],
 function beispielBeleg(company) {
   const c = beispielKontext();
   const firma = company?.name ? company : c.firma;
-  const doc = { ...c.doc, firma, kunde: c.kunde, texte: { vor: "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}." } };
+  const doc = { ...c.doc, firma, kunde: c.kunde, texte: undefined, bestellung: { quelle: "shopify", nummer: "1001", datum: "2026-11-30T10:00:00Z", zahlart: "PayPal", shop: "mein-shop.myshopify.com", bezahltAm: "2026-11-30T10:05:00Z" } };
   return { ...doc, summen: undefined, positionen: berechne(doc).positionen };
 }
 
@@ -110,12 +111,12 @@ export default function Designer({ data, updateData, blobs, canEdit }) {
           </div>
         </>
       )}
-      {sel && <LayoutEditor layout={sel} save={save} fonts={fonts} canEdit={canEdit} busy={busy} hochladen={hochladen} entfernen={entfernen} alsStandard={alsStandard} data={data} blobs={blobs} />}
+      {sel && <LayoutEditor layout={sel} save={save} fonts={fonts} canEdit={canEdit} busy={busy} hochladen={hochladen} anhangHochladen={anhangHochladen} entfernen={entfernen} alsStandard={alsStandard} data={data} blobs={blobs} saveCompany={(patch) => updateData((d) => ({ ...d, company: { ...(d.company || {}), ...patch, updatedAt: Date.now() } }))} />}
     </div>
   );
 }
 
-function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, entfernen, alsStandard, data, blobs }) {
+function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, anhangHochladen, entfernen, alsStandard, data, blobs, saveCompany }) {
   const l = layoutFuer(layout);
   const dis = !canEdit;
   const num = (k, label, min, max, step = 1) => (
@@ -181,6 +182,8 @@ function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, entfernen
           </div>
         ))}
         {(layout.anhaenge || []).length < 5 && <label className="field"><span>PDF hinzufügen (höchstens 5 MB)</span><input type="file" accept="application/pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; anhangHochladen(f); }} disabled={dis || busy} /></label>}
+
+        <LayoutTexte layout={layout} save={save} dis={dis} company={data.company} saveCompany={saveCompany} />
 
         <h3>Tabelle</h3>
         <div className="toolbar" style={{ flexWrap: "wrap" }}>

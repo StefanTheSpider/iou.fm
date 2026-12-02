@@ -55,6 +55,7 @@ export default function App() {
   const setTab = useCallback((t) => { setTabRaw(t); try { window.scrollTo({ top: 0 }); } catch { /* ignore */ } }, []);
   // Taste „N" = Neue Rechnung (nur außerhalb von Eingabefeldern, ohne Strg/Cmd).
   const neuRef = useRef(null);
+  const neuZeitRef = useRef(0); // Doppelklick-Schutz für „Neue Rechnung"
   useEffect(() => {
     const h = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.key || "").toLowerCase() !== "n") return;
@@ -558,6 +559,9 @@ export default function App() {
   const geheZu = setTab;
   const neueRechnung = (art = "rechnung", kundeId = "") => {
     if (!kreislaufOn) return;
+    const jetzt = Date.now();
+    if (jetzt - neuZeitRef.current < 1500) return; // zweiter Klick eines Doppelklicks legt keinen zweiten Entwurf an
+    neuZeitRef.current = jetzt;
     setAuftrag({ key: Date.now() + Math.random(), typ: "neu", art, kundeId });
     setTab("ar");
   };

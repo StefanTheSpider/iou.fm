@@ -2,6 +2,7 @@ import { useState } from "react";
 import { generateEbicsKeys, openIniLetter, ebicsStatusLabel, EBICS_STATUS, ebicsConfigValid, createEbicsClient } from "../lib/ebics/index.js";
 import { ebicsHttpPost } from "../lib/ebics/transport.js";
 import { exportEbicsKeys, importEbicsKeys } from "../lib/ebics/keyBackup.js";
+import { EBICS_BANKS, getEbicsBank, guessEbicsBankId, applyEbicsBankPreset, iniLetterDeadline, daysLeft } from "../lib/ebics/banks.js";
 
 // Datei-Download (Tauri-WebView blockiert window.open; Blob + <a download> landet in „Downloads").
 function downloadText(filename, text) {
@@ -114,7 +115,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
       const r = await client.sendInitialization();
       const fmt = (x) => `${x.technical || x.httpStatus || "?"}${x.reportText ? " " + x.reportText : ""}`;
       if (r.ok) {
-        setCfg({ status: EBICS_STATUS.INI_SENT });
+        setCfg({ status: EBICS_STATUS.INI_SENT, iniSentAt: new Date().toISOString() });
         setMsg(`INI und HIA wurden an die Bank übermittelt (INI ${fmt(r.ini)}, HIA ${fmt(r.hia)}). Jetzt den INI-Brief drucken, unterschreiben und an die Bank senden – danach schaltet die Bank frei.`);
       } else {
         setErr(`Die Bank hat die Einreichung nicht mit OK quittiert (INI ${fmt(r.ini)}, HIA ${fmt(r.hia)}). Bitte Zugangsdaten/Host-ID prüfen. Hinweis: „bereits initialisiert" kann auch bedeuten, dass die Schlüssel schon eingereicht wurden.`);
@@ -128,7 +129,6 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
       if (!keys) throw new Error("Bitte zuerst die Schlüssel erzeugen.");
       openIniLetter(cfg, keys);
       setMsg("INI-Brief erstellt. Liegt im Ordner Downloads bzw. im neuen Fenster – dort öffnen, drucken, unterschreiben und an die Bank senden.");
-      if (status === EBICS_STATUS.KEYS_GENERATED) setCfg({ status: EBICS_STATUS.INI_SENT });
     } catch (e) { setErr(e.message || "INI-Brief konnte nicht erstellt werden."); }
   }
 
@@ -137,6 +137,16 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
   }
 
   const configReady = ebicsConfigValid(cfg);
+  const bankId = guessEbicsBankId(cfg);
+  const bank = getEbicsBank(bankId);
+  const deadline = iniLetterDeadline(cfg.iniSentAt);
+  const left = daysLeft(deadline);
+  const deadlineText = deadline
+    ? ` Frist: bis ${deadline.toLocaleDateString("de-DE")}${left != null ? (left >= 0 ? ` (noch ${left} Tag${left === 1 ? "" : "e"})` : " – abgelaufen, dann Schlüssel neu erzeugen und neu einreichen") : ""}.`
+    : "";
+  const deliveryLine = bank?.delivery
+    ? [bank.delivery.email && `E-Mail: ${bank.delivery.email}`, bank.delivery.fax && `Fax: ${bank.delivery.fax}`, bank.delivery.post && `Post: ${bank.delivery.post}`].filter(Boolean).join(" · ")
+    : "Adresse aus den EBICS-Unterlagen deiner Bank";
 
   // Aktuelle Etappe (0–4) für Stepper + „nächster Schritt"-Banner aus Status ableiten.
   const currentStep =
@@ -146,10 +156,10 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
     status === EBICS_STATUS.INI_SENT ? 3 :
     status === EBICS_STATUS.ACTIVE ? 4 : 1;
   const NEXT_STEP = [
-    "Trage unten die Zugangsdaten deiner Bank ein (Host-ID, Kunden-ID, Teilnehmer-ID, URL – aus deinem EBICS-Vertrag).",
+    "Wähle deine Bank und tippe die Werte aus dem Brief deiner Bank ab (Host-ID, Kunden-ID, Teilnehmer-ID, URL).",
     "Erzeuge deine EBICS-Schlüssel (Schritt 2). Sichere sie danach gleich mit einem Passwort – so musst du nie neu bei der Bank initialisieren.",
     "Sende INI + HIA elektronisch an die Bank (Schritt 3a). Das bewegt kein Geld – es meldet nur deine Schlüssel an.",
-    "Drucke den INI-Brief, unterschreibe ihn und schicke ihn innerhalb von ca. 10 Tagen an deine Bank (Schritt 3b). Danach prüft die Bank und schaltet frei – das dauert meist einige Werktage.",
+    `Drucke deinen Freischaltungsbrief (INI-Brief), unterschreibe ihn und schicke ihn an ${bank?.name || "deine Bank"}: ${deliveryLine}.${deadlineText} Freischaltung: ${bank?.activation || "meist einige Werktage nach Eingang"}.`,
     "Alles erledigt: die Bankanbindung ist aktiv. Im Lohn- und Erstattungslauf erscheint jetzt der Button »Per EBICS senden«.",
   ];
 
@@ -202,27 +212,44 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
             </ol>
           </details>
 
+          <div style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: "10px 12px", marginBottom: 14 }}>
+            <strong style={{ fontSize: 13 }}>✉️ Zwei Briefe – nicht verwechseln</strong>
+            <ul className="note" style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
+              <li><strong>Brief deiner Bank</strong> (kommt per Post zu dir, heißt z. B. „Bankparameter für die Nutzung EBICS“): enthält Host-ID, Kunden-ID, Teilnehmer-ID, URL und Prüfwerte der Bank. Die tippst du in Schritt 1 ab.</li>
+              <li><strong>Dein Freischaltungsbrief</strong> (INI-Brief): erstellt iou.fm in Schritt 3b mit <em>deinen</em> Schlüsseln. Den kann die Bank nicht für dich drucken – du unterschreibst ihn und schickst ihn zurück. Ohne ihn schaltet keine Bank frei.</li>
+            </ul>
+          </div>
+
           <h3 style={{ margin: "8px 0 4px", fontSize: 14 }}>1 · Zugangsdaten der Bank</h3>
           <p className="note" style={{ marginTop: 0 }}>Diese Werte bekommst du von deiner Bank (EBICS-Vertrag). Sie sind nicht geheim.</p>
           <div className="row">
             <label className="field"><span>Bank</span>
-              <input type="text" value={cfg.bankName || ""} onChange={(e) => setCfg({ bankName: e.target.value })} placeholder="z. B. Commerzbank" /></label>
+              <select value={bankId} onChange={(e) => setCfg(applyEbicsBankPreset(cfg, e.target.value))}>
+                <option value="">– Bank wählen –</option>
+                {EBICS_BANKS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select></label>
             <label className="field"><span>EBICS-Version</span>
               <select value={cfg.version || "H005"} onChange={(e) => setCfg({ version: e.target.value })}>
                 <option value="H005">H005 (EBICS 3.0)</option>
                 <option value="H004">H004 (EBICS 2.5)</option>
               </select></label>
           </div>
+          {bank?.unsupported && (
+            <p className="note" style={{ color: "#e7c982" }}>⚠ {bank.warning}</p>
+          )}
+          {bank && !bank.unsupported && (bank.hostId || bank.url) && (
+            <p className="note" style={{ marginTop: 0 }}>✓ Host-ID und URL für {bank.name} sind vorausgefüllt. Kunden-ID und Teilnehmer-ID stehen in deinem Bankbrief.</p>
+          )}
           <div className="row">
             <label className="field"><span>Host-ID</span>
-              <input type="text" value={cfg.hostId || ""} onChange={(e) => setCfg({ hostId: e.target.value })} placeholder="z. B. COBADEFF" /></label>
+              <input type="text" value={cfg.hostId || ""} onChange={(e) => setCfg({ hostId: e.target.value })} placeholder={bank?.hostHint || "steht im Brief deiner Bank"} /></label>
             <label className="field"><span>Kunden-ID (Partner-ID)</span>
               <input type="text" value={cfg.partnerId || ""} onChange={(e) => setCfg({ partnerId: e.target.value })} placeholder="z. B. K0001234" /></label>
             <label className="field"><span>Teilnehmer-ID (User-ID)</span>
               <input type="text" value={cfg.userId || ""} onChange={(e) => setCfg({ userId: e.target.value })} placeholder="z. B. T0001234" /></label>
           </div>
           <label className="field"><span>EBICS-Server-URL</span>
-            <input type="text" value={cfg.ebicsUrl || ""} onChange={(e) => setCfg({ ebicsUrl: e.target.value })} placeholder="https://ebics.deine-bank.de/ebicsweb/ebicsweb" /></label>
+            <input type="text" value={cfg.ebicsUrl || ""} onChange={(e) => setCfg({ ebicsUrl: e.target.value })} placeholder={bank?.urlHint || "https://… (steht im Brief deiner Bank)"} /></label>
 
           <h3 style={{ margin: "18px 0 4px", fontSize: 14 }}>2 · Schlüssel erzeugen</h3>
           <p className="note" style={{ marginTop: 0 }}>
@@ -270,7 +297,14 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
             ⏱ <strong>Wichtig:</strong> Der unterschriebene INI-Brief muss <strong>innerhalb von ca. 10 Tagen nach dem elektronischen Einreichen (3a)</strong> bei der Bank sein.
             Am schnellsten per E-Mail/Fax. Tipp: 3a und 3b direkt nacheinander erledigen.
           </p>
-          <button className="btn ghost" disabled={!keys} onClick={printIni}>INI-Brief öffnen / drucken</button>
+          <div style={{ border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: "8px 12px", margin: "6px 0 10px", fontSize: 13, lineHeight: 1.55 }}>
+            <strong>Wohin mit dem Brief{bank ? ` (${bank.name})` : ""}?</strong><br />
+            {deliveryLine}
+            {bank?.delivery?.note && <><br /><span className="muted">{bank.delivery.note}</span></>}
+            {deadline && <><br /><strong>Frist:</strong> bis {deadline.toLocaleDateString("de-DE")}{left != null && left >= 0 ? ` (noch ${left} Tag${left === 1 ? "" : "e"})` : ""}</>}
+          </div>
+          <button className="btn ghost" disabled={!keys} onClick={printIni}>Freischaltungsbrief (INI-Brief) öffnen / drucken</button>
+          {status === EBICS_STATUS.KEYS_GENERATED && <p className="note" style={{ marginTop: 6 }}>Tipp: Erst „INI + HIA an die Bank senden“ (3a), dann den Brief drucken – sonst kennt die Bank die Schlüssel auf dem Brief noch nicht.</p>}
 
           <h3 style={{ margin: "18px 0 4px", fontSize: 14 }}>4 · Freischaltung bestätigen</h3>
           <p className="note" style={{ marginTop: 0 }}>

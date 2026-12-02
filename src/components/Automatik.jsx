@@ -379,17 +379,19 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
   const [v, setV] = useState({ ...vorlage });
   const [busy, setBusy] = useState(false);
   const [nummer, setNummer] = useState("");
+  const [sprache, setSprache] = useState("de");
+  const sfx = sprache === "en" ? "En" : "";
   const textRef = useRef(null), betreffRef = useRef(null), zuletzt = useRef("text");
   function einfuegen(code) {
-    const feld = zuletzt.current === "betreff" ? "betreff" : "text";
-    const el = (feld === "betreff" ? betreffRef : textRef).current;
+    const feld = (zuletzt.current === "betreff" ? "betreff" : "text") + sfx;
+    const el = (zuletzt.current === "betreff" ? betreffRef : textRef).current;
     const alt = v[feld] || "";
     const a = el && typeof el.selectionStart === "number" ? el.selectionStart : alt.length;
     const e = el && typeof el.selectionEnd === "number" ? el.selectionEnd : alt.length;
     setV({ ...v, [feld]: alt.slice(0, a) + code + alt.slice(e) });
     requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(a + code.length, a + code.length); } });
   }
-  const pruef = useMemo(() => [...(validateTemplate(v.betreff || "", "email").errors || []), ...(validateTemplate(v.text || "", "email").errors || [])], [v.betreff, v.text]);
+  const pruef = useMemo(() => [v.betreff, v.text, v.betreffEn, v.textEn].flatMap((x) => validateTemplate(x || "", "email").errors || []), [v.betreff, v.text, v.betreffEn, v.textEn]);
   const an = data.company?.email || data.mailKonto?.email || "";
   const fehlerText = (e) => (typeof e === "string" ? e : e.message || e.text || JSON.stringify(e));
 
@@ -413,8 +415,15 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
         <button className="btn small" disabled={!v.name?.trim() || pruef.length > 0} onClick={() => onSave(v)}>Speichern</button>
       </div>
       <label className="field"><span>Name (nur für dich)</span><input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
-      <label className="field"><span>Betreff</span><input ref={betreffRef} onFocus={() => { zuletzt.current = "betreff"; }} value={v.betreff} onChange={(e) => setV({ ...v, betreff: e.target.value })} /></label>
-      <label className="field"><span>Text</span><textarea ref={textRef} onFocus={() => { zuletzt.current = "text"; }} rows={10} value={v.text} onChange={(e) => setV({ ...v, text: e.target.value })} /></label>
+      <label className="field"><span>Bemerkung (nur für dich)</span><input value={v.bemerkung || ""} onChange={(e) => setV({ ...v, bemerkung: e.target.value })} placeholder="z. B. für Vorkasse-Reisen" /></label>
+      <div className="toolbar" style={{ gap: 6 }}>
+        <button className={`btn small ${sprache === "de" ? "" : "ghost"}`} onClick={() => setSprache("de")}>Deutsch</button>
+        <button className={`btn small ${sprache === "en" ? "" : "ghost"}`} onClick={() => setSprache("en")}>Englisch{v.textEn ? " ✓" : ""}</button>
+        <span className="note">{sprache === "en" ? "Geht an Kunden mit englischer Rechnung bzw. Sprache Englisch. Leer = deutsche Fassung." : "Standard-Fassung"}</span>
+      </div>
+      <label className="field"><span>Betreff{sprache === "en" ? " (Englisch)" : ""}</span><input ref={betreffRef} onFocus={() => { zuletzt.current = "betreff"; }} value={v["betreff" + sfx] || ""} onChange={(e) => setV({ ...v, ["betreff" + sfx]: e.target.value })} /></label>
+      <label className="field"><span>Text{sprache === "en" ? " (Englisch)" : ""}</span><textarea ref={textRef} onFocus={() => { zuletzt.current = "text"; }} rows={10} value={v["text" + sfx] || ""} onChange={(e) => setV({ ...v, ["text" + sfx]: e.target.value })} /></label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!v.istHtml} onChange={(e) => setV({ ...v, istHtml: e.target.checked })} />Text ist HTML (für gestaltete Mails, wie „Ist HTML Code“ in Billbee)</label>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={v.anhang === "beleg"} onChange={(e) => setV({ ...v, anhang: e.target.checked ? "beleg" : "" })} />Rechnung bzw. Gutschrift als Anhang mitschicken</label>
       {pruef.length > 0 && <ul style={{ color: "var(--red)" }}>{pruef.map((f, i) => <li key={i}>{fehlerText(f)}</li>)}</ul>}
       <PlatzhalterHilfe onEinfuegen={einfuegen} />

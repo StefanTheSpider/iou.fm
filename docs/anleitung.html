@@ -164,6 +164,7 @@
   <p>Nur sichtbar, wenn ein Admin unter <strong>Einstellungen → Stammdaten → Module</strong> „Angebote &amp; Rechnungen schreiben" aktiviert. Dann erscheinen in der Seitenleiste unter <strong>Verkaufen</strong> die Bereiche <strong>Rechnungen &amp; Angebote</strong>, <strong>Zahlungseingänge</strong> (Kontoauszug zuordnen), <strong>Mahnungen</strong>, <strong>Kunden</strong> und <strong>Leistungen &amp; Artikel</strong>. Was du nur einmal einstellst, liegt unter <strong>Einstellungen</strong>: <strong>Firma, Steuer &amp; Nummern</strong>, <strong>Rechnungs-Layout</strong>, <strong>Automatik (Regeln)</strong> und <strong>DATEV</strong>.</p>
   <p><strong>Einrichtung:</strong> Solange noch etwas fehlt, zeigt die <strong>Startseite</strong> die Kachel <strong>„Einrichtung: noch … Schritte"</strong> mit Fortschrittsbalken: Firma &amp; Steuer, Bankverbindung, Rechnungs-Layout und (optional) Wenn-Dann-Regeln. Ein Klick auf einen Schritt bringt dich direkt an die richtige Stelle. Ist alles erledigt, verschwindet die Kachel. Steuer und Kleinunternehmer stellst du unter <strong>Einstellungen → Firma, Steuer &amp; Nummern</strong> ein, das Layout unter <strong>Rechnungs-Layout</strong>, die Regeln unter <strong>Automatik (Regeln)</strong>.</p>
   <p><strong>Neue Rechnung schreiben:</strong> Grünen Knopf <strong>„+ Neue Rechnung"</strong> klicken (oder Taste <strong>N</strong>). Ein Angebot legst du in <strong>Rechnungen &amp; Angebote</strong> mit „+ Angebot" an, oder auf der Startseite über „+ Angebot".</p>
+  <p><strong>Entwurf löschen:</strong> Solange eine Rechnung oder ein Angebot noch nicht festgeschrieben ist, kannst du sie löschen: im Editor über <strong>„Entwurf löschen"</strong> oder in der Liste über <strong>„Löschen"</strong> neben dem Entwurf. Mehrere Entwürfe markierst du mit dem Häkchen vorne und löschst sie mit <strong>„Markierte löschen"</strong>. Vor dem Löschen fragt die App kurz nach. Einen <strong>leeren Entwurf</strong> (ohne Kunde und ohne Positionen) musst du gar nicht löschen: Verlässt du ihn, verschwindet er von selbst. Festgeschriebene Rechnungen kann man nicht löschen, nur stornieren. So verlangen es die Regeln für ordnungsgemäße Buchführung (GoBD).</p>
   <h3>Einmal einrichten (Bereich „Firma, Steuer &amp; Nummern")</h3>
   <ol>
   <li>Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".</li>
@@ -188,7 +189,7 @@
   <li><strong>Festschreiben</strong> prüft die Pflichtangaben nach § 14 UStG und vergibt die nächste Nummer. Die Nummer kommt zentral, damit sie auch bei mehreren Geräten lückenlos bleibt. Dafür brauchst du Internet.</li>
   <li>Danach ist der Beleg <strong>unveränderbar</strong> (GoBD). Fehler korrigierst du mit <strong>Stornieren</strong>: Es entsteht eine Stornorechnung mit eigener Nummer, danach schreibst du eine neue Rechnung.</li>
   <li><strong>XML herunterladen</strong> erzeugt die E-Rechnung als XRechnung (CII oder UBL) oder ZUGFeRD-XML (Profil EN 16931). Fehlt etwas, sagt die App genau, was.</li>
-  <li><strong>PDF</strong> lädt den Beleg als gestaltetes PDF herunter. Beim ersten Mal wird es erzeugt und verschlüsselt archiviert; danach bekommst du immer genau dieselbe Datei. Vor dem Festschreiben heißt der Knopf <strong>PDF-Entwurf</strong> (mit „Entwurf" im Titel).</li>
+  <li><strong>E-Rechnung (PDF)</strong> lädt die Rechnung als ZUGFeRD-PDF herunter: ein normales PDF zum Lesen, in dem die E-Rechnung als XML steckt. Das ist jetzt der Standard für jede Rechnung. Nur wenn für den Kunden „nur PDF (keine E-Rechnung)“ eingestellt ist oder noch Pflichtangaben fehlen, heißt der Knopf <strong>PDF</strong> und lädt ein einfaches PDF. Die Datei wird beim ersten Mal erzeugt und verschlüsselt archiviert; danach bekommst du immer genau dieselbe Datei. Vor dem Festschreiben heißt der Knopf <strong>PDF-Entwurf</strong> (mit „Entwurf" im Titel).</li>
   <li><strong>Offiziell prüfen (KoSIT)</strong> schickt die E-Rechnung an den amtlichen Prüfdienst der KoSIT. Du siehst „annehmbar“ oder die genauen Fehler und Hinweise. Die Rechnung wird dabei nicht gespeichert.</li>
   <li><strong>ZUGFeRD-PDF herunterladen</strong> (Format „ZUGFeRD 2 / Factur-X" wählen) erzeugt ein PDF/A-3, in dem die E-Rechnung als XML steckt. Der Kunde kann es lesen und seine Software kann es automatisch verarbeiten.</li>
   </ol>
@@ -202,6 +203,34 @@
   <li><strong>Feste Anhänge</strong>: Lade PDFs wie AGB, Widerrufsbelehrung oder den Sicherungsschein für Pauschalreisen hoch. Mit Haken bei <strong>mit E-Mail senden</strong> gehen sie bei jeder automatischen E-Mail mit einem Beleg in diesem Layout mit. So kannst du z. B. ein Layout „Reise“ mit Sicherungsschein und ein Layout „Tickets“ ohne anlegen.</li>
   </ol>
   <p>Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fensterumschlag passt. Pflichtangaben wie Steuernummer, Rechnungsdatum und Leistungszeitraum druckt die App immer mit. PDFs erzeugt nur die installierte App (Mac/Windows), nicht die Browser-Version.</p>
+  <h3>Texte auf der Rechnung festlegen (Bereich „Rechnungs-Layout“ → „Texte auf dem Beleg“)</h3>
+  <p>Ich möchte eigene Texte auf meinen Rechnungen, z. B. mit der Shopify-Bestellnummer → öffne <strong>Einstellungen → Rechnungs-Layout</strong>, wähle das Layout und scrolle zu <strong>Texte auf dem Beleg</strong>.</p>
+  <ol>
+  <li>Wähle bei <strong>Texte für</strong> die Belegart: <strong>Alle Belege</strong> gilt als Grundlage, <strong>Rechnung</strong>, <strong>Angebot</strong>, <strong>Auftragsbestätigung</strong>, <strong>Gutschrift</strong> oder <strong>Stornorechnung</strong> nur für diese Art. Ein leeres Feld nimmt den Text von „Alle Belege“, ist auch der leer, den Standardtext. Den siehst du grau im leeren Feld.</li>
+  <li>Wähle <strong>Sprache</strong>: Deutsch oder Englisch. Englische Rechnungen (Kunde oder Regel auf Englisch) nehmen die englischen Texte.</li>
+  <li>Fülle die Felder, alle mit Platzhaltern. Ein Klick auf einen Platzhalter oder ein Beispiel in der Hilfe darunter setzt ihn an die Stelle, an der der Cursor steht. Tippfehler zeigt die App sofort an.
+    <ul>
+    <li><strong>Überschrift</strong> (statt „Rechnung“) und <strong>Betreffzeile</strong>, z. B. <code>Ihre Bestellung #{Bestellung.Nummer}</code>.</li>
+    <li><strong>Text über der Positionstabelle</strong> und <strong>Text unter der Tabelle</strong>, z. B. <code>vielen Dank für Ihre Bestellung {Bestellung.Nummer} vom {Bestellung.Datum}.</code></li>
+    <li><strong>Zusätzliche Zeilen im Infoblock</strong> rechts oben, je Zeile <code>Bezeichnung: Wert</code>, z. B. <code>Bestellung: {Bestellung.Nummer}</code>. Leere Werte lässt die App weg.</li>
+    <li><strong>Fußbereich Spalte 1 bis 4</strong>: deine eigene Fußzeile in bis zu vier Spalten. Sobald eine Spalte gefüllt ist, ersetzt sie die automatische Fußzeile.</li>
+    <li><strong>Dateiname des PDFs</strong>, z. B. <code>Rechnung_{Beleg.Nummer}_{Kunde.Name}</code>. Er gilt für das PDF und den Mail-Anhang.</li>
+    </ul></li>
+  <li><strong>Hinweistexte je Zahlart</strong>: Klicke <strong>+ Hinweistext für eine Zahlart</strong>, trage bei <strong>Zahlart enthält …</strong> z. B. <code>PayPal</code> ein und als Text „Der Betrag wurde bereits per PayPal bezahlt.“ Leer lassen heißt: immer drucken.</li>
+  <li><strong>Steuerhinweise anpassen</strong>: Hier ersetzt du den Pflichthinweis je Steuerfall, z. B. für Kleinunternehmer, innergemeinschaftliche Lieferung oder Reverse Charge, durch deinen eigenen Wortlaut.</li>
+  <li><strong>Zahlarten umbenennen</strong>: Aus <code>paypal</code> oder <code>manual</code> wird z. B. „PayPal“ oder „Vorkasse“. Dieser Name erscheint überall, wo <code>{Zahlung.Art}</code> steht.</li>
+  <li>Die Vorschau rechts zeigt sofort eine Beispielrechnung mit deinen Texten.</li>
+  </ol>
+  <p>Beim <strong>Festschreiben</strong> werden alle Texte fertig ausgefüllt mit der Rechnung gespeichert. Änderst du später das Layout, bleiben alte Rechnungen genau so, wie sie verschickt wurden.</p>
+  <h3>Verschiedene Layouts für verschiedene Fälle</h3>
+  <ul>
+  <li>Lege für jeden Fall ein eigenes Layout an (<strong>+ Neues Layout</strong>), z. B. „Reise“, „Tickets“, „Englisch“.</li>
+  <li>In einer Rechnung wählst du das Layout oben im Editor unter <strong>Layout</strong>. Dabei übernimmt die Rechnung die Texte dieses Layouts.</li>
+  <li>Automatisch geht es über die <strong>Automatik</strong>: Im Schritt <strong>Beleg erstellen</strong> wählst du je Regel das Layout, z. B. „Wenn Artikel enthält ‚Reise‘, dann Layout ‚Reise‘“.</li>
+  </ul>
+  <h3>Nur noch E-Rechnungen</h3>
+  <p>Ab 2025 müssen Firmen E-Rechnungen empfangen können, ab 2027 müssen Firmen mit mehr als 800.000 € Umsatz sie auch an Firmenkunden schicken. iou.fm erzeugt deshalb jede Rechnung standardmäßig als <strong>ZUGFeRD-PDF</strong>: Für Menschen ein normales PDF, für Buchhaltungsprogramme steckt die E-Rechnung als XML darin. Behörden mit Leitweg-ID bekommen eine <strong>XRechnung</strong>. Deine Texte (Einleitung, Zahlart-Hinweise, Schlusstext) stehen auch in der E-Rechnung, die Shopify-Bestellnummer als Bestellreferenz. Für Privatkunden ist das ZUGFeRD-PDF ganz normal lesbar.</p>
+
   <h3>Bankkonto verbinden (Bereich „Zahlungsabgleich", nur installierte App)</h3>
   <ol>
   <li>Klicke oben im <strong>Zahlungsabgleich</strong> einmalig <strong>Bankanbindung einrichten</strong>.</li>
@@ -238,8 +267,8 @@
   <li><strong>Rechnungsnummer in Shopify</strong>: Der Schritt speichert Rechnungsnummer und -datum an der Shopify-Bestellung (unter Metafelder). Dafür braucht iou.fm in Shopify das Recht „Bestellungen bearbeiten“. Fehlt es, steht im Protokoll, dass du Shopify neu verbinden sollst.</li>
   <li><strong>Andere Adresse benachrichtigen</strong>: Meldet Bestellnummer, Rechnungsnummer und Beträge an eine Internetadresse, z. B. an Zapier oder dein eigenes System. Erlaubt sind nur https-Adressen.</li>
   <li><strong>Exportieren und Importieren</strong>: Unter <strong>Meine Regeln</strong> speicherst du alle Regeln samt eigenen Vorlagen als Datei. Importierte Regeln sind zuerst ausgeschaltet.</li>
-  <li><strong>Rechnungsformat</strong>: Bei <strong>passend zum Kunden</strong> bekommen Behörden mit Leitweg-ID eine XRechnung, Firmen eine ZUGFeRD-Rechnung und Privatkunden ein PDF. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.</li>
-  <li><strong>E-Mail-Vorlagen</strong>: Unter <strong>E-Mail-Vorlagen → Bearbeiten &amp; testen</strong> änderst du Betreff und Text mit Platzhaltern wie <code>{Bestellung.Nummer}</code>. <strong>Test-E-Mail senden</strong> schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.</li>
+  <li><strong>Rechnungsformat</strong>: Bei <strong>E-Rechnung passend zum Kunden</strong> bekommen Behörden mit Leitweg-ID eine XRechnung, alle anderen eine ZUGFeRD-Rechnung (PDF mit eingebetteter E-Rechnung). Ein reines PDF ohne E-Rechnung gibt es nur, wenn du <strong>nur PDF (keine E-Rechnung)</strong> wählst. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.</li>
+  <li><strong>E-Mail-Vorlagen</strong>: Unter <strong>E-Mail-Vorlagen → Bearbeiten &amp; testen</strong> änderst du Betreff und Text mit Platzhaltern wie <code>{Bestellung.Nummer}</code>. Mit <strong>Deutsch / Englisch</strong> schreibst du eine englische Fassung derselben Vorlage; Kunden mit Sprache Englisch bekommen automatisch die englische. Hakst du <strong>Text ist HTML</strong> an, geht die Mail als HTML (mit einer Textfassung für einfache Mailprogramme). Unter <strong>Bemerkung</strong> notierst du, wofür die Vorlage ist. <strong>Test-E-Mail senden</strong> schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.</li>
   <li>Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.</li>
   <li><strong>Was ist passiert?</strong> zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".</li>
   <li>Erstellte Rechnungen und Mahnungen holt die App automatisch ab, sobald sie geöffnet ist, egal in welchem Bereich du bist. Sie erscheinen festgeschrieben in <strong>Angebote &amp; Rechnungen</strong> und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.</li>
@@ -284,10 +313,10 @@
   <li>Damit baust du „Sonderfall zuerst, Normalfall danach“:</li>
   </ul>
   <table class="ph"><thead><tr><th>Platz</th><th>Regel</th><th>Bedingung</th><th>Stopp</th></tr></thead><tbody>
-  <tr><td>1</td><td>Firmenkunden: E-Rechnung</td><td>Kundenart ist Firmenkunde</td><td>✓</td></tr>
-  <tr><td>2</td><td>Alle anderen: PDF-Rechnung</td><td>(keine)</td><td></td></tr>
+  <tr><td>1</td><td>Firmenkunden: Layout „Firma“, netto</td><td>Kundenart ist Firmenkunde</td><td>✓</td></tr>
+  <tr><td>2</td><td>Alle anderen: Layout „Privat“</td><td>(keine)</td><td></td></tr>
   </tbody></table>
-  <p>Eine Firma bekommt nur die E-Rechnung aus Regel 1. Regel 2 läuft für sie nicht. Alle anderen Kunden bekommen die PDF-Rechnung aus Regel 2.</p>
+  <p>Eine Firma bekommt nur die Rechnung im Layout „Firma“ aus Regel 1. Regel 2 läuft für sie nicht. Alle anderen Kunden bekommen die Rechnung im Layout „Privat“ aus Regel 2. Beide sind E-Rechnungen (ZUGFeRD).</p>
   <ul>
   <li><strong>Doppelt passiert nichts</strong>: Jede Bestellung bekommt höchstens eine Rechnung, auch wenn zwei Regeln „Rechnung erstellen“ enthalten oder Shopify eine Meldung zweimal schickt. Die zweite Regel überspringt den Schritt mit „gibt es schon“ und macht mit ihren übrigen Schritten weiter.</li>
   <li><strong>Eine Rechnung löst neue Regeln aus</strong>: Erstellt eine Regel eine Rechnung, laufen danach die Regeln mit dem Auslöser <strong>Rechnung erstellt</strong> (z. B. „Kopie an Buchhaltung“). So musst du die Buchhaltungs-Kopie nicht in jede Regel einbauen.</li>
@@ -325,6 +354,7 @@
   <p><strong>Wo welcher Platzhalter geht</strong>: In <strong>E-Mail-Vorlagen</strong> und <strong>Texten auf dem Beleg</strong> gehen alle. In <strong>Dateinamen</strong> nur kurze Werte wie Nummer, Datum, Name. In <strong>Mahn-Texten</strong> zusätzlich <code>{Mahnung.…}</code>, z. B. <code>{Mahnung.Frist}</code>. In <strong>Nummernkreisen</strong> nur <code>{JJJJ}</code>, <code>{MM}</code>, <code>{Zähler:5}</code> und Ähnliche.</p>
   <p><strong>Tippfehler?</strong> Der Editor unterstreicht unbekannte Platzhalter und schlägt den richtigen vor. Groß- und Kleinschreibung ist egal.</p>
   <h4>Billbee-Platzhalter, die iou.fm versteht</h4>
+  <p>Du kannst Texte aus Billbee 1:1 hineinkopieren. Auch Billbee-Bereiche wie <code>{DiscountAvailable}…{/DiscountAvailable}</code>, <code>{TrackingNumberAvailable}…{/TrackingNumberAvailable}</code> und die Schleife <code>{SoldArticlesLoop}…{/SoldArticlesLoop}</code> (mit <code>{Title}</code>, <code>{Quantity}</code>, <code>{TotalPrice}</code>) funktionieren, ebenso Datumsformate wie <code>{OrderDate:dd.MM.yyyy}</code> und <code>{InvoiceDate+14d}</code> sowie <code>{TotalSumNoCurrency}</code>.</p>
   <table class="ph"><thead><tr><th>Billbee</th><th>iou.fm</th></tr></thead><tbody>
   <tr><td><code>{OrderRef}</code></td><td><code>{Bestellung.Nummer}</code></td></tr>
   <tr><td><code>{OrderNumber}</code></td><td><code>{Bestellung.Nummer}</code></td></tr>
@@ -332,10 +362,36 @@
   <tr><td><code>{OrderDate}</code></td><td><code>{Bestellung.Datum}</code></td></tr>
   <tr><td><code>{ShopName}</code></td><td><code>{Bestellung.Shop}</code></td></tr>
   <tr><td><code>{PaymentMethod}</code></td><td><code>{Bestellung.Zahlart}</code></td></tr>
+  <tr><td><code>{PayBy}</code></td><td><code>{Bestellung.Zahlart}</code></td></tr>
   <tr><td><code>{SoldArticles}</code></td><td><code>{Bestellung.Artikel}</code></td></tr>
   <tr><td><code>{SoldArticlesWithoutSku}</code></td><td><code>{Bestellung.Artikel}</code></td></tr>
+  <tr><td><code>{SoldArticlesWithPrices}</code></td><td><code>{Bestellung.ArtikelMitPreis}</code></td></tr>
+  <tr><td><code>{SoldArticlesWithPricesMultiLine}</code></td><td><code>{Bestellung.ArtikelMitPreisZeilen}</code></td></tr>
+  <tr><td><code>{SoldArticlesSkuOnly}</code></td><td><code>{Bestellung.ArtikelSku}</code></td></tr>
+  <tr><td><code>{SoldArticlesSkuOnlyMultiline}</code></td><td><code>{Bestellung.ArtikelSku}</code></td></tr>
+  <tr><td><code>{SoldArticlesSkuOnlyWithoutAmount}</code></td><td><code>{Bestellung.ArtikelSku}</code></td></tr>
+  <tr><td><code>{OrderArticleCount}</code></td><td><code>{Bestellung.ArtikelAnzahl}</code></td></tr>
+  <tr><td><code>{ShipCost}</code></td><td><code>{Bestellung.Versandkosten}</code></td></tr>
+  <tr><td><code>{PayDate}</code></td><td><code>{Bestellung.Zahldatum}</code></td></tr>
+  <tr><td><code>{ShipDate}</code></td><td><code>{Bestellung.Versanddatum}</code></td></tr>
+  <tr><td><code>{TrackingNumber}</code></td><td><code>{Bestellung.Sendungsnummer}</code></td></tr>
+  <tr><td><code>{LatestTrackingNumber}</code></td><td><code>{Bestellung.Sendungsnummer}</code></td></tr>
+  <tr><td><code>{TrackingLink}</code></td><td><code>{Bestellung.TrackingLink}</code></td></tr>
+  <tr><td><code>{LatestTrackingLink}</code></td><td><code>{Bestellung.TrackingLink}</code></td></tr>
+  <tr><td><code>{CarrierName}</code></td><td><code>{Bestellung.Versanddienstleister}</code></td></tr>
+  <tr><td><code>{ShippingProviderName}</code></td><td><code>{Bestellung.Versanddienstleister}</code></td></tr>
+  <tr><td><code>{PrivateNote}</code></td><td><code>{Bestellung.Notiz}</code></td></tr>
+  <tr><td><code>{OrderId}</code></td><td><code>{Bestellung.Id}</code></td></tr>
+  <tr><td><code>{Platform}</code></td><td><code>{Bestellung.Plattform}</code></td></tr>
+  <tr><td><code>{DistributionCountry}</code></td><td><code>{Bestellung.Land}</code></td></tr>
+  <tr><td><code>{Tags}</code></td><td><code>{Bestellung.Tags}</code></td></tr>
   <tr><td><code>{InvoiceNumber}</code></td><td><code>{Beleg.Nummer}</code></td></tr>
   <tr><td><code>{InvoiceDate}</code></td><td><code>{Beleg.Datum}</code></td></tr>
+  <tr><td><code>{DocType}</code></td><td><code>{Beleg.Art}</code></td></tr>
+  <tr><td><code>{InvoiceOrCreditNote}</code></td><td><code>{Beleg.Art}</code></td></tr>
+  <tr><td><code>{OfferNumber}</code></td><td><code>{Beleg.Angebotsnummer}</code></td></tr>
+  <tr><td><code>{OrderCommitNumber}</code></td><td><code>{Beleg.Auftragsnummer}</code></td></tr>
+  <tr><td><code>{EmployeeName}</code></td><td><code>{Beleg.Bearbeiter}</code></td></tr>
   <tr><td><code>{BuyerFirstname}</code></td><td><code>{Kunde.Vorname}</code></td></tr>
   <tr><td><code>{InvoiceFirstname}</code></td><td><code>{Kunde.Vorname}</code></td></tr>
   <tr><td><code>{DeliveryFirstname}</code></td><td><code>{Kunde.Vorname}</code></td></tr>
@@ -343,19 +399,66 @@
   <tr><td><code>{InvoiceLastname}</code></td><td><code>{Kunde.Nachname}</code></td></tr>
   <tr><td><code>{DeliveryLastname}</code></td><td><code>{Kunde.Nachname}</code></td></tr>
   <tr><td><code>{BuyerName}</code></td><td><code>{Kunde.Name}</code></td></tr>
+  <tr><td><code>{UserName}</code></td><td><code>{Kunde.Name}</code></td></tr>
+  <tr><td><code>{BuyerNickname}</code></td><td><code>{Kunde.Name}</code></td></tr>
   <tr><td><code>{BuyerCompany}</code></td><td><code>{Kunde.Firma}</code></td></tr>
   <tr><td><code>{InvoiceCompany}</code></td><td><code>{Kunde.Firma}</code></td></tr>
+  <tr><td><code>{Company}</code></td><td><code>{Kunde.Firma}</code></td></tr>
+  <tr><td><code>{CompanyOrBuyerName}</code></td><td><code>{Kunde.FirmaOderName}</code></td></tr>
+  <tr><td><code>{CustomerNumber}</code></td><td><code>{Kunde.Nummer}</code></td></tr>
   <tr><td><code>{BuyerEmail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
   <tr><td><code>{BuyerMail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{Email}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{DefaultEmail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{CommercialEmail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{StatusUpdatesEmail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{Phone1}</code></td><td><code>{Kunde.Telefon}</code></td></tr>
+  <tr><td><code>{OrderPhone1}</code></td><td><code>{Kunde.Telefon}</code></td></tr>
+  <tr><td><code>{OrderOrCustomerPhone1}</code></td><td><code>{Kunde.Telefon}</code></td></tr>
+  <tr><td><code>{VatId}</code></td><td><code>{Kunde.UStId}</code></td></tr>
+  <tr><td><code>{CustomerVatId}</code></td><td><code>{Kunde.UStId}</code></td></tr>
   <tr><td><code>{DeliveryTitle}</code></td><td><code>{Kunde.Titel}</code></td></tr>
   <tr><td><code>{InvoiceTitle}</code></td><td><code>{Kunde.Titel}</code></td></tr>
+  <tr><td><code>{InvoiceSalutation}</code></td><td><code>{Kunde.Anrede}</code></td></tr>
+  <tr><td><code>{DeliverySalutation}</code></td><td><code>{Kunde.Anrede}</code></td></tr>
+  <tr><td><code>{InvoiceFormalSalutation}</code></td><td><code>{Kunde.AnredeFoermlich}</code></td></tr>
+  <tr><td><code>{DeliveryFormalSalutation}</code></td><td><code>{Kunde.AnredeFoermlich}</code></td></tr>
+  <tr><td><code>{InvoiceAddress}</code></td><td><code>{Adresse.Rechnung}</code></td></tr>
+  <tr><td><code>{InvoiceFullStreet}</code></td><td><code>{Adresse.Rechnung.Strasse}</code></td></tr>
+  <tr><td><code>{InvoiceStreet}</code></td><td><code>{Adresse.Rechnung.Strasse}</code></td></tr>
+  <tr><td><code>{InvoiceZip}</code></td><td><code>{Adresse.Rechnung.PLZ}</code></td></tr>
+  <tr><td><code>{InvoiceCity}</code></td><td><code>{Adresse.Rechnung.Ort}</code></td></tr>
+  <tr><td><code>{InvoiceCountry}</code></td><td><code>{Adresse.Rechnung.Land}</code></td></tr>
+  <tr><td><code>{DeliveryAddress}</code></td><td><code>{Adresse.Lieferung}</code></td></tr>
+  <tr><td><code>{DeliveryFullStreet}</code></td><td><code>{Adresse.Lieferung.Strasse}</code></td></tr>
+  <tr><td><code>{DeliveryStreet}</code></td><td><code>{Adresse.Lieferung.Strasse}</code></td></tr>
+  <tr><td><code>{DeliveryZip}</code></td><td><code>{Adresse.Lieferung.PLZ}</code></td></tr>
+  <tr><td><code>{DeliveryCity}</code></td><td><code>{Adresse.Lieferung.Ort}</code></td></tr>
+  <tr><td><code>{DeliveryCountry}</code></td><td><code>{Adresse.Lieferung.Land}</code></td></tr>
+  <tr><td><code>{DeliveryName}</code></td><td><code>{Adresse.Lieferung.Name}</code></td></tr>
+  <tr><td><code>{MerchantVatId}</code></td><td><code>{Firma.UStId}</code></td></tr>
   <tr><td><code>{OrderTotal}</code></td><td><code>{Betrag.Brutto}</code></td></tr>
   <tr><td><code>{TotalCost}</code></td><td><code>{Betrag.Brutto}</code></td></tr>
+  <tr><td><code>{TotalSum}</code></td><td><code>{Betrag.Brutto}</code></td></tr>
   <tr><td><code>{OrderNetAmount}</code></td><td><code>{Betrag.Netto}</code></td></tr>
+  <tr><td><code>{OrderVatAmount}</code></td><td><code>{Betrag.Steuer}</code></td></tr>
+  <tr><td><code>{DiscountValue}</code></td><td><code>{Betrag.Rabatt}</code></td></tr>
   <tr><td><code>{PaidAmount}</code></td><td><code>{Betrag.Bezahlt}</code></td></tr>
+  <tr><td><code>{PaidSum}</code></td><td><code>{Betrag.Bezahlt}</code></td></tr>
   <tr><td><code>{OpenAmount}</code></td><td><code>{Betrag.Offen}</code></td></tr>
+  <tr><td><code>{UnpaidSum}</code></td><td><code>{Betrag.Offen}</code></td></tr>
+  <tr><td><code>{PaymentTypeName}</code></td><td><code>{Zahlung.Art}</code></td></tr>
+  <tr><td><code>{PaymentDueDays}</code></td><td><code>{Zahlung.ZielTage}</code></td></tr>
   <tr><td><code>{PaymentDueDate}</code></td><td><code>{Zahlung.Faellig}</code></td></tr>
   <tr><td><code>{CurrentDate}</code></td><td><code>{Heute}</code></td></tr>
+  <tr><td><code>{Title}</code></td><td><code>{Pos.Bezeichnung}</code></td></tr>
+  <tr><td><code>{Quantity}</code></td><td><code>{Pos.Menge}</code></td></tr>
+  <tr><td><code>{SinglePrice}</code></td><td><code>{Pos.Einzelpreis}</code></td></tr>
+  <tr><td><code>{Price}</code></td><td><code>{Pos.Einzelpreis}</code></td></tr>
+  <tr><td><code>{TotalPrice}</code></td><td><code>{Pos.Gesamt}</code></td></tr>
+  <tr><td><code>{SKU}</code></td><td><code>{Pos.ArtikelNr}</code></td></tr>
+  <tr><td><code>{Index}</code></td><td><code>{Pos.Nr}</code></td></tr>
+  <tr><td><code>{InvoiceText}</code></td><td><code>{Pos.Langtext}</code></td></tr>
   </tbody></table>
   <p>Nicht übernommen werden Billbee-Platzhalter für Sendungsnummern, Lager und Lieferscheine, weil iou.fm diese Bereiche nicht hat.</p>
   <h3>Alle Platzhalter zum Nachschlagen</h3>
@@ -414,6 +517,8 @@
   <tr><td><code>{Adresse.Lieferung.Strasse}</code></td><td>Straße der Liefer-/Baustellenadresse</td><td>Gartenweg 5</td></tr>
   <tr><td><code>{Adresse.Lieferung.PLZ}</code></td><td>PLZ der Liefer-/Baustellenadresse</td><td>20095</td></tr>
   <tr><td><code>{Adresse.Lieferung.Ort}</code></td><td>Ort der Liefer-/Baustellenadresse</td><td>Hamburg</td></tr>
+  <tr><td><code>{Adresse.Lieferung.Land}</code></td><td>Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse</td><td>DE</td></tr>
+  <tr><td><code>{Adresse.Lieferung.Name}</code></td><td>Name in der Lieferadresse, sonst Kundenname</td><td>Anna Müller</td></tr>
   </tbody></table>
   <h4>Beleg</h4>
   <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
@@ -431,7 +536,6 @@
   <tr><td><code>{Beleg.Bearbeiter}</code></td><td>Wer den Beleg bearbeitet hat</td><td>Max Muster</td></tr>
   </tbody></table>
   <h4>Bestellung</h4>
-  <p>Nur bei Rechnungen, die aus einer Shopify-Bestellung entstanden sind.</p>
   <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
   <tr><td><code>{Bestellung.Nummer}</code></td><td>Shopify-Bestellnummer (ohne #)</td><td>1001</td></tr>
   <tr><td><code>{Bestellung.Datum}</code></td><td>Datum der Bestellung</td><td>30.11.2026</td></tr>
@@ -439,6 +543,20 @@
   <tr><td><code>{Bestellung.Zahlart}</code></td><td>Zahlart der Bestellung, z. B. PayPal</td><td>PayPal</td></tr>
   <tr><td><code>{Bestellung.Tags}</code></td><td>Tags der Bestellung, mit Komma getrennt</td><td>Merch, VIP</td></tr>
   <tr><td><code>{Bestellung.Artikel}</code></td><td>Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand)</td><td>2 × Ticket Konzert, 1 × Hotel</td></tr>
+  <tr><td><code>{Bestellung.ArtikelMitPreis}</code></td><td>Gekaufte Artikel mit Menge und Preis in einer Zeile</td><td>2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €)</td></tr>
+  <tr><td><code>{Bestellung.ArtikelMitPreisZeilen}</code></td><td>Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile</td><td>2 × Ticket Konzert – 49,90 €</td></tr>
+  <tr><td><code>{Bestellung.ArtikelSku}</code></td><td>Gekaufte Artikel nur mit Artikelnummer und Menge</td><td>2 × TK-01, 1 × HO-02</td></tr>
+  <tr><td><code>{Bestellung.ArtikelAnzahl}</code></td><td>Anzahl der Positionen der Bestellung (ohne Versand)</td><td>2</td></tr>
+  <tr><td><code>{Bestellung.Versandkosten}</code></td><td>Versandkosten der Bestellung (brutto)</td><td>4,90 €</td></tr>
+  <tr><td><code>{Bestellung.Zahldatum}</code></td><td>Datum, an dem die Bestellung bezahlt wurde</td><td>30.11.2026</td></tr>
+  <tr><td><code>{Bestellung.Versanddatum}</code></td><td>Datum des Versands (sobald versendet)</td><td>01.12.2026</td></tr>
+  <tr><td><code>{Bestellung.Sendungsnummer}</code></td><td>Sendungsnummer(n) des Versands</td><td>00340434161234567890</td></tr>
+  <tr><td><code>{Bestellung.TrackingLink}</code></td><td>Link(s) zur Sendungsverfolgung</td><td>https://…</td></tr>
+  <tr><td><code>{Bestellung.Versanddienstleister}</code></td><td>Versanddienstleister, z. B. DHL</td><td>DHL</td></tr>
+  <tr><td><code>{Bestellung.Notiz}</code></td><td>Notiz zur Bestellung aus Shopify</td><td>Bitte als Geschenk verpacken</td></tr>
+  <tr><td><code>{Bestellung.Id}</code></td><td>Interne Shopify-ID der Bestellung</td><td>5550123456789</td></tr>
+  <tr><td><code>{Bestellung.Plattform}</code></td><td>Verkaufsplattform, z. B. Shopify</td><td>Shopify</td></tr>
+  <tr><td><code>{Bestellung.Land}</code></td><td>Versandland der Bestellung (Kürzel)</td><td>DE</td></tr>
   </tbody></table>
   <h4>Beträge</h4>
   <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
@@ -565,15 +683,26 @@
 
   <h2 id="bank">9 · Direkt aus der App an die Bank senden (EBICS)</h2>
   <p class="note">Im <strong>Bank</strong>-Tarif enthalten. Spart den manuellen Datei-Upload.</p>
-  <p>EBICS ist der offizielle, sichere Draht zu deiner Bank. Die Einrichtung ist etwas behördlich, passiert aber <strong>nur ein einziges Mal</strong>. Im EBICS-Bereich zeigen dir eine <strong>Fortschrittsleiste</strong> und ein Kasten <strong>„Dein nächster Schritt"</strong> jederzeit, wo du gerade stehst – du kannst dich also nicht verlaufen. So gehst du vor (Stammdaten → <strong>Bankanbindung (EBICS)</strong> aktivieren):</p>
+  <p>EBICS ist der offizielle, sichere Draht zu deiner Bank. Die Einrichtung passiert <strong>nur ein einziges Mal</strong> und dauert etwa 20 Minuten plus Postweg. Im EBICS-Bereich zeigen dir eine <strong>Fortschrittsleiste</strong> und ein Kasten <strong>„Dein nächster Schritt"</strong> jederzeit, wo du stehst.</p>
+  <blockquote><strong>Es gibt zwei Briefe.</strong> Der <strong>Brief deiner Bank</strong> kommt per Post zu dir (z. B. „Bankparameter für die Nutzung EBICS") – darin stehen Host-ID, Kunden-ID, Teilnehmer-ID, URL und Prüfwerte. Den tippst du nur ab. <strong>Dein Freischaltungsbrief (INI-Brief)</strong> entsteht in iou.fm mit <em>deinen</em> Schlüsseln – den kann die Bank nicht für dich drucken. Du unterschreibst ihn und schickst ihn zurück. Ohne ihn schaltet keine Bank frei, auch nicht die Commerzbank.</blockquote>
+  <p><strong>Wichtig:</strong> Eine Teilnehmer-ID funktioniert nur in <strong>einer</strong> Software. Hat dein Steuerberater sie schon in DATEV eingerichtet, brauchst du für iou.fm eine zweite Teilnehmer-ID von deiner Bank.</p>
+  <p>So gehst du vor (Stammdaten → <strong>Bankanbindung (EBICS)</strong> aktivieren):</p>
   <ol>
-    <li><strong>Zugangsdaten eintragen</strong> – Host-ID, Kunden-ID (Partner-ID), Teilnehmer-ID (User-ID) und die EBICS-URL. Diese Werte stehen in deinem EBICS-Vertrag bzw. im Bankparameter-Brief deiner Bank.</li>
-    <li><strong>Schlüssel erzeugen</strong> – dein digitaler Ausweis, bleibt verschlüsselt auf deinem Gerät. Danach gleich <strong>mit einem Passwort sichern</strong>: So musst du bei einem Gerätewechsel nie neu bei der Bank initialisieren.</li>
-    <li><strong>Elektronisch einreichen</strong> – Button <strong>„INI + HIA an die Bank senden"</strong>. Meldet nur die öffentlichen Teile deiner Schlüssel an; bewegt kein Geld.</li>
-    <li><strong>INI-Brief drucken</strong>, unterschreiben und an die Bank schicken (Adresse/Fax/E-Mail stehen in deinen Bank-Unterlagen). <strong>Wichtig: innerhalb von ca. 10 Tagen nach dem Einreichen aus Schritt 3</strong> – am schnellsten per E-Mail/Fax. Die Bank gleicht Brief und Schlüssel ab und schaltet frei (dauert meist einige Werktage).</li>
-    <li>Nach der Freischaltung <strong>„aktiv"</strong> setzen. Ab dann erscheint im Lohn-/Erstattungslauf der Button <strong>„Per EBICS senden"</strong>; die Freigabe machst du bequem über die TAN-/Banking-App deiner Bank (z. B. photoTAN, pushTAN, SecureGo).</li>
+    <li><strong>Bank wählen und Brief abtippen</strong> – bei Volksbanken und DKB sind Host-ID und URL schon vorausgefüllt; du tippst nur Kunden-ID (Firma) und Teilnehmer-ID (Person) ab.</li>
+    <li><strong>Schlüssel erzeugen</strong> und gleich <strong>mit einem Passwort sichern</strong>. So musst du bei einem Gerätewechsel nie neu bei der Bank anfangen.</li>
+    <li><strong>„INI + HIA an die Bank senden"</strong> – meldet nur die öffentlichen Teile deiner Schlüssel an, bewegt kein Geld. Ab jetzt läuft eine Frist von 10 Kalendertagen, die iou.fm dir anzeigt.</li>
+    <li><strong>Freischaltungsbrief drucken, unterschreiben, zurückschicken.</strong> Empfängeradresse deiner Bank und Frist stehen schon auf dem Brief; unterschrieben wird an der markierten Stelle.</li>
+    <li><strong>Auf die Freischaltung warten</strong>, dann hier auf <strong>„aktiv"</strong> setzen. Ab dann erscheint der Button <strong>„Per EBICS senden"</strong>; die Freigabe machst du in der App deiner Bank.</li>
   </ol>
-  <p class="note">Gut zu wissen: Ohne Erst-Initialisierung binnen <strong>60 Tagen</strong> sperrt die Bank den Zugang; nach <strong>180 Tagen</strong> ohne Nutzung wird er deaktiviert. Verpasst du die 10-Tage-Frist für den INI-Brief, ist das nicht schlimm – du initialisierst dann einfach neu (Schritt 2–4). Bei Unsicherheit hilft der Firmenkunden-Support deiner Bank.</p>
+  <table>
+    <tr><th>Bank</th><th>Brief zurück an</th><th>Freischaltung</th></tr>
+    <tr><td>Commerzbank</td><td>E-Mail an die INI-Adresse aus deinem Bankbrief, Fax +49 69 40565 2785 oder Post an ComTS Mitte GmbH, DARWIN Scanning, Auftragstyp 22170, 99077 Erfurt</td><td>ca. 30 Min. zu Geschäftszeiten</td></tr>
+    <tr><td>Sparkasse</td><td>Post an deine Sparkasse (oft liegt ein Rückumschlag bei)</td><td>meist 24–48 Std.</td></tr>
+    <tr><td>Volksbank / Raiffeisenbank</td><td>Post an deine Bank oder Online-Banking-Postfach</td><td>einige Werktage</td></tr>
+    <tr><td>DKB, Deutsche Bank, Postbank, HVB</td><td>Adresse aus deinen EBICS-Unterlagen</td><td>einige Werktage</td></tr>
+    <tr><td>Qonto, ING (Business-Konto)</td><td>noch nicht unterstützt – SEPA-Datei im Online-Banking hochladen (Abschnitt 10)</td><td>–</td></tr>
+  </table>
+  <p class="note">Gut zu wissen: Ohne Erst-Initialisierung binnen <strong>60 Tagen</strong> sperrt die Commerzbank den Zugang; nach <strong>180 Tagen</strong> ohne Nutzung wird er deaktiviert. Verpasst du die 10-Tage-Frist, ist das nicht schlimm – Schlüssel neu erzeugen und Schritte 2–4 wiederholen. Meldet die Bank beim Einreichen einen Fehler zum Teilnehmer-Status, ist die Teilnehmer-ID meist schon in einer anderen Software eingerichtet.</p>
 
   <h2 id="import">10 · SEPA-Datei ins Online-Banking laden</h2>
   <p>Wenn du <em>nicht</em> per EBICS sendest, lädst du die erzeugte Datei einmal hoch:</p>

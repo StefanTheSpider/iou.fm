@@ -10,12 +10,13 @@ import { buildEInvoice, pruefeEInvoice, FORMATE } from "../lib/einvoice/index.js
 import { parseCamtEntries } from "../lib/ebics/camt.js";
 import { matchAll, postenAusBelegen, postenAusEingang, statusNachZahlung, AUTO } from "../lib/matching.js";
 import { belegPdf, bilderFuerLayout, layoutFuerBeleg, isTauri } from "../lib/kreislauf/pdf.js";
-import { pdfDateiname } from "../lib/kreislauf/pdfModel.js";
+import { pdfDateiname, belegTexte, layoutTexte } from "../lib/kreislauf/pdfModel.js";
 import Designer from "./Designer.jsx";
 import Mahnwesen from "./Mahnwesen.jsx";
 import DatevOnline from "./DatevOnline.jsx";
 import OpenBanking from "./OpenBanking.jsx";
 import Automatik from "./Automatik.jsx";
+import { istEntwurf, istLeererEntwurf, entwuerfeLoeschen, leereEntwuerfeLoeschen } from "../lib/kreislauf/entwuerfe.js";
 
 // Angebote & Rechnungen: Stammdaten (Firma, Kunden, Artikel, Nummernkreise), Belege mit
 // Festschreiben + E-Rechnung, Zahlungsabgleich per Kontoauszug (camt).
@@ -240,9 +241,12 @@ function Artikel({ data, updateData }) {
 
 // ---------------------------------------------------------------- Belege ---
 function neuerBeleg(art, data) {
+  // Texte aus dem Standard-Layout dieser Belegart übernehmen, sonst die eingebauten Standardtexte.
+  const lt = layoutTexte(layoutFuerBeleg({ art }, data.layouts), art, "de");
+  const vorlage = (k, std) => (lt[k] != null ? lt[k] : std);
   return { id: uid(), art, status: "entwurf", nummer: "", datum: today(), leistungVon: today(), leistungBis: "", kundeId: "", kunde: null,
     positionen: [], rabattProzent: "", zahlungszielTage: 14, skonto: { tage: "", prozent: "" }, bezug: "",
-    texte: { vor: art === "angebot" ? "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:" : "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: art === "angebot" ? "Dieses Angebot gilt bis {Beleg.Datum+30T}." : "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig} auf {Firma.IBAN}." },
+    texte: { vor: vorlage("vor", art === "angebot" ? "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:" : "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:"), nach: vorlage("nach", art === "angebot" ? "Dieses Angebot gilt bis {Beleg.Datum+30T}." : "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig} auf {Firma.IBAN}.") },
     firma: data.company || {}, createdAt: Date.now(), updatedAt: Date.now() };
 }
 
@@ -250,7 +254,15 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
   const docs = data.documents || [];
   const [editId, setEditId] = useState(null);
   const [filter, setFilter] = useState("alle");
+  const [auswahl, setAuswahl] = useState([]);       // markierte Entwürfe
+  const [frage, setFrage] = useState(null);         // Lösch-Bestätigung: Liste von IDs
   const saveDoc = (doc) => updateData((d) => ({ ...d, documents: [...(d.documents || []).filter((x) => x.id !== doc.id), { ...doc, updatedAt: Date.now() }] }));
+  const loeschen = (ids) => { updateData((d) => entwuerfeLoeschen(d, ids)); setAuswahl((a) => a.filter((x) => !ids.includes(x))); setFrage(null); toast(ids.length === 1 ? "Entwurf gelöscht" : `${ids.length} Entwürfe gelöscht`); };
+  // Leere Entwürfe nicht liegen lassen: beim Verlassen des Editors (Zurück, anderer Bereich, neuer Beleg) verwerfen.
+  const offenRef = useRef(null);
+  const verwerfeWennLeer = (id) => { if (id) updateData((d) => leereEntwuerfeLoeschen(d, [id])); };
+  useEffect(() => { const vorher = offenRef.current; offenRef.current = editId; if (vorher && vorher !== editId) verwerfeWennLeer(vorher); }, [editId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => verwerfeWennLeer(offenRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
   // Auftrag vom grünen Knopf / von der Startseite genau einmal ausführen.
   const erledigtRef = useRef(null);
   useEffect(() => {
@@ -266,9 +278,9 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
     onAuftragErledigt?.();
   }, [auftrag]); // eslint-disable-line react-hooks/exhaustive-deps
   const editing = docs.find((d) => d.id === editId);
-  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} gehe={gehe} />;
+  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} onDelete={() => { const id = editing.id; offenRef.current = null; setEditId(null); loeschen([id]); }} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} gehe={gehe} />;
   const create = (art) => { const d = neuerBeleg(art, data); saveDoc(d); setEditId(d.id); };
-  const shown = docs.filter((d) => filter === "alle" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
+  const shown = docs.filter((d) => !d.deleted).filter((d) => filter === "alle" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
     .sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || (b.createdAt || 0) - (a.createdAt || 0));
   return (
     <div className="card">
@@ -281,17 +293,46 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
         <button className="btn ghost small" onClick={() => create("rechnung")}>+ Rechnung</button>
       </div>
       {!data.company?.name && <p className="note" style={{ color: "var(--amber)" }}>Deine Firmendaten fehlen noch, ohne sie kann keine Rechnung festgeschrieben werden. {gehe && <button className="btn ghost small" onClick={() => gehe("firma")}>Firmendaten eintragen →</button>}</p>}
+      {(() => {
+        const leere = docs.filter(istLeererEntwurf);
+        const ids = frage || [];
+        if (frage) return (
+          <div className="confirm-bar">
+            <span>{ids.length === 1 ? "Diesen Entwurf" : `${ids.length} Entwürfe`} wirklich löschen? Das geht nicht rückgängig.</span>
+            <div className="spacer" />
+            <button className="btn ghost small" onClick={() => setFrage(null)}>Abbrechen</button>
+            <button className="btn small danger-solid" onClick={() => loeschen(ids)}>Löschen</button>
+          </div>
+        );
+        if (auswahl.length) return (
+          <div className="confirm-bar">
+            <span>{auswahl.length} {auswahl.length === 1 ? "Entwurf" : "Entwürfe"} markiert</span>
+            <div className="spacer" />
+            <button className="btn ghost small" onClick={() => setAuswahl([])}>Auswahl aufheben</button>
+            <button className="btn small danger-solid" onClick={() => setFrage(auswahl)}>Markierte löschen</button>
+          </div>
+        );
+        if (leere.length) return (
+          <p className="note">{leere.length === 1 ? "1 leerer Entwurf" : `${leere.length} leere Entwürfe`} ohne Kunde und Positionen. <button className="btn ghost small" onClick={() => setFrage(leere.map((d) => d.id))}>Leere Entwürfe löschen</button></p>
+        );
+        return null;
+      })()}
       {!shown.length && <p className="note">Noch keine Belege.</p>}
       {shown.map((d) => {
         const s = d.summen || berechne(d);
+        const entwurf = istEntwurf(d);
         return (
-          <div key={d.id} className="toolbar" style={{ borderTop: "1px solid var(--border)", paddingTop: 8, cursor: "pointer" }} onClick={() => setEditId(d.id)}>
+          <div key={d.id} className="toolbar beleg-zeile" style={{ borderTop: "1px solid var(--border)", paddingTop: 8, cursor: "pointer" }} onClick={() => setEditId(d.id)}>
+            {entwurf
+              ? <input type="checkbox" aria-label="Entwurf markieren" checked={auswahl.includes(d.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setAuswahl((a) => e.target.checked ? [...a, d.id] : a.filter((x) => x !== d.id))} />
+              : <span className="beleg-platz" />}
             <span className="pill">{ARTEN[d.art]?.label}</span>
             <strong>{d.nummer || "Entwurf"}</strong>
             <span>{kundeName(d.kunde || {})}</span><span className="note">{de(d.datum)}</span>
             <div className="spacer" />
             <span className="refund-amount ok">{formatEur(s.bruttoCent)}</span>
             <span className={`pill ${d.status === "bezahlt" || d.status === "angenommen" ? "ok" : d.status === "entwurf" ? "" : d.status === "storniert" || d.status === "abgelehnt" ? "bad" : "warn"}`}>{d.status}</span>
+            {entwurf && <button className="btn danger small" title="Entwurf löschen" aria-label="Entwurf löschen" onClick={(e) => { e.stopPropagation(); setFrage([d.id]); }}>Löschen</button>}
           </div>
         );
       })}
@@ -331,11 +372,12 @@ function PlatzhalterFeld({ label, value, onChange, disabled, ctx }) {
   );
 }
 
-function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pruefeKosit, gehe }) {
+function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, blobs, pruefeKosit, gehe }) {
+  const [loeschFrage, setLoeschFrage] = useState(false);
   const [kosit, setKosit] = useState(null);
   const [d, setD] = useState(doc);
   const [busy, setBusy] = useState(false);
-  const [format, setFormat] = useState(doc.kunde?.format || "xrechnung-cii");
+  const [format, setFormat] = useState(doc.kunde?.format && doc.kunde.format !== "pdf" ? doc.kunde.format : "zugferd-en16931");
   // Solange der Editor offen ist: schwebenden „Neue Rechnung"-Knopf und Taste N ausblenden.
   useEffect(() => { document.body.classList.add("editing"); return () => document.body.classList.remove("editing"); }, []);
   const locked = !!d.lockedAt;
@@ -362,7 +404,7 @@ function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pru
     setBusy(true);
     try {
       const nummer = await onNextNumber(work, series);
-      const fixed = festschreiben({ ...work, texteGerendert: { vor: renderTemplate(work.texte?.vor || "", ctx), nach: renderTemplate(work.texte?.nach || "", ctx) } }, { nummer });
+      const fixed = festschreiben({ ...work, texteGerendert: belegTexte({ ...work, nummer }, layoutFuerBeleg(work, data.layouts), { ...ctx, doc: { ...work, nummer } }) }, { nummer });
       saveDoc(fixed); setD(fixed); toast(`Festgeschrieben als ${nummer}`);
     } catch (e) { toastError(e.message); } finally { setBusy(false); }
   }
@@ -407,6 +449,7 @@ function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pru
     try { const n = stornieren(d); saveDoc(n); const o = aendern(d, { status: "storniert" }); saveDoc(o); openDoc(n.id); } catch (e) { toastError(e.message); }
   };
   const eCheck = locked && ARTEN[d.art]?.istRechnung ? pruefeEInvoice(d, format) : null;
+  const zCheck = locked && ARTEN[d.art]?.istRechnung ? (format === "zugferd-en16931" ? eCheck : pruefeEInvoice(d, "zugferd-en16931")) : null;
 
   return (
     <div className="card">
@@ -414,9 +457,14 @@ function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pru
         <button className="btn ghost small" onClick={() => { if (!locked) saveDoc(work); onClose(); }}>← Zurück</button>
         <h2 style={{ margin: 0 }}>{ARTEN[d.art]?.label} {d.nummer || "(Entwurf)"}</h2>
         <span className="pill">{d.status}</span><div className="spacer" />
+        {!locked && onDelete && (loeschFrage
+          ? <><span className="note" style={{ margin: 0 }}>Entwurf wirklich löschen?</span><button className="btn ghost small" onClick={() => setLoeschFrage(false)}>Nein</button><button className="btn small danger-solid" onClick={onDelete}>Ja, löschen</button></>
+          : <button className="btn danger small" onClick={() => setLoeschFrage(true)}>Entwurf löschen</button>)}
         {!locked && <button className="btn ghost small" onClick={save}>Speichern</button>}
         {!locked && <button className="btn small" disabled={busy} onClick={lock}>{busy ? "…" : "Festschreiben"}</button>}
-        {isTauri() && <button className="btn ghost small" disabled={busy} onClick={() => pdfErzeugen(false)}>{locked ? "PDF" : "PDF-Entwurf"}</button>}
+        {isTauri() && (zCheck?.ok
+          ? <button className="btn small" disabled={busy} onClick={() => pdfErzeugen(true)} title="PDF mit eingebetteter E-Rechnung (ZUGFeRD / Factur-X)">E-Rechnung (PDF)</button>
+          : <button className="btn ghost small" disabled={busy} onClick={() => pdfErzeugen(false)} title={zCheck && !zCheck.ok ? "Keine E-Rechnung möglich, siehe Hinweise unten" : undefined}>{locked ? "PDF" : "PDF-Entwurf"}</button>)}
         {locked && d.art === "angebot" && d.status !== "angenommen" && <button className="btn ghost small" onClick={() => statusSetzen("angenommen")}>Angenommen</button>}
         {locked && d.art === "angebot" && d.status === "festgeschrieben" && <button className="btn ghost small" onClick={() => statusSetzen("abgelehnt")}>Abgelehnt</button>}
         {locked && d.art === "angebot" && <button className="btn small" onClick={() => convert("rechnung")}>In Rechnung umwandeln</button>}
@@ -433,6 +481,12 @@ function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pru
       </div>
       <div className="row">
         <label className="field"><span>Bezug / Bauvorhaben</span><input value={d.bezug || ""} onChange={(e) => set({ bezug: e.target.value })} disabled={locked} /></label>
+        {(data.layouts || []).filter((l) => !l.deleted).length > 1 && <label className="field"><span>Layout</span><select value={d.layoutId || ""} disabled={locked} onChange={(e) => {
+          // Wie in Billbee: das Layout bringt seine Texte mit. Eigene Texte des Belegs werden ersetzt, wenn das Layout welche hat.
+          const lay = (data.layouts || []).find((l) => l.id === e.target.value) || layoutFuerBeleg({ ...d, layoutId: "" }, data.layouts);
+          const lt = layoutTexte(lay, d.art, d.sprache === "en" ? "en" : "de");
+          set({ layoutId: e.target.value, texte: { vor: lt.vor ?? d.texte?.vor ?? "", nach: lt.nach ?? d.texte?.nach ?? "" } });
+        }}><option value="">Standard für {ARTEN[d.art]?.label || "Beleg"}</option>{(data.layouts || []).filter((l) => !l.deleted).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
         <label className="field"><span>Zahlungsziel (Tage)</span><input inputMode="numeric" value={d.zahlungszielTage ?? ""} onChange={(e) => set({ zahlungszielTage: e.target.value.replace(/\D/g, "") })} disabled={locked} /></label>
         <label className="field"><span>Skonto %</span><input inputMode="decimal" value={d.skonto?.prozent ?? ""} onChange={(e) => set({ skonto: { ...(d.skonto || {}), prozent: e.target.value } })} disabled={locked} /></label>
         <label className="field"><span>Skonto-Tage</span><input inputMode="numeric" value={d.skonto?.tage ?? ""} onChange={(e) => set({ skonto: { ...(d.skonto || {}), tage: e.target.value.replace(/\D/g, "") } })} disabled={locked} /></label>

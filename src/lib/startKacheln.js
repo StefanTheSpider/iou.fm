@@ -25,7 +25,7 @@ export function startZahlen(data = {}, heute = new Date().toISOString().slice(0,
   const zugeordnet = new Set((data.matches || []).map((m) => m.transactionId));
   const zahlungen = (data.bankStatements || []).filter((t) => !t.deleted && !zugeordnet.has(t.id) && (!t.status || t.status === "BOOK") && Number(t.betragCent) > 0);
 
-  const entwuerfe = docs.filter((d) => d.status === "entwurf")
+  const entwuerfe = docs.filter((d) => d.status === "entwurf" && !d.lockedAt && (d.kundeId || d.kunde || (d.positionen || []).length))
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3);
 
   const kunden = [];

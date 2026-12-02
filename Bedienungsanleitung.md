@@ -96,6 +96,8 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 
 **Neue Rechnung schreiben:** Grünen Knopf **„+ Neue Rechnung"** klicken (oder Taste **N**). Ein Angebot legst du in **Rechnungen & Angebote** mit „+ Angebot" an, oder auf der Startseite über „+ Angebot".
 
+**Entwurf löschen:** Solange eine Rechnung oder ein Angebot noch nicht festgeschrieben ist, kannst du sie löschen: im Editor über **„Entwurf löschen"** oder in der Liste über **„Löschen"** neben dem Entwurf. Mehrere Entwürfe markierst du mit dem Häkchen vorne und löschst sie mit **„Markierte löschen"**. Vor dem Löschen fragt die App kurz nach. Einen **leeren Entwurf** (ohne Kunde und ohne Positionen) musst du gar nicht löschen: Verlässt du ihn, verschwindet er von selbst. Festgeschriebene Rechnungen kann man nicht löschen, nur stornieren. So verlangen es die Regeln für ordnungsgemäße Buchführung (GoBD).
+
 **Einmal einrichten (Bereich „Firma, Steuer & Nummern")**
 1. Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".
 2. Nummernkreise prüfen. Vorgabe: `AN-{JJJJ}-{Zähler:4}` für Angebote, `RE-{JJJJ}-{Zähler:5}` für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.
@@ -116,7 +118,7 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 1. **Festschreiben** prüft die Pflichtangaben nach § 14 UStG und vergibt die nächste Nummer. Die Nummer kommt zentral, damit sie auch bei mehreren Geräten lückenlos bleibt. Dafür brauchst du Internet.
 2. Danach ist der Beleg **unveränderbar** (GoBD). Fehler korrigierst du mit **Stornieren**: Es entsteht eine Stornorechnung mit eigener Nummer, danach schreibst du eine neue Rechnung.
 3. **XML herunterladen** erzeugt die E-Rechnung als XRechnung (CII oder UBL) oder ZUGFeRD-XML (Profil EN 16931). Fehlt etwas, sagt die App genau, was.
-4. **PDF** lädt den Beleg als gestaltetes PDF herunter. Beim ersten Mal wird es erzeugt und verschlüsselt archiviert; danach bekommst du immer genau dieselbe Datei. Vor dem Festschreiben heißt der Knopf **PDF-Entwurf** (mit „Entwurf" im Titel).
+4. **E-Rechnung (PDF)** lädt die Rechnung als ZUGFeRD-PDF herunter: ein normales PDF zum Lesen, in dem die E-Rechnung als XML steckt. Das ist jetzt der Standard für jede Rechnung. Nur wenn für den Kunden „nur PDF (keine E-Rechnung)“ eingestellt ist oder noch Pflichtangaben fehlen, heißt der Knopf **PDF** und lädt ein einfaches PDF. Die Datei wird beim ersten Mal erzeugt und verschlüsselt archiviert; danach bekommst du immer genau dieselbe Datei. Vor dem Festschreiben heißt der Knopf **PDF-Entwurf** (mit „Entwurf" im Titel).
 5. **Offiziell prüfen (KoSIT)** schickt die E-Rechnung an den amtlichen Prüfdienst der KoSIT. Du siehst „annehmbar“ oder die genauen Fehler und Hinweise. Die Rechnung wird dabei nicht gespeichert.
 6. **ZUGFeRD-PDF herunterladen** (Format „ZUGFeRD 2 / Factur-X" wählen) erzeugt ein PDF/A-3, in dem die E-Rechnung als XML steckt. Der Kunde kann es lesen und seine Software kann es automatisch verarbeiten.
 
@@ -129,6 +131,33 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 6. **Feste Anhänge**: Lade PDFs wie AGB, Widerrufsbelehrung oder den Sicherungsschein für Pauschalreisen hoch. Mit Haken bei **mit E-Mail senden** gehen sie bei jeder automatischen E-Mail mit einem Beleg in diesem Layout mit. So kannst du z. B. ein Layout „Reise“ mit Sicherungsschein und ein Layout „Tickets“ ohne anlegen.
 
 Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fensterumschlag passt. Pflichtangaben wie Steuernummer, Rechnungsdatum und Leistungszeitraum druckt die App immer mit. PDFs erzeugt nur die installierte App (Mac/Windows), nicht die Browser-Version.
+
+**Texte auf der Rechnung festlegen (Bereich „Rechnungs-Layout“ → „Texte auf dem Beleg“)**
+
+Ich möchte eigene Texte auf meinen Rechnungen, z. B. mit der Shopify-Bestellnummer → öffne **Einstellungen → Rechnungs-Layout**, wähle das Layout und scrolle zu **Texte auf dem Beleg**.
+
+1. Wähle bei **Texte für** die Belegart: **Alle Belege** gilt als Grundlage, **Rechnung**, **Angebot**, **Auftragsbestätigung**, **Gutschrift** oder **Stornorechnung** nur für diese Art. Ein leeres Feld nimmt den Text von „Alle Belege“, ist auch der leer, den Standardtext. Den siehst du grau im leeren Feld.
+2. Wähle **Sprache**: Deutsch oder Englisch. Englische Rechnungen (Kunde oder Regel auf Englisch) nehmen die englischen Texte.
+3. Fülle die Felder, alle mit Platzhaltern. Ein Klick auf einen Platzhalter oder ein Beispiel in der Hilfe darunter setzt ihn an die Stelle, an der der Cursor steht. Tippfehler zeigt die App sofort an.
+   - **Überschrift** (statt „Rechnung“) und **Betreffzeile**, z. B. `Ihre Bestellung #{Bestellung.Nummer}`.
+   - **Text über der Positionstabelle** und **Text unter der Tabelle**, z. B. `vielen Dank für Ihre Bestellung {Bestellung.Nummer} vom {Bestellung.Datum}.`
+   - **Zusätzliche Zeilen im Infoblock** rechts oben, je Zeile `Bezeichnung: Wert`, z. B. `Bestellung: {Bestellung.Nummer}`. Leere Werte lässt die App weg.
+   - **Fußbereich Spalte 1 bis 4**: deine eigene Fußzeile in bis zu vier Spalten. Sobald eine Spalte gefüllt ist, ersetzt sie die automatische Fußzeile.
+   - **Dateiname des PDFs**, z. B. `Rechnung_{Beleg.Nummer}_{Kunde.Name}`. Er gilt für das PDF und den Mail-Anhang.
+4. **Hinweistexte je Zahlart**: Klicke **+ Hinweistext für eine Zahlart**, trage bei **Zahlart enthält …** z. B. `PayPal` ein und als Text `Der Betrag wurde bereits per PayPal bezahlt.` Leer lassen heißt: immer drucken.
+5. **Steuerhinweise anpassen**: Hier ersetzt du den Pflichthinweis je Steuerfall, z. B. für Kleinunternehmer, innergemeinschaftliche Lieferung oder Reverse Charge, durch deinen eigenen Wortlaut.
+6. **Zahlarten umbenennen**: Aus `paypal` oder `manual` wird z. B. „PayPal“ oder „Vorkasse“. Dieser Name erscheint überall, wo `{Zahlung.Art}` steht.
+7. Die Vorschau rechts zeigt sofort eine Beispielrechnung mit deinen Texten.
+
+Beim **Festschreiben** werden alle Texte fertig ausgefüllt mit der Rechnung gespeichert. Änderst du später das Layout, bleiben alte Rechnungen genau so, wie sie verschickt wurden.
+
+**Verschiedene Layouts für verschiedene Fälle**
+- Lege für jeden Fall ein eigenes Layout an (**+ Neues Layout**), z. B. „Reise“, „Tickets“, „Englisch“.
+- In einer Rechnung wählst du das Layout oben im Editor unter **Layout**. Dabei übernimmt die Rechnung die Texte dieses Layouts.
+- Automatisch geht es über die **Automatik**: Im Schritt **Beleg erstellen** wählst du je Regel das Layout, z. B. „Wenn Artikel enthält ‚Reise‘, dann Layout ‚Reise‘“.
+
+**Nur noch E-Rechnungen**
+Ab 2025 müssen Firmen E-Rechnungen empfangen können, ab 2027 müssen Firmen mit mehr als 800.000 € Umsatz sie auch an Firmenkunden schicken. iou.fm erzeugt deshalb jede Rechnung standardmäßig als **ZUGFeRD-PDF**: Für Menschen ein normales PDF, für Buchhaltungsprogramme steckt die E-Rechnung als XML darin. Behörden mit Leitweg-ID bekommen eine **XRechnung**. Deine Texte (Einleitung, Zahlart-Hinweise, Schlusstext) stehen auch in der E-Rechnung, die Shopify-Bestellnummer als Bestellreferenz. Für Privatkunden ist das ZUGFeRD-PDF ganz normal lesbar.
 
 **Bankkonto verbinden (Bereich „Zahlungsabgleich", nur installierte App)**
 1. Klicke oben im **Zahlungsabgleich** einmalig **Bankanbindung einrichten**.
@@ -163,8 +192,8 @@ Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt
 8. **Rechnungsnummer in Shopify**: Der Schritt speichert Rechnungsnummer und -datum an der Shopify-Bestellung (unter Metafelder). Dafür braucht iou.fm in Shopify das Recht „Bestellungen bearbeiten“. Fehlt es, steht im Protokoll, dass du Shopify neu verbinden sollst.
 9. **Andere Adresse benachrichtigen**: Meldet Bestellnummer, Rechnungsnummer und Beträge an eine Internetadresse, z. B. an Zapier oder dein eigenes System. Erlaubt sind nur https-Adressen.
 10. **Exportieren und Importieren**: Unter **Meine Regeln** speicherst du alle Regeln samt eigenen Vorlagen als Datei. Importierte Regeln sind zuerst ausgeschaltet.
-11. **Rechnungsformat**: Bei **passend zum Kunden** bekommen Behörden mit Leitweg-ID eine XRechnung, Firmen eine ZUGFeRD-Rechnung und Privatkunden ein PDF. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.
-12. **E-Mail-Vorlagen**: Unter **E-Mail-Vorlagen → Bearbeiten & testen** änderst du Betreff und Text mit Platzhaltern wie `{Bestellung.Nummer}`. **Test-E-Mail senden** schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.
+11. **Rechnungsformat**: Bei **E-Rechnung passend zum Kunden** bekommen Behörden mit Leitweg-ID eine XRechnung, alle anderen eine ZUGFeRD-Rechnung (PDF mit eingebetteter E-Rechnung). Ein reines PDF ohne E-Rechnung gibt es nur, wenn du **nur PDF (keine E-Rechnung)** wählst. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.
+12. **E-Mail-Vorlagen**: Unter **E-Mail-Vorlagen → Bearbeiten & testen** änderst du Betreff und Text mit Platzhaltern wie `{Bestellung.Nummer}`. Mit **Deutsch / Englisch** schreibst du eine englische Fassung derselben Vorlage; Kunden mit Sprache Englisch bekommen automatisch die englische. Hakst du **Text ist HTML** an, geht die Mail als HTML (mit einer Textfassung für einfache Mailprogramme). Unter **Bemerkung** notierst du, wofür die Vorlage ist. **Test-E-Mail senden** schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.
 13. Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.
 14. **Was ist passiert?** zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".
 15. Erstellte Rechnungen und Mahnungen holt die App automatisch ab, sobald sie geöffnet ist, egal in welchem Bereich du bist. Sie erscheinen festgeschrieben in **Angebote & Rechnungen** und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.
@@ -218,10 +247,10 @@ Unter dem Editor steht immer der fertige Satz („So liest sich die Regel“). L
 
 | Platz | Regel | Bedingung | Stopp |
 |---|---|---|---|
-| 1 | Firmenkunden: E-Rechnung | Kundenart ist Firmenkunde | ✓ |
-| 2 | Alle anderen: PDF-Rechnung | (keine) | |
+| 1 | Firmenkunden: Layout „Firma“, netto | Kundenart ist Firmenkunde | ✓ |
+| 2 | Alle anderen: Layout „Privat“ | (keine) | |
 
-Eine Firma bekommt nur die E-Rechnung aus Regel 1. Regel 2 läuft für sie nicht. Alle anderen Kunden bekommen die PDF-Rechnung aus Regel 2.
+Eine Firma bekommt nur die Rechnung im Layout „Firma“ aus Regel 1. Regel 2 läuft für sie nicht. Alle anderen Kunden bekommen die Rechnung im Layout „Privat“ aus Regel 2. Beide sind E-Rechnungen (ZUGFeRD).
 
 - **Doppelt passiert nichts**: Jede Bestellung bekommt höchstens eine Rechnung, auch wenn zwei Regeln „Rechnung erstellen“ enthalten oder Shopify eine Meldung zweimal schickt. Die zweite Regel überspringt den Schritt mit „gibt es schon“ und macht mit ihren übrigen Schritten weiter.
 - **Eine Rechnung löst neue Regeln aus**: Erstellt eine Regel eine Rechnung, laufen danach die Regeln mit dem Auslöser **Rechnung erstellt** (z. B. „Kopie an Buchhaltung“). So musst du die Buchhaltungs-Kopie nicht in jede Regel einbauen.
@@ -280,6 +309,8 @@ Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den
 
 #### Billbee-Platzhalter, die iou.fm versteht
 
+Du kannst Texte aus Billbee 1:1 hineinkopieren. Auch Billbee-Bereiche wie `{DiscountAvailable}…{/DiscountAvailable}`, `{TrackingNumberAvailable}…{/TrackingNumberAvailable}` und die Schleife `{SoldArticlesLoop}…{/SoldArticlesLoop}` (mit `{Title}`, `{Quantity}`, `{TotalPrice}`) funktionieren, ebenso Datumsformate wie `{OrderDate:dd.MM.yyyy}` und `{InvoiceDate+14d}` sowie `{TotalSumNoCurrency}`.
+
 | Billbee | iou.fm |
 |---|---|
 | `{OrderRef}` | `{Bestellung.Nummer}` |
@@ -288,10 +319,36 @@ Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den
 | `{OrderDate}` | `{Bestellung.Datum}` |
 | `{ShopName}` | `{Bestellung.Shop}` |
 | `{PaymentMethod}` | `{Bestellung.Zahlart}` |
+| `{PayBy}` | `{Bestellung.Zahlart}` |
 | `{SoldArticles}` | `{Bestellung.Artikel}` |
 | `{SoldArticlesWithoutSku}` | `{Bestellung.Artikel}` |
+| `{SoldArticlesWithPrices}` | `{Bestellung.ArtikelMitPreis}` |
+| `{SoldArticlesWithPricesMultiLine}` | `{Bestellung.ArtikelMitPreisZeilen}` |
+| `{SoldArticlesSkuOnly}` | `{Bestellung.ArtikelSku}` |
+| `{SoldArticlesSkuOnlyMultiline}` | `{Bestellung.ArtikelSku}` |
+| `{SoldArticlesSkuOnlyWithoutAmount}` | `{Bestellung.ArtikelSku}` |
+| `{OrderArticleCount}` | `{Bestellung.ArtikelAnzahl}` |
+| `{ShipCost}` | `{Bestellung.Versandkosten}` |
+| `{PayDate}` | `{Bestellung.Zahldatum}` |
+| `{ShipDate}` | `{Bestellung.Versanddatum}` |
+| `{TrackingNumber}` | `{Bestellung.Sendungsnummer}` |
+| `{LatestTrackingNumber}` | `{Bestellung.Sendungsnummer}` |
+| `{TrackingLink}` | `{Bestellung.TrackingLink}` |
+| `{LatestTrackingLink}` | `{Bestellung.TrackingLink}` |
+| `{CarrierName}` | `{Bestellung.Versanddienstleister}` |
+| `{ShippingProviderName}` | `{Bestellung.Versanddienstleister}` |
+| `{PrivateNote}` | `{Bestellung.Notiz}` |
+| `{OrderId}` | `{Bestellung.Id}` |
+| `{Platform}` | `{Bestellung.Plattform}` |
+| `{DistributionCountry}` | `{Bestellung.Land}` |
+| `{Tags}` | `{Bestellung.Tags}` |
 | `{InvoiceNumber}` | `{Beleg.Nummer}` |
 | `{InvoiceDate}` | `{Beleg.Datum}` |
+| `{DocType}` | `{Beleg.Art}` |
+| `{InvoiceOrCreditNote}` | `{Beleg.Art}` |
+| `{OfferNumber}` | `{Beleg.Angebotsnummer}` |
+| `{OrderCommitNumber}` | `{Beleg.Auftragsnummer}` |
+| `{EmployeeName}` | `{Beleg.Bearbeiter}` |
 | `{BuyerFirstname}` | `{Kunde.Vorname}` |
 | `{InvoiceFirstname}` | `{Kunde.Vorname}` |
 | `{DeliveryFirstname}` | `{Kunde.Vorname}` |
@@ -299,19 +356,66 @@ Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den
 | `{InvoiceLastname}` | `{Kunde.Nachname}` |
 | `{DeliveryLastname}` | `{Kunde.Nachname}` |
 | `{BuyerName}` | `{Kunde.Name}` |
+| `{UserName}` | `{Kunde.Name}` |
+| `{BuyerNickname}` | `{Kunde.Name}` |
 | `{BuyerCompany}` | `{Kunde.Firma}` |
 | `{InvoiceCompany}` | `{Kunde.Firma}` |
+| `{Company}` | `{Kunde.Firma}` |
+| `{CompanyOrBuyerName}` | `{Kunde.FirmaOderName}` |
+| `{CustomerNumber}` | `{Kunde.Nummer}` |
 | `{BuyerEmail}` | `{Kunde.EMail}` |
 | `{BuyerMail}` | `{Kunde.EMail}` |
+| `{Email}` | `{Kunde.EMail}` |
+| `{DefaultEmail}` | `{Kunde.EMail}` |
+| `{CommercialEmail}` | `{Kunde.EMail}` |
+| `{StatusUpdatesEmail}` | `{Kunde.EMail}` |
+| `{Phone1}` | `{Kunde.Telefon}` |
+| `{OrderPhone1}` | `{Kunde.Telefon}` |
+| `{OrderOrCustomerPhone1}` | `{Kunde.Telefon}` |
+| `{VatId}` | `{Kunde.UStId}` |
+| `{CustomerVatId}` | `{Kunde.UStId}` |
 | `{DeliveryTitle}` | `{Kunde.Titel}` |
 | `{InvoiceTitle}` | `{Kunde.Titel}` |
+| `{InvoiceSalutation}` | `{Kunde.Anrede}` |
+| `{DeliverySalutation}` | `{Kunde.Anrede}` |
+| `{InvoiceFormalSalutation}` | `{Kunde.AnredeFoermlich}` |
+| `{DeliveryFormalSalutation}` | `{Kunde.AnredeFoermlich}` |
+| `{InvoiceAddress}` | `{Adresse.Rechnung}` |
+| `{InvoiceFullStreet}` | `{Adresse.Rechnung.Strasse}` |
+| `{InvoiceStreet}` | `{Adresse.Rechnung.Strasse}` |
+| `{InvoiceZip}` | `{Adresse.Rechnung.PLZ}` |
+| `{InvoiceCity}` | `{Adresse.Rechnung.Ort}` |
+| `{InvoiceCountry}` | `{Adresse.Rechnung.Land}` |
+| `{DeliveryAddress}` | `{Adresse.Lieferung}` |
+| `{DeliveryFullStreet}` | `{Adresse.Lieferung.Strasse}` |
+| `{DeliveryStreet}` | `{Adresse.Lieferung.Strasse}` |
+| `{DeliveryZip}` | `{Adresse.Lieferung.PLZ}` |
+| `{DeliveryCity}` | `{Adresse.Lieferung.Ort}` |
+| `{DeliveryCountry}` | `{Adresse.Lieferung.Land}` |
+| `{DeliveryName}` | `{Adresse.Lieferung.Name}` |
+| `{MerchantVatId}` | `{Firma.UStId}` |
 | `{OrderTotal}` | `{Betrag.Brutto}` |
 | `{TotalCost}` | `{Betrag.Brutto}` |
+| `{TotalSum}` | `{Betrag.Brutto}` |
 | `{OrderNetAmount}` | `{Betrag.Netto}` |
+| `{OrderVatAmount}` | `{Betrag.Steuer}` |
+| `{DiscountValue}` | `{Betrag.Rabatt}` |
 | `{PaidAmount}` | `{Betrag.Bezahlt}` |
+| `{PaidSum}` | `{Betrag.Bezahlt}` |
 | `{OpenAmount}` | `{Betrag.Offen}` |
+| `{UnpaidSum}` | `{Betrag.Offen}` |
+| `{PaymentTypeName}` | `{Zahlung.Art}` |
+| `{PaymentDueDays}` | `{Zahlung.ZielTage}` |
 | `{PaymentDueDate}` | `{Zahlung.Faellig}` |
 | `{CurrentDate}` | `{Heute}` |
+| `{Title}` | `{Pos.Bezeichnung}` |
+| `{Quantity}` | `{Pos.Menge}` |
+| `{SinglePrice}` | `{Pos.Einzelpreis}` |
+| `{Price}` | `{Pos.Einzelpreis}` |
+| `{TotalPrice}` | `{Pos.Gesamt}` |
+| `{SKU}` | `{Pos.ArtikelNr}` |
+| `{Index}` | `{Pos.Nr}` |
+| `{InvoiceText}` | `{Pos.Langtext}` |
 
 Nicht übernommen werden Billbee-Platzhalter für Sendungsnummern, Lager und Lieferscheine, weil iou.fm diese Bereiche nicht hat.
 
@@ -378,6 +482,8 @@ Platzhalter stehen in geschweiften Klammern. Du kannst sie in Texten, E-Mail-Vor
 | `{Adresse.Lieferung.Strasse}` | Straße der Liefer-/Baustellenadresse | Gartenweg 5 |
 | `{Adresse.Lieferung.PLZ}` | PLZ der Liefer-/Baustellenadresse | 20095 |
 | `{Adresse.Lieferung.Ort}` | Ort der Liefer-/Baustellenadresse | Hamburg |
+| `{Adresse.Lieferung.Land}` | Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse | DE |
+| `{Adresse.Lieferung.Name}` | Name in der Lieferadresse, sonst Kundenname | Anna Müller |
 
 #### Beleg
 
@@ -398,8 +504,6 @@ Platzhalter stehen in geschweiften Klammern. Du kannst sie in Texten, E-Mail-Vor
 
 #### Bestellung
 
-Nur bei Rechnungen, die aus einer Shopify-Bestellung entstanden sind.
-
 | Platzhalter | Bedeutung | Beispiel |
 |---|---|---|
 | `{Bestellung.Nummer}` | Shopify-Bestellnummer (ohne #) | 1001 |
@@ -408,6 +512,20 @@ Nur bei Rechnungen, die aus einer Shopify-Bestellung entstanden sind.
 | `{Bestellung.Zahlart}` | Zahlart der Bestellung, z. B. PayPal | PayPal |
 | `{Bestellung.Tags}` | Tags der Bestellung, mit Komma getrennt | Merch, VIP |
 | `{Bestellung.Artikel}` | Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand) | 2 × Ticket Konzert, 1 × Hotel |
+| `{Bestellung.ArtikelMitPreis}` | Gekaufte Artikel mit Menge und Preis in einer Zeile | 2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €) |
+| `{Bestellung.ArtikelMitPreisZeilen}` | Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile | 2 × Ticket Konzert – 49,90 € |
+| `{Bestellung.ArtikelSku}` | Gekaufte Artikel nur mit Artikelnummer und Menge | 2 × TK-01, 1 × HO-02 |
+| `{Bestellung.ArtikelAnzahl}` | Anzahl der Positionen der Bestellung (ohne Versand) | 2 |
+| `{Bestellung.Versandkosten}` | Versandkosten der Bestellung (brutto) | 4,90 € |
+| `{Bestellung.Zahldatum}` | Datum, an dem die Bestellung bezahlt wurde | 30.11.2026 |
+| `{Bestellung.Versanddatum}` | Datum des Versands (sobald versendet) | 01.12.2026 |
+| `{Bestellung.Sendungsnummer}` | Sendungsnummer(n) des Versands | 00340434161234567890 |
+| `{Bestellung.TrackingLink}` | Link(s) zur Sendungsverfolgung | https://… |
+| `{Bestellung.Versanddienstleister}` | Versanddienstleister, z. B. DHL | DHL |
+| `{Bestellung.Notiz}` | Notiz zur Bestellung aus Shopify | Bitte als Geschenk verpacken |
+| `{Bestellung.Id}` | Interne Shopify-ID der Bestellung | 5550123456789 |
+| `{Bestellung.Plattform}` | Verkaufsplattform, z. B. Shopify | Shopify |
+| `{Bestellung.Land}` | Versandland der Bestellung (Kürzel) | DE |
 
 #### Beträge
 
@@ -500,7 +618,6 @@ Nur bei Rechnungen, die aus einer Shopify-Bestellung entstanden sind.
 | `{TT}` | Tag zweistellig (nur im Nummernkreis) | 29 |
 | `{Zähler}` (auch `{Zaehler}`) | Fortlaufender Zähler; {Zähler:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis) | 00042 |
 
-
 ## 6 · Online-Shop verbinden (Shopify, WooCommerce, Shopware)
 
 - **Shopify (ein Klick):** Stammdaten → Shop-Domain eingeben → „Mit Shopify verbinden" → im Browser bestätigen. Kein Token nötig.
@@ -554,17 +671,31 @@ Der automatische Versand läuft **immer am Monatsende um 23:59** – unabhängig
 
 ## 9 · Direkt an die Bank senden (EBICS, Bank-Tarif)
 
-EBICS ist der offizielle, sichere Draht zu deiner Bank. Einmal eingerichtet, gehen SEPA-Aufträge direkt aus iou.fm an die Bank. Die Einrichtung ist etwas behördlich, passiert aber **nur ein einziges Mal**. Oben im EBICS-Bereich zeigen dir eine Fortschrittsleiste und ein Kasten **„Dein nächster Schritt"** jederzeit, wo du gerade stehst.
+EBICS ist der offizielle, sichere Draht zu deiner Bank. Einmal eingerichtet, gehen SEPA-Aufträge direkt aus iou.fm an die Bank. Die Einrichtung passiert **nur ein einziges Mal** und dauert etwa 20 Minuten plus Postweg. Oben im EBICS-Bereich zeigen dir eine Fortschrittsleiste und ein Kasten **„Dein nächster Schritt"** jederzeit, wo du stehst.
+
+**Vorher wissen: Es gibt zwei Briefe.**
+- **Der Brief deiner Bank** kommt per Post zu dir (heißt z. B. „Bankparameter für die Nutzung EBICS"). Darin stehen Host-ID, Kunden-ID, Teilnehmer-ID, URL und Prüfwerte der Bank. Den tippst du nur ab.
+- **Dein Freischaltungsbrief (INI-Brief)** entsteht in iou.fm mit *deinen* Schlüsseln. Den kann die Bank nicht für dich drucken. Du unterschreibst ihn und schickst ihn zurück. Ohne ihn schaltet keine Bank frei, auch nicht die Commerzbank.
+
+**Wichtig:** Eine Teilnehmer-ID funktioniert nur in **einer** Software. Hat dein Steuerberater sie schon in DATEV eingerichtet, brauchst du für iou.fm eine zweite Teilnehmer-ID von deiner Bank.
 
 So gehst du vor (Stammdaten → **Bankanbindung (EBICS)** aktivieren):
 
-1. **Zugangsdaten eintragen** – Host-ID, Kunden-ID (Partner-ID), Teilnehmer-ID (User-ID) und die EBICS-URL. Diese Werte stehen in deinem EBICS-Vertrag bzw. im Bankparameter-Brief deiner Bank.
-2. **Schlüssel erzeugen** – dein digitaler Ausweis, bleibt verschlüsselt auf diesem Gerät. Danach direkt **mit einem Passwort sichern** („Schlüssel sichern"): So musst du bei Gerätewechsel nie neu bei der Bank initialisieren.
-3. **Elektronisch einreichen** – Button **„INI + HIA an die Bank senden"**. Das meldet nur die öffentlichen Teile deiner Schlüssel an; es bewegt kein Geld.
-4. **INI-Brief drucken**, unterschreiben und an die Bank schicken (Adresse/Fax/E-Mail stehen in deinen Bank-Unterlagen). **Wichtig: innerhalb von ca. 10 Tagen nach dem Einreichen aus Schritt 3** – am schnellsten per E-Mail/Fax. Die Bank gleicht Brief und Schlüssel ab und schaltet frei (dauert meist einige Werktage).
-5. **Freischaltung bestätigen** – sobald die Bank aktiviert hat, hier auf **„aktiv"** setzen. Ab dann erscheint im Lohn- und Erstattungslauf der Button **„Per EBICS senden"**; die Freigabe machst du über die TAN-/Banking-App deiner Bank (z. B. photoTAN, pushTAN, SecureGo).
+1. **Bank wählen und Brief abtippen** – bei Volksbanken und DKB sind Host-ID und URL schon vorausgefüllt, du tippst nur Kunden-ID (Firma) und Teilnehmer-ID (Person) ab.
+2. **Schlüssel erzeugen** und gleich **mit einem Passwort sichern** („Schlüssel sichern"). So musst du bei Gerätewechsel nie neu bei der Bank anfangen.
+3. **„INI + HIA an die Bank senden"** – meldet nur die öffentlichen Teile deiner Schlüssel an, bewegt kein Geld. Ab jetzt läuft eine Frist von 10 Kalendertagen, die iou.fm dir anzeigt.
+4. **Freischaltungsbrief drucken, unterschreiben, zurückschicken.** Die richtige Empfängeradresse deiner Bank und die Frist stehen schon auf dem Brief. Die Person der Teilnehmer-ID (bzw. Kontoinhaber/Bevollmächtigter) unterschreibt an der markierten Stelle.
+5. **Auf die Freischaltung warten** – bei der Commerzbank meist ca. 30 Minuten zu Geschäftszeiten (wenn du auf dem Brief deine E-Mail/Fax für die Rückmeldung angibst), bei Sparkassen meist 24–48 Stunden, sonst einige Werktage. Dann hier auf **„aktiv"** setzen.
 
-Gut zu wissen: Die Bank sperrt den Zugang, wenn du nicht **innerhalb von 60 Tagen** erstmalig initialisierst; nach **180 Tagen ohne Nutzung** wird er deaktiviert. Verpasst du die 10-Tage-Frist für den INI-Brief, ist das nicht schlimm – dann initialisierst du einfach neu (Schritt 2–4). Bei Unsicherheit hilft der Firmenkunden-Support deiner Bank weiter.
+| Bank | Brief zurück an | Freischaltung |
+|---|---|---|
+| Commerzbank | E-Mail an die INI-Adresse aus deinem Bankbrief, Fax +49 69 40565 2785 oder Post an ComTS Mitte GmbH, DARWIN Scanning, Auftragstyp 22170, 99077 Erfurt | ca. 30 Min. zu Geschäftszeiten |
+| Sparkasse | Post an deine Sparkasse (oft liegt ein Rückumschlag bei) | meist 24–48 Std. |
+| Volksbank/Raiffeisenbank | Post an deine Bank oder Online-Banking-Postfach | einige Werktage |
+| DKB, Deutsche Bank, Postbank, HVB | Adresse aus deinen EBICS-Unterlagen | einige Werktage |
+| Qonto, ING (Business-Konto) | noch nicht unterstützt – SEPA-Datei im Online-Banking hochladen (Abschnitt 10) | – |
+
+Gut zu wissen: Die Bank sperrt den Zugang, wenn du nicht **innerhalb von 60 Tagen** erstmalig initialisierst (Commerzbank); nach **180 Tagen ohne Nutzung** wird er deaktiviert. Verpasst du die 10-Tage-Frist, ist das nicht schlimm – Schlüssel neu erzeugen und Schritte 2–4 wiederholen. Meldet die Bank beim Einreichen einen Fehler zum Teilnehmer-Status, ist die Teilnehmer-ID meist schon in einer anderen Software eingerichtet – dann hilft der Firmenkunden-Support deiner Bank.
 
 ## 10 · SEPA-Datei ins Online-Banking laden
 

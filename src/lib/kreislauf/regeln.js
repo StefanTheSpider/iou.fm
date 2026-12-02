@@ -200,7 +200,7 @@ function istText(def, ist) {
 }
 
 // ------------------------------------------------------------------- Schritte ---
-export const FORMATE_TEXT = { auto: "passend zum Kunden", pdf: "PDF", "zugferd-en16931": "ZUGFeRD", "xrechnung-cii": "XRechnung", "xrechnung-ubl": "XRechnung (UBL)" };
+export const FORMATE_TEXT = { auto: "E-Rechnung passend zum Kunden", pdf: "nur PDF (keine E-Rechnung)", "zugferd-en16931": "ZUGFeRD", "xrechnung-cii": "XRechnung", "xrechnung-ubl": "XRechnung (UBL)" };
 export const SCHRITTE = {
   "beleg.erstellen": { label: "Beleg erstellen", satz: (s) => `${{ rechnung: "Rechnung", gutschrift: "Gutschrift", storno: "Stornorechnung", auftrag: "Auftragsbestätigung" }[s.art || "rechnung"]} erstellen (${[FORMATE_TEXT[s.format || "auto"], s.sprache === "en" ? "auf Englisch" : "", s.steuerfall === "R25" ? "als Reiseleistung § 25" : s.steuerfall === "D25A" ? "differenzbesteuert § 25a" : "", s.zahlungszielTage !== "" && s.zahlungszielTage != null ? `zahlbar in ${s.zahlungszielTage} Tagen` : "", s.serieId ? `Nummernkreis ${s.serieId}` : ""].filter(Boolean).join(", ")})` },
   "mail.kunde": { label: "E-Mail an Kunden", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an den Kunden senden${s.bcc ? ` (Kopie an ${s.bcc})` : ""}` },
@@ -220,8 +220,9 @@ export function formatFuerKunde(kunde = {}, gewaehlt = "auto") {
   if (gewaehlt && gewaehlt !== "auto") return gewaehlt;
   if (kunde.format) return kunde.format;
   if (kunde.leitwegId) return "xrechnung-cii";
-  if (kunde.ustId || kunde.firma) return "zugferd-en16931";
-  return "pdf";
+  // Standard ist immer die E-Rechnung: ZUGFeRD ist ein PDF mit eingebettetem XML, also für
+  // Privatkunden lesbar wie ein normales PDF und für Firmen maschinell auswertbar.
+  return "zugferd-en16931";
 }
 
 // --------------------------------------------------------- Satz, Prüfung, Plan ---

@@ -20,7 +20,7 @@ import { festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/docum
 import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
 import { counterScope, formatNumber, serieForArt, DEFAULT_SERIES } from "../src/lib/kreislauf/numbers.js";
 import { renderTemplate } from "../src/lib/kreislauf/placeholders.js";
-import { belegZuPdfDaten, pdfDateiname } from "../src/lib/kreislauf/pdfModel.js";
+import { belegZuPdfDaten, pdfDateiname, layoutTexte, belegTexte } from "../src/lib/kreislauf/pdfModel.js";
 import { buildEInvoice } from "../src/lib/einvoice/index.js";
 import { sendeSmtp, pruefeSmtp } from "./smtp.mjs";
 import { renderPdfCli, pdfVerfuegbar } from "./pdfcli.mjs";
@@ -229,9 +229,14 @@ async function mailSchritt(st, s, ctx, deps, { an, test = false } = {}) {
   if (!v) throw new Error("E-Mail-Vorlage nicht gefunden.");
   const doc = ctx.beleg?.doc || ctx.rechnung;
   const tctx = { doc, kunde: doc?.kunde || ctx.kunde, firma: p.firma || {}, heute: (ctx.jetzt || new Date()).toISOString().slice(0, 10) };
-  const betreff = (test ? "[TEST] " : "") + renderTemplate(v.betreff || "", tctx).replace(/[\r\n]+/g, " ");
-  const text = renderTemplate(v.text || "", tctx);
-  const html = v.html ? renderTemplate(v.html, tctx, { mode: "html" }) : undefined;
+  // Englische Fassung der Vorlage, wenn Beleg bzw. Kunde Englisch ist (wie Billbee-Vorlagen je Sprache).
+  const en = (doc?.sprache || tctx.kunde?.sprache) === "en" && (v.betreffEn || v.textEn);
+  if (en) tctx.sprache = "en";
+  const betreff = (test ? "[TEST] " : "") + renderTemplate((en && v.betreffEn) || v.betreff || "", tctx).replace(/[\r\n]+/g, " ");
+  const quelle = (en && v.textEn) || v.text || "";
+  // „Text ist HTML“ (wie Billbee „Ist HTML Code“): HTML-Mail plus Klartext-Fassung ohne Tags.
+  const html = v.istHtml ? renderTemplate(quelle, tctx, { mode: "html" }) : v.html ? renderTemplate(v.html, tctx, { mode: "html" }) : undefined;
+  const text = v.istHtml ? renderTemplate(quelle, tctx).replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|h\d|li|tr)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim() : renderTemplate(quelle, tctx);
   const bcc = String(s.bcc || "").split(/[,;\s]+/).filter(Boolean);
   const anhaenge = anhaengeFuer(ctx.beleg, v.anhang === "beleg");
   // Feste Anhänge des Layouts (AGB, Sicherungsschein …) – wie bei Billbee je Layout.
@@ -253,7 +258,7 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
   if (art === "rechnung") {
     if (eintrag.rechnung) return { text: `Rechnung ${eintrag.rechnung.nummer} gibt es schon`, uebersprungen: true };
     const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
-    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
+    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
     if (r.abweichungCent) {
       st.eingang.push({ id: crypto.randomUUID(), art: "entwurf", at: iso(), doc: r.doc, warnungen: r.warnungen });
       throw new Error(`Rechnung als Entwurf abgelegt, bitte prüfen: ${r.warnungen.join(" ")}`);
@@ -271,6 +276,8 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
   } else throw new Error(`${art} kann die Automatik noch nicht erstellen.`);
 
   doc = festschreiben(doc, { nummer: await nummerFuer(st, doc, deps, s.serieId) });
+  // Texte wie beim Festschreiben in der App einfrieren, damit spätere Layout-Änderungen den Beleg nicht verändern.
+  { const lay = layoutFuer(st, doc, s.layoutId); const lang = doc.sprache === "en" ? "en" : "de"; doc = { ...doc, texteGerendert: belegTexte(doc, lay, { doc, firma: doc.firma || p.firma || {}, kunde: doc.kunde || {}, heute: doc.datum, sprache: lang }) }; }
   const format = formatFuerKunde(doc.kunde || ctx.kunde, s.format || "auto");
   const { pdf, xml, format: fmt } = await pdfUndXml(st, doc, format, deps, s.layoutId);
   const leicht = { ...doc, blobs: undefined };

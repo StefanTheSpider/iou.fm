@@ -603,3 +603,10 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 .farbfeld-zeile .farb-hex input, .farbfeld-zeile .farb-kanal input { border: 0 !important; background: transparent !important; padding: 9px 8px 9px 5px; font-family: var(--mono); font-size: 13.5px; }
 .farb-hex { width: 118px; }
 .farb-kanal { width: 66px; }
+
+/* ---- Entwürfe löschen ---- */
+.confirm-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--red-bg); border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font-size: 14px; }
+.btn.danger-solid { background: var(--red); color: #fff; }
+.btn.danger-solid:hover { background: var(--red); filter: brightness(1.08); }
+.beleg-zeile input[type="checkbox"], .beleg-platz { width: 18px; flex: none; }
+.confirm-bar .spacer { flex: 1; }

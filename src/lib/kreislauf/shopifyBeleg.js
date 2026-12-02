@@ -26,6 +26,7 @@ export const ORDER_INVOICE_FIELDS = `
   id name email phone createdAt processedAt cancelledAt closedAt
   displayFinancialStatus displayFulfillmentStatus currencyCode taxesIncluded customerLocale
   tags note paymentGatewayNames
+  fulfillments(first: 10) { createdAt trackingInfo(first: 5) { number url company } }
   totalPriceSet { ${MONEY} } totalTaxSet { ${MONEY} } totalOutstandingSet { ${MONEY} }
   billingAddress { ${ADR} } shippingAddress { ${ADR} }
   customer { id email firstName lastName displayName numberOfOrders amountSpent { amount } }
@@ -108,6 +109,8 @@ export function bestellungAusShopify(node, { shop = "" } = {}) {
     sprache: String(node.customerLocale || "de").slice(0, 2).toLowerCase(),
     tags: Array.isArray(node.tags) ? node.tags : String(node.tags || "").split(",").map((t) => t.trim()).filter(Boolean),
     notiz: node.note || "",
+    versendetAm: (node.fulfillments || []).map((f) => f.createdAt).filter(Boolean).sort().pop() || null,
+    tracking: (node.fulfillments || []).flatMap((f) => f.trackingInfo || []).map((t) => ({ nummer: t.number || "", link: t.url || "", firma: t.company || "" })).filter((t) => t.nummer || t.link),
     kundeShopifyId: gid(node.customer?.id),
     kundeStatistik: node.customer ? { auftraege: Number(node.customer.numberOfOrders) || 0, umsatzCent: Math.round((Number(node.customer.amountSpent?.amount) || 0) * 100) } : null,
     rechnungsadresse: rechnung,
@@ -182,7 +185,7 @@ function fallFuer(rate, kunde) {
  * @param opts.standardSatz Steuersatz, wenn Shopify keine Steuerzeilen liefert (z. B. Kleinunternehmer: "KU")
  * Liefert { doc, warnungen[], abweichungCent }.
  */
-export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszielTage = 0, layoutId = "", now = Date.now(), standardFall = "", sprache = "", steuerfallFest = "" } = {}) {
+export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszielTage = 0, layoutId = "", now = Date.now(), standardFall = "", sprache = "", steuerfallFest = "", texte = null } = {}) {
   const en = (sprache || b.sprache) === "en";
   const warnungen = [];
   const zeilen = [
@@ -229,10 +232,10 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
     positionen, rabattProzent: "", zahlungszielTage, skonto: { tage: "", prozent: "" },
     bereitsGezahltCent: b.zahlstatus === "paid" || b.zahlstatus === "partially_refunded" || b.zahlstatus === "refunded" ? b.summeCent - Math.max(0, b.offenCent) : 0,
     bezug: `${en ? "Order" : "Bestellung"} ${b.nummer}`, sprache: en ? "en" : "de", layoutId,
-    texte: en
+    texte: texte && (texte.vor != null || texte.nach != null) ? { vor: texte.vor ?? "", nach: texte.nach ?? "" } : en
       ? { vor: "Dear customer,\nthank you for your order {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Please transfer {Betrag.Offen} by {Zahlung.Faellig}.{sonst}The amount has already been paid via {Bestellung.Zahlart}.{/wenn}" }
       : { vor: "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Bestellung {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.{sonst}Der Betrag wurde bereits über {Bestellung.Zahlart} bezahlt.{/wenn}" },
-    bestellung: { quelle: "shopify", shop: b.shop, id: b.id, nummer: b.nummer, datum: b.erstelltAm, zahlart: zahlartText(b.zahlarten), tags: b.tags },
+    bestellung: { quelle: "shopify", shop: b.shop, id: b.id, nummer: b.nummer, datum: b.erstelltAm, zahlart: zahlartText(b.zahlarten), tags: b.tags, notiz: b.notiz || "", bezahltAm: b.bezahltAm || null, versendetAm: b.versendetAm || null, tracking: b.tracking || [] },
     createdAt: now, updatedAt: now,
   };
   const s = berechne(doc);

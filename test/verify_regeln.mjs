@@ -123,7 +123,7 @@ const rr = { ...regelAusRezept("shopify-rechnung-sofort"), aktiv: true };
 ok(ausloeserPasst(rr, { typ: "bestellung.neu" }) && !ausloeserPasst(rr, { typ: "bestellung.bezahlt" }), "Auslöser passt nur zum richtigen Ereignis");
 ok(!ausloeserPasst({ ...rr, aktiv: false }, { typ: "bestellung.neu" }), "ausgeschaltete Regel läuft nicht");
 const satz = regelSatz(rr, { vorlagen: STANDARD_VORLAGEN });
-ok(satz === "Wenn eine neue Shopify-Bestellung eingeht und Kunde hat E-Mail-Adresse: Rechnung erstellen (passend zum Kunden), dann E-Mail „Rechnung an Kunden“ an den Kunden senden.", "Regel als Satz: " + satz);
+ok(satz === "Wenn eine neue Shopify-Bestellung eingeht und Kunde hat E-Mail-Adresse: Rechnung erstellen (E-Rechnung passend zum Kunden), dann E-Mail „Rechnung an Kunden“ an den Kunden senden.", "Regel als Satz: " + satz);
 
 const rechnungOffen = { ...fest, summen: { ...fest.summen, offenCent: 5489 }, status: "versendet", mahnungen: [] };
 const rctx = { rechnung: rechnungOffen, kunde, jetzt: new Date("2026-12-10T08:00:00Z") };
@@ -138,7 +138,7 @@ const pl = probelauf(rr, [{ bestellung: b, kunde }, { bestellung: { ...b, nummer
 ok(pl[0].passt && pl[0].wuerde.length === 2 && !pl[1].passt, "Probelauf: 1001 würde Rechnung + Mail bekommen, 1002 ohne E-Mail nicht");
 
 // --- Format passend zum Kunden -----------------------------------------------------
-ok(formatFuerKunde({ leitwegId: "991-1" }) === "xrechnung-cii" && formatFuerKunde({ firma: "X GmbH" }) === "zugferd-en16931" && formatFuerKunde({}) === "pdf" && formatFuerKunde({}, "xrechnung-ubl") === "xrechnung-ubl", "Format: Behörde XRechnung, Firma ZUGFeRD, privat PDF");
+ok(formatFuerKunde({ leitwegId: "991-1" }) === "xrechnung-cii" && formatFuerKunde({ firma: "X GmbH" }) === "zugferd-en16931" && formatFuerKunde({}) === "zugferd-en16931" && formatFuerKunde({}, "pdf") === "pdf" && formatFuerKunde({}, "xrechnung-ubl") === "xrechnung-ubl", "Format: Behörde XRechnung, Firma ZUGFeRD, privat auch ZUGFeRD (E-Rechnung als Standard)");
 
 // --- Zeitplan ----------------------------------------------------------------------
 const mo = new Date(2026, 11, 7, 8, 30); // Montag 7.12.2026 08:30 Ortszeit

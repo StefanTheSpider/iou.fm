@@ -6,6 +6,17 @@
 // BASIC-WL werden bewusst nicht angeboten – sie sind keine E-Rechnung im Sinne des § 14 UStG.
 import { berechne, faelligAm, skontoBis, ARTEN, zaehltMit } from "../kreislauf/documents.js";
 import { steuerfall } from "../kreislauf/tax.js";
+import { renderTemplate } from "../kreislauf/placeholders.js";
+
+// Freitexte (BT-22): Einleitung, Pflicht-/Steuerhinweise, Zahlart-Texte, Schlusstext – immer mit
+// ersetzten Platzhaltern. Festgeschriebene Belege nutzen die beim Festschreiben eingefrorenen Texte.
+export function belegNotizen(doc, s) {
+  const tg = doc.texteGerendert || {};
+  const ctx = { doc, firma: doc.firma || {}, kunde: doc.kunde || {}, heute: doc.datum, sprache: doc.sprache === "en" ? "en" : "de" };
+  const r = (k) => (tg[k] != null ? tg[k] : doc.texte?.[k] ? renderTemplate(doc.texte[k], ctx) : "");
+  return [r("vor"), ...(s.hinweise || []), ...(tg.zahlart || []), r("nach")].filter((t) => t && String(t).trim());
+}
+const bestellRef = (doc) => doc.bezugAuftrag || doc.bestellung?.nummer || "";
 
 export const FORMATE = {
   "xrechnung-cii": { label: "XRechnung (CII)", syntax: "cii", guideline: "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0" },
@@ -90,7 +101,7 @@ export function buildCii(doc, format = "xrechnung-cii") {
   o(`    <ram:ID>${x(doc.nummer)}</ram:ID>`);
   o(`    <ram:TypeCode>${typeCode(doc)}</ram:TypeCode>`);
   o(`    <ram:IssueDateTime><udt:DateTimeString format="102">${ymd(doc.datum)}</udt:DateTimeString></ram:IssueDateTime>`);
-  const notes = [doc.texte?.vor, ...s.hinweise, doc.texte?.nach].filter((t) => t && String(t).trim());
+  const notes = belegNotizen(doc, s);
   for (const n of notes) o(`    <ram:IncludedNote><ram:Content>${x(n)}</ram:Content></ram:IncludedNote>`);
   if (f.registergericht || f.hrb) o(`    <ram:IncludedNote><ram:Content>${x([f.registergericht, f.hrb, f.geschaeftsfuehrer ? "Geschäftsführer: " + f.geschaeftsfuehrer : ""].filter(Boolean).join(", "))}</ram:Content><ram:SubjectCode>REG</ram:SubjectCode></ram:IncludedNote>`);
   o("  </rsm:ExchangedDocument>");
@@ -138,7 +149,7 @@ export function buildCii(doc, format = "xrechnung-cii") {
   if (bmail) o(`        <ram:URIUniversalCommunication><ram:URIID schemeID="EM">${x(bmail)}</ram:URIID></ram:URIUniversalCommunication>`);
   if (k.ustId) o(`        <ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">${x(k.ustId)}</ram:ID></ram:SpecifiedTaxRegistration>`);
   o("      </ram:BuyerTradeParty>");
-  if (doc.bezugAuftrag) o(`      <ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>${x(doc.bezugAuftrag)}</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>`);
+  if (bestellRef(doc)) o(`      <ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>${x(bestellRef(doc))}</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>`);
   o("    </ram:ApplicableHeaderTradeAgreement>");
   // Delivery
   o("    <ram:ApplicableHeaderTradeDelivery>");
@@ -202,13 +213,13 @@ export function buildUbl(doc, format = "xrechnung-ubl") {
   const due = doc.faelligAm || faelligAm(doc);
   if (due && !credit) o(`  <cbc:DueDate>${x(due)}</cbc:DueDate>`);
   o(`  <cbc:${credit ? "CreditNoteTypeCode" : "InvoiceTypeCode"}>${typeCode(doc)}</cbc:${credit ? "CreditNoteTypeCode" : "InvoiceTypeCode"}>`);
-  const notes = [doc.texte?.vor, ...s.hinweise, doc.texte?.nach].filter((t) => t && String(t).trim());
+  const notes = belegNotizen(doc, s);
   for (const n of notes) o(`  <cbc:Note>${x(n)}</cbc:Note>`);
   if (doc.leistungVon && !doc.leistungBis) o(`  <cbc:TaxPointDate>${x(doc.leistungVon)}</cbc:TaxPointDate>`);
   o(`  <cbc:DocumentCurrencyCode>${x(cur)}</cbc:DocumentCurrencyCode>`);
   o(`  <cbc:BuyerReference>${x(buyerRef(doc))}</cbc:BuyerReference>`);
   if (doc.leistungVon && doc.leistungBis) o(`  <cac:InvoicePeriod><cbc:StartDate>${x(doc.leistungVon)}</cbc:StartDate><cbc:EndDate>${x(doc.leistungBis)}</cbc:EndDate></cac:InvoicePeriod>`);
-  if (doc.bezugAuftrag) o(`  <cac:OrderReference><cbc:ID>${x(doc.bezugAuftrag)}</cbc:ID></cac:OrderReference>`);
+  if (bestellRef(doc)) o(`  <cac:OrderReference><cbc:ID>${x(bestellRef(doc))}</cbc:ID></cac:OrderReference>`);
   if (doc.bezugNummer && (doc.art === "storno" || credit)) o(`  <cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${x(doc.bezugNummer)}</cbc:ID></cac:InvoiceDocumentReference></cac:BillingReference>`);
   // Verkäufer
   o("  <cac:AccountingSupplierParty><cac:Party>");

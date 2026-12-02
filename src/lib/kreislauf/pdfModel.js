@@ -116,6 +116,65 @@ function positionsZeilen(doc, s, ctx, L, sprache) {
   return out;
 }
 
+// --- Texte aus dem Layout ------------------------------------------------------
+// Ein Layout kann je Belegart eigene Texte haben (layout.texte.rechnung, ….angebot, …),
+// dazu „alle“ als Grundlage. Leere Felder fallen auf „alle“ zurück, dann auf den Standard.
+// Ein Beleg mit eigenem Text (doc.texte.vor/nach gesetzt, auch "") behält seinen Text.
+export const TEXT_ARTEN = { alle: "Alle Belege", rechnung: "Rechnung", angebot: "Angebot", auftrag: "Auftragsbestätigung", gutschrift: "Gutschrift", storno: "Stornorechnung" };
+export const STANDARD_TEXTE = {
+  de: {
+    rechnung: { vor: "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}." },
+    angebot: { vor: "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:", nach: "Dieses Angebot gilt bis {Beleg.Datum+30T}." },
+  },
+  en: {
+    rechnung: { vor: "Dear customer,\nwe hereby invoice the following:", nach: "Please transfer {Betrag.Offen} by {Zahlung.Faellig}." },
+    angebot: { vor: "Dear customer,\nthank you for your enquiry. We are pleased to offer:", nach: "This quotation is valid until {Beleg.Datum+30T}." },
+  },
+};
+const voll = (x) => x != null && String(x).trim() !== "";
+
+/** Texte eines Layouts für eine Belegart und Sprache (ohne Standard-Rückfall). */
+export function layoutTexte(layout = {}, art = "rechnung", sprache = "de") {
+  const t = layout?.texte || {};
+  const en = sprache === "en";
+  const feld = (k) => {
+    for (const quelle of [t[art], t.alle]) {
+      const v = quelle?.[en ? k + "En" : k];
+      if (voll(v)) return v;
+    }
+    return undefined;
+  };
+  const zahlart = [...(t[art]?.zahlartTexte || []), ...(t.alle?.zahlartTexte || [])].filter((z) => voll(z?.text));
+  return {
+    titel: feld("titel"), betreff: feld("betreff"), vor: feld("vor"), nach: feld("nach"),
+    fussSpalten: [1, 2, 3, 4].map((n) => feld("fuss" + n) ?? (n === 1 ? feld("fuss") : undefined)),
+    infoZeilen: feld("infoZeilen"), dateiname: feld("dateiname"),
+    zahlartTexte: zahlart, ustHinweise: { ...(t.alle?.ustHinweise || {}), ...(t[art]?.ustHinweise || {}) },
+  };
+}
+
+/** Alle Texte eines Belegs fertig gerendert: Reihenfolge Beleg → Layout → Standard. */
+export function belegTexte(doc, layout = {}, ctx = {}) {
+  const art = doc.art || "rechnung";
+  const lang = ctx.sprache || (doc.sprache === "en" ? "en" : "de");
+  const lt = layoutTexte(layout, art, lang);
+  const std = STANDARD_TEXTE[lang][art === "auftrag" ? "angebot" : art] || {};
+  const pick = (k) => (doc.texte && doc.texte[k] != null ? doc.texte[k] : lt[k] ?? std[k] ?? "");
+  const zahlartIst = String(doc.bestellung?.zahlart || doc.zahlart || "").toLowerCase();
+  const zahlart = lt.zahlartTexte.filter((z) => !voll(z.wenn) || zahlartIst.includes(String(z.wenn).toLowerCase())).map((z) => renderTemplate(z.text, ctx)).filter(voll);
+  return {
+    vor: renderTemplate(pick("vor"), ctx),
+    nach: renderTemplate(pick("nach"), ctx),
+    titel: doc.titel || (voll(lt.titel) ? renderTemplate(lt.titel, ctx).trim() : ""),
+    betreff: voll(doc.betreff) ? doc.betreff : voll(lt.betreff) ? renderTemplate(lt.betreff, ctx).trim() : doc.bezug || "",
+    zahlart,
+    fuss: lt.fussSpalten.filter(voll).map((sp) => renderTemplate(sp, ctx).split("\n").map((x) => x.trim()).filter(Boolean)).filter((sp) => sp.length),
+    info: voll(lt.infoZeilen) ? renderTemplate(lt.infoZeilen, ctx).split("\n").map((z) => { const i = z.indexOf(":"); return i > 0 ? [z.slice(0, i).trim(), z.slice(i + 1).trim()] : ["", z.trim()]; }).filter(([, v]) => v) : [],
+    dateiname: voll(lt.dateiname) ? renderTemplate(lt.dateiname, ctx).replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|\r\n]+/g, "-").trim() : "",
+    ustHinweise: Object.fromEntries(Object.entries(lt.ustHinweise || {}).filter(([, v]) => voll(v)).map(([k, v]) => [k, renderTemplate(v, ctx)])),
+  };
+}
+
 /**
  * @param {object} doc     Beleg (festgeschrieben oder Entwurf)
  * @param {object} opt     { firma, layout, sprache, heute, mahnung, links }
@@ -194,23 +253,37 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
     [join(" ", f.registergericht, f.hrb), f.geschaeftsfuehrer ? `${L.gf}: ${f.geschaeftsfuehrer}` : "", f.ustId ? `${L.ustid} ${f.ustId}` : f.steuernummer ? `${L.stnr} ${f.steuernummer}` : ""],
   ].map((sp) => sp.map(nb).filter(Boolean)).filter((sp) => sp.length);
 
-  const texte = doc.texteGerendert || {};
-  const textVor = texte.vor ?? renderTemplate(doc.texte?.vor || "", ctx);
-  const textNach = texte.nach ?? renderTemplate(doc.texte?.nach || "", ctx);
-  const titel = lang === "en" ? TITEL_EN[art] || "Document" : ARTEN[art]?.label || (art === "mahnung" ? "Zahlungserinnerung" : "Beleg");
+  // Festgeschriebene Belege nutzen die beim Festschreiben gerenderten Texte (unverändert),
+  // Entwürfe und Vorschau rendern live aus Beleg + Layout.
+  const live = belegTexte(doc, layout, ctx);
+  const fest = doc.texteGerendert || {};
+  const T = { ...live, ...Object.fromEntries(Object.entries(fest).filter(([, v]) => v != null)) };
+  const textVor = T.vor;
+  const textNach = T.nach;
+  // Eigene USt-Hinweise (wie Billbee „USt. Hinweise“) ersetzen den Standardtext des Steuerfalls.
+  for (const [fall, text] of Object.entries(T.ustHinweise || {})) {
+    const std = steuerfall(fall)?.hinweis;
+    if (!std) continue;
+    for (let i = 0; i < hinweise.length; i++) if (hinweise[i] === std) hinweise[i] = text;
+  }
+  for (const z of T.zahlart || []) hinweise.push(z);
+  // Eigene Fußspalten (1–4) ersetzen die automatische Fußzeile.
+  if ((T.fuss || []).length && lay.fusszeile !== false) fuss.splice(0, fuss.length, ...T.fuss);
+  for (const z of T.info || []) info.push(z);
+  const titel = T.titel || (lang === "en" ? TITEL_EN[art] || "Document" : ARTEN[art]?.label || (art === "mahnung" ? "Zahlungserinnerung" : "Beleg"));
 
   const { fusszeile: _fz, ...layoutOut } = lay;
   return {
     layout: { ...layoutOut, schrift: lay.schrift || STILE[lay.stil].schrift },
     sprache: lang,
     labels: Object.fromEntries(Object.entries(L).filter(([, v]) => typeof v === "string")),
-    titel: doc.titel || titel,
+    titel,
     nummer: doc.nummer || "",
     firma: f.name || "",
     absenderzeile: join(" · ", f.name, f.strasse, join(" ", f.plz, f.ort)),
     empfaenger: adresseZeilen({ ...k, firma: k.firma, name: nameOf(k) }).join("\n"),
     info: info.filter(([, v]) => nb(v)),
-    betreff: nb(doc.betreff || doc.bezug),
+    betreff: nb(T.betreff),
     textVor,
     positionen: positionsZeilen(doc, calc, ctx, L, lang),
     summen,
@@ -221,4 +294,4 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
 }
 
 // Dateiname des PDFs, z. B. "Rechnung RE-2026-00042.pdf"
-export const pdfDateiname = (doc) => `${(ARTEN[doc.art]?.label || "Beleg")} ${doc.nummer || "Entwurf"}`.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".pdf";
+export const pdfDateiname = (doc) => (doc.texteGerendert?.dateiname ? `${doc.texteGerendert.dateiname}.pdf` : `${(ARTEN[doc.art]?.label || "Beleg")} ${doc.nummer || "Entwurf"}`.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".pdf");

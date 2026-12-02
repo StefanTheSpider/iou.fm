@@ -43,6 +43,19 @@ const faelle = (ctx) => new Set((ctx.doc?.positionen || []).map((p) => p.steuerf
 // typ: text | datum | betrag | zahl | bool | liste
 const P = (name, gruppe, typ, beschreibung, beispiel, get, erlaubt = ALLE, alias = []) => ({ name, gruppe, typ, beschreibung, beispiel, get, erlaubt, alias });
 
+const zahlartName = (c, roh) => { if (!roh) return ""; const m = c.firma?.zahlartNamen || {}; const k = Object.keys(m).find((x) => x.toLowerCase() === String(roh).toLowerCase()); return k ? m[k] : roh; };
+const artikel = (c) => (c.doc?.positionen || []).filter((p) => (p.typ || p.art || "artikel") !== "versand" && p.typ !== "titel" && Number(p.menge));
+const geld = (cent, c) => new Intl.NumberFormat(c.sprache === "en" ? "en-GB" : "de-DE", { style: "currency", currency: c.doc?.waehrung || "EUR" }).format((Number(cent) || 0) / 100).replace(/ /g, " ");
+const mengeText = (m) => String(Number(m)).replace(".", ",");
+function artikelListe(c, { preis = false, zeilen = false, sku = false } = {}) {
+  const xs = artikel(c).map((p) => {
+    const name = sku ? (p.artikelNr || p.sku || p.bezeichnung) : p.bezeichnung || p.titel;
+    const gesamt = p.bruttoCent ?? p.summeCent ?? Math.round((Number(p.menge) || 0) * (Number(p.einzelpreisCent) || 0) * (1 - (Number(p.rabattProzent) || 0) / 100));
+    return `${mengeText(p.menge)} × ${name}${preis ? (zeilen ? ` – ${geld(gesamt, c)}` : ` (${geld(gesamt, c)})`) : ""}`;
+  });
+  return xs.join(zeilen ? "\n" : ", ");
+}
+
 export const REGISTRY = [
   // Firma
   P("Firma.Name", "Firma", "text", "Name deiner Firma", "Muster Bau GmbH", (c) => c.firma?.name),
@@ -86,6 +99,8 @@ export const REGISTRY = [
   P("Adresse.Lieferung.Strasse", "Adressen", "text", "Straße der Liefer-/Baustellenadresse", "Gartenweg 5", (c) => lief(c)?.strasse, TEXTE),
   P("Adresse.Lieferung.PLZ", "Adressen", "text", "PLZ der Liefer-/Baustellenadresse", "20095", (c) => lief(c)?.plz, TEXTE),
   P("Adresse.Lieferung.Ort", "Adressen", "text", "Ort der Liefer-/Baustellenadresse", "Hamburg", (c) => lief(c)?.ort, ALLE),
+  P("Adresse.Lieferung.Land", "Adressen", "text", "Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse", "DE", (c) => lief(c)?.land || c.kunde?.land || "DE", TEXTE),
+  P("Adresse.Lieferung.Name", "Adressen", "text", "Name in der Lieferadresse, sonst Kundenname", "Anna Müller", (c) => (lief(c) ? lief(c).name || join(lief(c).vorname, lief(c).nachname) || lief(c).firma : "") || join(c.kunde?.vorname, c.kunde?.nachname), TEXTE),
 
   // Beleg
   P("Beleg.Art", "Beleg", "text", "Art des Belegs, z. B. Rechnung oder Angebot", "Rechnung", (c) => ARTEN[c.doc?.art]?.label, ALLE),
@@ -104,9 +119,23 @@ export const REGISTRY = [
   P("Bestellung.Nummer", "Bestellung", "text", "Shopify-Bestellnummer (ohne #)", "1001", (c) => c.doc?.bestellung?.nummer, ALLE),
   P("Bestellung.Datum", "Bestellung", "datum", "Datum der Bestellung", "30.11.2026", (c) => c.doc?.bestellung?.datum?.slice(0, 10), TEXTE),
   P("Bestellung.Shop", "Bestellung", "text", "Shop, aus dem die Bestellung kommt", "falcon-merch.myshopify.com", (c) => c.doc?.bestellung?.shop, TEXTE),
-  P("Bestellung.Zahlart", "Bestellung", "text", "Zahlart der Bestellung, z. B. PayPal", "PayPal", (c) => c.doc?.bestellung?.zahlart, TEXTE),
+  P("Bestellung.Zahlart", "Bestellung", "text", "Zahlart der Bestellung, z. B. PayPal", "PayPal", (c) => zahlartName(c, c.doc?.bestellung?.zahlart), TEXTE),
   P("Bestellung.Tags", "Bestellung", "text", "Tags der Bestellung, mit Komma getrennt", "Merch, VIP", (c) => (c.doc?.bestellung?.tags || []).join(", "), TEXTE),
   P("Bestellung.Artikel", "Bestellung", "text", "Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand)", "2 × Ticket Konzert, 1 × Hotel", (c) => (c.doc?.positionen || []).filter((p) => (p.typ || "artikel") === "artikel" && p.quelle !== "versand" && p.bezeichnung).map((p) => `${String(p.menge ?? 1).replace(".", ",")} × ${p.bezeichnung}`).join(", "), TEXTE),
+  P("Bestellung.ArtikelMitPreis", "Bestellung", "text", "Gekaufte Artikel mit Menge und Preis in einer Zeile", "2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €)", (c) => artikelListe(c, { preis: true }), TEXTE),
+  P("Bestellung.ArtikelMitPreisZeilen", "Bestellung", "text", "Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile", "2 × Ticket Konzert – 49,90 €", (c) => artikelListe(c, { preis: true, zeilen: true }), TEXTE),
+  P("Bestellung.ArtikelSku", "Bestellung", "text", "Gekaufte Artikel nur mit Artikelnummer und Menge", "2 × TK-01, 1 × HO-02", (c) => artikelListe(c, { sku: true }), TEXTE),
+  P("Bestellung.ArtikelAnzahl", "Bestellung", "zahl", "Anzahl der Positionen der Bestellung (ohne Versand)", "2", (c) => artikel(c).length, TEXTE),
+  P("Bestellung.Versandkosten", "Bestellung", "betrag", "Versandkosten der Bestellung (brutto)", "4,90 €", (c) => (c.doc?.positionen || []).filter((p) => p.typ === "versand" || p.art === "versand").reduce((n, p) => n + (Number(p.bruttoCent ?? p.summeCent ?? Math.round((Number(p.menge) || 1) * (Number(p.einzelpreisCent) || 0))) || 0), 0), TEXTE),
+  P("Bestellung.Zahldatum", "Bestellung", "datum", "Datum, an dem die Bestellung bezahlt wurde", "30.11.2026", (c) => c.doc?.bestellung?.bezahltAm?.slice(0, 10), TEXTE),
+  P("Bestellung.Versanddatum", "Bestellung", "datum", "Datum des Versands (sobald versendet)", "01.12.2026", (c) => c.doc?.bestellung?.versendetAm?.slice(0, 10), TEXTE),
+  P("Bestellung.Sendungsnummer", "Bestellung", "text", "Sendungsnummer(n) des Versands", "00340434161234567890", (c) => (c.doc?.bestellung?.tracking || []).map((t) => t.nummer).filter(Boolean).join(", "), TEXTE),
+  P("Bestellung.TrackingLink", "Bestellung", "text", "Link(s) zur Sendungsverfolgung", "https://…", (c) => (c.doc?.bestellung?.tracking || []).map((t) => t.link).filter(Boolean).join(", "), TEXTE),
+  P("Bestellung.Versanddienstleister", "Bestellung", "text", "Versanddienstleister, z. B. DHL", "DHL", (c) => [...new Set((c.doc?.bestellung?.tracking || []).map((t) => t.firma).filter(Boolean))].join(", "), TEXTE),
+  P("Bestellung.Notiz", "Bestellung", "text", "Notiz zur Bestellung aus Shopify", "Bitte als Geschenk verpacken", (c) => c.doc?.bestellung?.notiz, TEXTE),
+  P("Bestellung.Id", "Bestellung", "text", "Interne Shopify-ID der Bestellung", "5550123456789", (c) => c.doc?.bestellung?.id, TEXTE),
+  P("Bestellung.Plattform", "Bestellung", "text", "Verkaufsplattform, z. B. Shopify", "Shopify", (c) => (c.doc?.bestellung?.quelle === "shopify" ? "Shopify" : c.doc?.bestellung?.quelle || ""), TEXTE),
+  P("Bestellung.Land", "Bestellung", "text", "Versandland der Bestellung (Kürzel)", "DE", (c) => lief(c)?.land || c.kunde?.land || "DE", TEXTE),
 
   // Beträge
   P("Betrag.Netto", "Beträge", "betrag", "Nettobetrag (nach Rabatt)", "968,74 €", (c) => summen(c).nettoCent, TEXTE, ["Rechnung.Netto"]),
@@ -118,7 +147,7 @@ export const REGISTRY = [
   P("Betrag.Lohnanteil35a", "Beträge", "betrag", "Lohnkostenanteil inkl. USt nach § 35a EStG (für Privatkunden)", "523,60 €", (c) => summen(c).lohnanteil35aCent, TEXTE),
 
   // Zahlung
-  P("Zahlung.Art", "Zahlung", "text", "Zahlart, z. B. Überweisung", "Überweisung", (c) => c.doc?.zahlart || "Überweisung", TEXTE),
+  P("Zahlung.Art", "Zahlung", "text", "Zahlart, z. B. Überweisung", "Überweisung", (c) => zahlartName(c, c.doc?.bestellung?.zahlart || c.doc?.zahlart) || "Überweisung", TEXTE),
   P("Zahlung.ZielTage", "Zahlung", "zahl", "Zahlungsziel in Tagen", "14", (c) => c.doc?.zahlungszielTage, TEXTE),
   P("Zahlung.Faellig", "Zahlung", "datum", "Fälligkeitsdatum", "13.12.2026", (c) => c.doc?.faelligAm || faelligAm(c.doc || {}), TEXTE),
   P("Zahlung.SkontoProzent", "Zahlung", "zahl", "Skonto in Prozent", "2", (c) => c.doc?.skonto?.prozent, TEXTE),
@@ -181,24 +210,73 @@ export const BILLBEE_PLATZHALTER = {
   "Bestellung.Nummer": ["OrderRef", "OrderNumber", "ExternalOrderNumber"],
   "Bestellung.Datum": ["OrderDate"],
   "Bestellung.Shop": ["ShopName"],
-  "Bestellung.Zahlart": ["PaymentMethod"],
+  "Bestellung.Zahlart": ["PaymentMethod", "PayBy"],
   "Bestellung.Artikel": ["SoldArticles", "SoldArticlesWithoutSku"],
+  "Bestellung.ArtikelMitPreis": ["SoldArticlesWithPrices"],
+  "Bestellung.ArtikelMitPreisZeilen": ["SoldArticlesWithPricesMultiLine"],
+  "Bestellung.ArtikelSku": ["SoldArticlesSkuOnly", "SoldArticlesSkuOnlyMultiline", "SoldArticlesSkuOnlyWithoutAmount"],
+  "Bestellung.ArtikelAnzahl": ["OrderArticleCount"],
+  "Bestellung.Versandkosten": ["ShipCost"],
+  "Bestellung.Zahldatum": ["PayDate"],
+  "Bestellung.Versanddatum": ["ShipDate"],
+  "Bestellung.Sendungsnummer": ["TrackingNumber", "LatestTrackingNumber"],
+  "Bestellung.TrackingLink": ["TrackingLink", "LatestTrackingLink"],
+  "Bestellung.Versanddienstleister": ["CarrierName", "ShippingProviderName"],
+  "Bestellung.Notiz": ["PrivateNote"],
+  "Bestellung.Id": ["OrderId"],
+  "Bestellung.Plattform": ["Platform"],
+  "Bestellung.Land": ["DistributionCountry"],
+  "Bestellung.Tags": ["Tags"],
   "Beleg.Nummer": ["InvoiceNumber"],
   "Beleg.Datum": ["InvoiceDate"],
+  "Beleg.Art": ["DocType", "InvoiceOrCreditNote"],
+  "Beleg.Angebotsnummer": ["OfferNumber"],
+  "Beleg.Auftragsnummer": ["OrderCommitNumber"],
+  "Beleg.Bearbeiter": ["EmployeeName"],
   "Kunde.Vorname": ["BuyerFirstname", "InvoiceFirstname", "DeliveryFirstname"],
   "Kunde.Nachname": ["BuyerLastname", "InvoiceLastname", "DeliveryLastname"],
-  "Kunde.Name": ["BuyerName"],
-  "Kunde.Firma": ["BuyerCompany", "InvoiceCompany"],
-  "Kunde.EMail": ["BuyerEmail", "BuyerMail"],
+  "Kunde.Name": ["BuyerName", "UserName", "BuyerNickname"],
+  "Kunde.Firma": ["BuyerCompany", "InvoiceCompany", "Company"],
+  "Kunde.FirmaOderName": ["CompanyOrBuyerName"],
+  "Kunde.Nummer": ["CustomerNumber"],
+  "Kunde.EMail": ["BuyerEmail", "BuyerMail", "Email", "DefaultEmail", "CommercialEmail", "StatusUpdatesEmail"],
+  "Kunde.Telefon": ["Phone1", "OrderPhone1", "OrderOrCustomerPhone1"],
+  "Kunde.UStId": ["VatId", "CustomerVatId"],
   "Kunde.Titel": ["DeliveryTitle", "InvoiceTitle"],
-  "Betrag.Brutto": ["OrderTotal", "TotalCost"],
+  "Kunde.Anrede": ["InvoiceSalutation", "DeliverySalutation"],
+  "Kunde.AnredeFoermlich": ["InvoiceFormalSalutation", "DeliveryFormalSalutation"],
+  "Adresse.Rechnung": ["InvoiceAddress"],
+  "Adresse.Rechnung.Strasse": ["InvoiceFullStreet", "InvoiceStreet"],
+  "Adresse.Rechnung.PLZ": ["InvoiceZip"],
+  "Adresse.Rechnung.Ort": ["InvoiceCity"],
+  "Adresse.Rechnung.Land": ["InvoiceCountry"],
+  "Adresse.Lieferung": ["DeliveryAddress"],
+  "Adresse.Lieferung.Strasse": ["DeliveryFullStreet", "DeliveryStreet"],
+  "Adresse.Lieferung.PLZ": ["DeliveryZip"],
+  "Adresse.Lieferung.Ort": ["DeliveryCity"],
+  "Adresse.Lieferung.Land": ["DeliveryCountry"],
+  "Adresse.Lieferung.Name": ["DeliveryName"],
+  "Firma.UStId": ["MerchantVatId"],
+  "Betrag.Brutto": ["OrderTotal", "TotalCost", "TotalSum"],
   "Betrag.Netto": ["OrderNetAmount"],
-  "Betrag.Bezahlt": ["PaidAmount"],
-  "Betrag.Offen": ["OpenAmount"],
+  "Betrag.Steuer": ["OrderVatAmount"],
+  "Betrag.Rabatt": ["DiscountValue"],
+  "Betrag.Bezahlt": ["PaidAmount", "PaidSum"],
+  "Betrag.Offen": ["OpenAmount", "UnpaidSum"],
+  "Zahlung.Art": ["PaymentTypeName"],
+  "Zahlung.ZielTage": ["PaymentDueDays"],
   "Zahlung.Faellig": ["PaymentDueDate"],
   "Heute": ["CurrentDate"],
+  "Pos.Bezeichnung": ["Title"],
+  "Pos.Menge": ["Quantity"],
+  "Pos.Einzelpreis": ["SinglePrice", "Price"],
+  "Pos.Gesamt": ["TotalPrice"],
+  "Pos.ArtikelNr": ["SKU"],
+  "Pos.Nr": ["Index"],
+  "Pos.Langtext": ["InvoiceText"],
 };
 const BILLBEE_ALLE = new Set(Object.values(BILLBEE_PLATZHALTER).flat());
+const BILLBEE_ALLE_LC = new Set([...BILLBEE_ALLE].map((x) => x.toLowerCase()));
 for (const [name, al] of Object.entries(BILLBEE_PLATZHALTER)) { const e = REGISTRY.find((x) => x.name === name); if (e) e.alias = [...e.alias, ...al]; }
 
 const BY_NAME = new Map();
@@ -263,8 +341,28 @@ const EXPR = /^([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß.]*)(?:([+-])(\d{1,4})([T
 
 function lineCol(text, i) { const pre = text.slice(0, i).split("\n"); return { zeile: pre.length, spalte: pre[pre.length - 1].length + 1 }; }
 
+// Billbee-Schreibweisen übersetzen: Bereichsmarker, Datumsformate (dd.MM.yyyy), Versatz (+1d).
+const BILLBEE_BEREICHE = { discountavailable: "wenn Rabatt", trackingnumberavailable: "wenn Bestellung.Sendungsnummer", trackinglinkavailable: "wenn Bestellung.TrackingLink", shippingproductavailable: "wenn Bestellung.Versanddienstleister" };
+const BILLBEE_FORMAT = { totalsumnocurrency: "Betrag.Brutto:ohneWährung" };
+export function billbeeUebersetzen(text) {
+  return String(text ?? "").replace(/\{(\/?)([A-Za-z]+(?:[+-]\d+[hd])*(?::[^{}\n]+)?)\}/g, (ganz, zu, inner) => {
+    const name = inner.split(/[:+-]/)[0].toLowerCase();
+    if (name === "soldarticlesloop") return zu ? "{/Positionen}" : "{Positionen}";
+    if (BILLBEE_BEREICHE[name]) return zu ? "{/wenn}" : `{${BILLBEE_BEREICHE[name]}}`;
+    if (zu) return ganz;
+    if (BILLBEE_FORMAT[name]) return `{${BILLBEE_FORMAT[name]}}`;
+    if (!BILLBEE_ALLE_LC.has(name)) return ganz;
+    let [kopf, fmt] = inner.split(/:(.+)/);
+    const tage = [...kopf.matchAll(/([+-])(\d+)d/g)].reduce((n, m) => n + (m[1] === "-" ? -1 : 1) * Number(m[2]), 0);
+    kopf = kopf.replace(/[+-]\d+[hd]/g, "");
+    if (tage) kopf += `${tage < 0 ? "-" : "+"}${Math.abs(tage)}T`;
+    if (fmt) fmt = fmt.replace(/yyyy/g, "JJJJ").replace(/yy/g, "JJ").replace(/dd/g, "TT").replace(/\s*hh?:mm(:ss)?/gi, "");
+    return `{${kopf}${fmt ? ":" + fmt : ""}}`;
+  });
+}
+
 export function parseTemplate(text) {
-  const src = String(text ?? "");
+  const src = billbeeUebersetzen(text);
   const root = { type: "root", children: [] };
   const stack = [root];
   const errors = [];

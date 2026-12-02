@@ -9,3 +9,4 @@ export {
   ebicsStatusLabel,
   createEbicsClient,
 } from "./client.js";
+export { EBICS_BANKS, getEbicsBank, guessEbicsBankId, applyEbicsBankPreset, iniLetterDeadline, daysLeft } from "./banks.js";
