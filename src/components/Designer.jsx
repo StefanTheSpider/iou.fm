@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast, toastError } from "../lib/toast.js";
+import FarbFeld from "./FarbFeld.jsx";
 import { ARTEN, berechne } from "../lib/kreislauf/documents.js";
 import { beispielKontext } from "../lib/kreislauf/placeholders.js";
 import { STILE, STANDARD_LAYOUT, belegZuPdfDaten, layoutFuer } from "../lib/kreislauf/pdfModel.js";
@@ -121,10 +122,7 @@ function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, entfernen
     <label className="field" style={{ maxWidth: 140 }}><span>{label}</span>
       <input type="number" min={min} max={max} step={step} value={layout[k] ?? l[k]} onChange={(e) => save({ [k]: e.target.value === "" ? undefined : Number(e.target.value) })} disabled={dis} /></label>
   );
-  const farbe = (k, label) => (
-    <label className="field" style={{ maxWidth: 140 }}><span>{label}</span>
-      <input type="color" value={l[k]} onChange={(e) => save({ [k]: e.target.value })} disabled={dis} /></label>
-  );
+  const farbe = (k, label) => <FarbFeld key={k} label={label} value={l[k]} onChange={(v) => save({ [k]: v })} disabled={dis} />;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(300px, 1fr) minmax(320px, 1.2fr)", gap: 16, alignItems: "start" }}>
       <div>
@@ -147,7 +145,7 @@ function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, entfernen
         </div>
 
         <h3>Farben und Schrift</h3>
-        <div className="row">{farbe("primary", "Hauptfarbe")}{farbe("akzent", "Akzent")}{farbe("textfarbe", "Text")}</div>
+        <div>{farbe("primary", "Hauptfarbe")}{farbe("akzent", "Akzent")}{farbe("textfarbe", "Text")}</div>
         <div className="row">
           <label className="field"><span>Schrift</span>
             <select value={layout.schrift || ""} onChange={(e) => save({ schrift: e.target.value })} disabled={dis}>

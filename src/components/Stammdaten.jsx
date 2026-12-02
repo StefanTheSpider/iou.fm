@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { inspectIban, formatIban } from "../lib/iban.js";
-import { normalizeColor } from "../lib/theme.js";
+import FarbFeld from "./FarbFeld.jsx";
 import { invoke } from "@tauri-apps/api/core";
 import CloudSync from "./CloudSync.jsx";
 import EbicsSettings from "./EbicsSettings.jsx";
@@ -173,7 +173,7 @@ function ModuleConfig({ data, updateData }) {
       </label>
       <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
         <input type="checkbox" checked={kreislauf} onChange={(e) => toggleKreislauf(e.target.checked)} />
-        <span><strong>Angebote &amp; Rechnungen schreiben</strong> aktivieren – Kunden, Leistungen, Angebote, Rechnungen als E-Rechnung (XRechnung/ZUGFeRD) und Zahlungsabgleich mit dem Kontoauszug.</span>
+        <span><strong>Angebote &amp; Rechnungen schreiben</strong> aktivieren – Kunden, Leistungen, Angebote, Rechnungen als E-Rechnung (XRechnung/ZUGFeRD), Rechnungs-Gestaltung, Mahnwesen, Zahlungsabgleich und die <strong>Automatik mit Wenn-Dann-Regeln</strong> (z. B. Shopify-Rechnungen automatisch erstellen und mailen). Danach erscheint in der Seitenleiste die Gruppe „Verkaufen“ mit „Rechnungen &amp; Angebote“ und dem grünen Knopf „Neue Rechnung“.</span>
       </label>
       {rechnungZahlung && (
         <div style={{ margin: "8px 0 0 30px", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -552,19 +552,7 @@ function Accounts({ data, updateData }) {
 }
 
 function ColorField({ label, value, onChange, allowEmpty }) {
-  const hex = normalizeColor(value) || "#000000";
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <div className="inline-edit">
-        <input type="color" value={hex} onChange={(e) => onChange(e.target.value)}
-          style={{ width: 44, height: 40, padding: 2, flex: "none" }} />
-        <input type="text" value={value || ""}
-          placeholder={allowEmpty ? "leer = Standard" : "#3ddc97 oder rgb(61,220,151)"}
-          onChange={(e) => onChange(e.target.value)} />
-      </div>
-    </label>
-  );
+  return <FarbFeld label={label} value={value} onChange={onChange} allowEmpty={allowEmpty} />;
 }
 
 function Branding({ data, updateData, themeMode = "dark", onThemeMode = null }) {

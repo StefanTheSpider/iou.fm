@@ -4,7 +4,7 @@ Alles, was du zum Loslegen brauchst – einfach erklärt, Schritt für Schritt.
 
 **Was ist iou.fm?** Dein Werkzeug, um Überweisungen einmal sauber vorzubereiten und dann gesammelt auszuzahlen – Gehälter, Kundenerstattungen und Lieferantenrechnungen. Die App erstellt daraus eine fertige **SEPA-Datei**, die du in deinem Online-Banking hochlädst (funktioniert mit jeder Bank). Im *Bank*-Tarif kannst du direkt aus der App an die Bank senden. Alle Daten liegen **verschlüsselt** auf deinem Gerät.
 
-> Tipp: Oben rechts in der App gibt es jederzeit den Button **📖 Anleitung**.
+> Tipp: Oben rechts in der App gibt es jederzeit den Button **Hilfe**, der diese Anleitung öffnet.
 
 ---
 
@@ -22,13 +22,20 @@ Alles, was du zum Loslegen brauchst – einfach erklärt, Schritt für Schritt.
 
 **Touch ID / Windows Hello:** Nach dem ersten Login kannst du den Fingerabdruck aktivieren – danach genügt beim Start der Finger.
 
-**Hell oder dunkel anzeigen:** Oben rechts schaltest du mit „☀️ Hell" / „🌙 Dunkel" die Anzeige um. Diese Wahl gilt nur für dich auf diesem Gerät – sie ändert nichts bei deinen Kolleginnen und Kollegen.
+**Hell oder dunkel anzeigen:** Oben rechts auf deinen Namenskreis tippen → „Helle Ansicht" / „Dunkle Ansicht". Diese Wahl gilt nur für dich auf diesem Gerät – sie ändert nichts bei deinen Kolleginnen und Kollegen.
 
-**Ersteinrichtung (Admin) unter „Stammdaten":**
+**Ersteinrichtung (Admin) unter „Einstellungen → Stammdaten":**
 1. Auftraggeberkonto anlegen (dein Firmenkonto, von dem überwiesen wird).
 2. Module wählen (Erstattungen oder Sammelüberweisung; optional Rechnungen).
 3. Mitarbeiter anlegen.
 4. Optional: Shop verbinden, Steuerberater-Versand, Aussehen.
+
+**So findest du dich zurecht**
+- **Start:** Nach dem Anmelden landest du auf der Startseite. Oben stehen Kacheln mit dem, was heute zu tun ist (z. B. „2 überfällig · 1.240 €" mit dem Knopf „Freundlich erinnern"). Ein Klick auf eine Kachel bringt dich direkt hin. Darunter findest du **Alle Bereiche** als Kacheln, sortiert nach Verkaufen, Bezahlen, Personal, Shop und Ablage.
+- **Neue Rechnung:** Der grüne Knopf **„+ Neue Rechnung"** steht am Computer immer oben links, auf dem Handy unten rechts. Ein Klick öffnet sofort eine neue Rechnung. Auf der Startseite kannst du auch direkt einen deiner letzten Kunden antippen, dann ist er schon eingetragen. Am Computer geht es noch schneller mit der Taste **N**.
+- **Am Computer:** Links steht immer die Seitenleiste mit allen Bereichen. Ganz unten findest du die **Einstellungen** (Firma, Layout, Automatik, DATEV, Stammdaten).
+- **Auf dem Handy:** Unten stehen Start, Rechnungen, Zahlungen, Erstattung und **Mehr**. Unter „Mehr" findest du alle übrigen Bereiche und die Einstellungen, mit Suchfeld.
+- **Weiter, wo du aufgehört hast:** Angefangene Rechnungen stehen auf der Startseite, ein Klick öffnet sie wieder.
 
 ## 2 · Wer darf was (Rollen)
 
@@ -45,7 +52,7 @@ So entsteht ein **Vier-Augen-Prinzip**: Mitarbeiter bereiten vor, nur ein Admin 
 
 ## 3 · Gehälter auszahlen (nur Admin)
 
-1. Tab **Löhne** öffnen.
+1. **Löhne** öffnen (Seitenleiste, auf dem Handy unter „Mehr").
 2. DATEV-Abrechnungs-PDF hineinziehen – Namen, IBANs, Beträge werden erkannt.
 3. Zeilen prüfen (Geschäftsführer per „GF" markierbar/zurückhaltbar).
 4. Konto + Ausführungsdatum → **SEPA-Lohndatei herunterladen**.
@@ -54,21 +61,21 @@ So entsteht ein **Vier-Augen-Prinzip**: Mitarbeiter bereiten vor, nur ein Admin 
 
 ## 4 · Kunden Geld zurückzahlen (Erstattungen)
 
-1. Tab **Erstattungen** öffnen.
+1. **Erstattungen** öffnen (Seitenleiste bzw. untere Leiste).
 2. Bestellnummer → „Aus … laden" (wenn ein Shop verbunden ist) oder „+ Leere Zeile".
 3. IBAN des Kunden ergänzen.
 4. Erstattungsart wählen: voll / Stornogebühr % / fester Betrag.
 5. Grund im Kommentar festhalten.
 6. Auswählen → als Admin SEPA-Datei erstellen.
 
-Tipp: Über das **Suchfeld** (Bestellnummer oder Name) findest du einen Eintrag schnell. Auch im Tab **Stornos** gibt es diese Suche.
+Tipp: Über das **Suchfeld** (Bestellnummer oder Name) findest du einen Eintrag schnell. Auch unter **Stornos** gibt es diese Suche.
 
 > Schutz vor Doppelzahlung: bereits erstattete/stornierte oder doppelte Bestellungen lösen eine Warnung aus.
 
 ## 5 · Lieferantenrechnungen zahlen
 
-1. Tab **Rechnungen** öffnen, PDFs laden (E-Rechnung exakt, sonst Mustererkennung; gescannte PDFs werden per Texterkennung gelesen).
-   - **Per E-Mail eingegangene Rechnungen (automatisch):** Leite eine Rechnung (PDF) an deine `belege-…@iou-tech.com` weiter. iou.fm liest sie **automatisch im Hintergrund** ein – sie ist also schon da, wenn du den Rechnungen-Tab öffnest. Ein Banner oben zeigt, wie viele Rechnungen noch **geprüft** werden müssen. Mit **„E-Mail-Eingang prüfen"** kannst du sofort nachsehen. (Belege ohne IBAN, z. B. Tickets, werden übersprungen.)
+1. **Eingangsrechnungen** öffnen, PDFs laden (E-Rechnung exakt, sonst Mustererkennung; gescannte PDFs werden per Texterkennung gelesen).
+   - **Per E-Mail eingegangene Rechnungen (automatisch):** Leite eine Rechnung (PDF) an deine `belege-…@iou-tech.com` weiter. iou.fm liest sie **automatisch im Hintergrund** ein – sie ist also schon da, wenn du die Eingangsrechnungen öffnest. Ein Banner oben zeigt, wie viele Rechnungen noch **geprüft** werden müssen. Mit **„E-Mail-Eingang prüfen"** kannst du sofort nachsehen. (Belege ohne IBAN, z. B. Tickets, werden übersprungen.)
    - **Prüfen & freigeben:** Jede Rechnung hat das Feld **„Geprüft & freigegeben?"** (Standard **Nein**). Erst auf **Ja** fließt sie in die SEPA-Datei bzw. den EBICS-Versand; es wird automatisch festgehalten, **wer geprüft hat**. So wird nie etwas Ungeprüftes ausgezahlt.
    - **Wer darf prüfen/weiterleiten:** Admins immer; Mitarbeiter nur, wenn der Admin sie unter **Stammdaten → Benutzer** freischaltet. Mitarbeiter sehen außerdem **keine vom Admin geladenen Rechnungen** (auch nicht im Archiv) – nur per E-Mail eingegangene bzw. selbst geladene.
 2. Lieferanten-Gedächtnis füllt bekannte IBANs automatisch.
@@ -83,9 +90,13 @@ Tipp: Über das **Suchfeld** (Bestellnummer oder Name) findest du einen Eintrag 
 
 ## 5b · Angebote & Rechnungen schreiben
 
-Nur sichtbar, wenn ein Admin unter **Stammdaten → Module** „Angebote & Rechnungen schreiben" aktiviert. Der Tab **Angebote & Rechnungen** hat acht Bereiche.
+Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** „Angebote & Rechnungen schreiben" aktiviert. Dann erscheinen in der Seitenleiste unter **Verkaufen** die Bereiche **Rechnungen & Angebote**, **Zahlungseingänge** (Kontoauszug zuordnen), **Mahnungen**, **Kunden** und **Leistungen & Artikel**. Was du nur einmal einstellst, liegt unter **Einstellungen**: **Firma, Steuer & Nummern**, **Rechnungs-Layout**, **Automatik (Regeln)** und **DATEV**.
 
-**Einmal einrichten (Bereich „Firma & Nummernkreise")**
+**Einrichtung:** Solange noch etwas fehlt, zeigt die **Startseite** die Kachel **„Einrichtung: noch … Schritte"** mit Fortschrittsbalken: Firma & Steuer, Bankverbindung, Rechnungs-Layout und (optional) Wenn-Dann-Regeln. Ein Klick auf einen Schritt bringt dich direkt an die richtige Stelle. Ist alles erledigt, verschwindet die Kachel. Steuer und Kleinunternehmer stellst du unter **Einstellungen → Firma, Steuer & Nummern** ein, das Layout unter **Rechnungs-Layout**, die Regeln unter **Automatik (Regeln)**.
+
+**Neue Rechnung schreiben:** Grünen Knopf **„+ Neue Rechnung"** klicken (oder Taste **N**). Ein Angebot legst du in **Rechnungen & Angebote** mit „+ Angebot" an, oder auf der Startseite über „+ Angebot".
+
+**Einmal einrichten (Bereich „Firma, Steuer & Nummern")**
 1. Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".
 2. Nummernkreise prüfen. Vorgabe: `AN-{JJJJ}-{Zähler:4}` für Angebote, `RE-{JJJJ}-{Zähler:5}` für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.
 3. Brauchst du getrennte Rechnungsnummern, z. B. für Reisen und für Tickets → klicke **+ Weiteren Rechnungs-Nummernkreis anlegen** und gib ihm einen Namen und ein eigenes Muster. Welche Rechnung welchen Kreis nutzt, legst du in der **Automatik** im Schritt **Beleg erstellen** fest.
@@ -111,7 +122,7 @@ Nur sichtbar, wenn ein Admin unter **Stammdaten → Module** „Angebote & Rechn
 
 **Aussehen festlegen (Bereich „Gestaltung")**
 1. **+ Neues Layout** und eine von sechs Vorlagen wählen: Klassisch, Modern, Handwerk, Elegant, Minimal oder Kompakt.
-2. Farben, Schrift und Schriftgröße einstellen. Rechts siehst du sofort die Vorschau, wahlweise mit einer Beispielrechnung oder einem deiner Belege.
+2. Farben, Schrift und Schriftgröße einstellen. Eine Farbe wählst du im Farbfeld, tippst sie als Hex-Wert ein (z. B. `3ddc97`) oder gibst sie als RGB-Werte (Rot, Grün, Blau, je 0–255) ein. Alle drei Eingaben bleiben gleich. Rechts siehst du sofort die Vorschau, wahlweise mit einer Beispielrechnung oder einem deiner Belege.
 3. **Logo** als PNG oder JPEG hochladen, Breite und Position wählen. Oder ein **Briefpapier** als PDF, PNG oder JPEG hochladen: Hat das PDF zwei Seiten, wird die zweite für die Folgeseiten genutzt. Mit Briefpapier entfallen Logo und Fußzeile, weil dein Briefpapier sie schon enthält.
 4. Spalten der Positionstabelle ein- oder ausblenden (z. B. Rabatt oder USt.-Satz), Linienart, Ränder, Falzmarken und Fußzeile einstellen.
 5. Unter **Gilt für** legst du fest, ob das Layout für alle Belege oder nur z. B. für Angebote gilt. **Als Standard verwenden** macht es zur Vorgabe.
@@ -170,7 +181,7 @@ Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt
 
 > Der Bereich DATEV funktioniert erst, wenn die DATEV-Anbindung auf dem Server eingerichtet ist. Bis dahin steht dort „Noch nicht eingerichtet". Der DATEV-Buchungsstapel im **Archiv** geht weiterhin.
 
-> Eingehende E-Rechnungen im Tab **Rechnungen** zeigen jetzt ein Prüfsiegel **„EN 16931 ✓"** oder die Zahl der Fehler. Fährst du mit der Maus darüber, siehst du die gefundenen Fehler.
+> Eingehende E-Rechnungen unter **Eingangsrechnungen** zeigen jetzt ein Prüfsiegel **„EN 16931 ✓"** oder die Zahl der Fehler. Fährst du mit der Maus darüber, siehst du die gefundenen Fehler.
 
 ### Regeln verstehen: der Leitfaden mit Beispielen
 
@@ -499,7 +510,7 @@ Nur Lese-Rechte nötig; Zugangsdaten bleiben verschlüsselt auf dem Gerät.
 
 ## 7 · Rückbuchungen & Stornos im Blick
 
-Tab **Rückbuchungen**: offene Chargebacks mit Status/Frist + Kennzahlen (offen/gewonnen/verloren/Gewinnquote) und Jahres-Verlauf. Tab **Stornos**: abgeglichener Überblick. Nächtlich automatisch, „Jetzt abgleichen" sofort.
+Bereich **Rückbuchungen**: offene Chargebacks mit Status/Frist + Kennzahlen (offen/gewonnen/verloren/Gewinnquote) und Jahres-Verlauf. Bereich **Stornos**: abgeglichener Überblick. Nächtlich automatisch, „Jetzt abgleichen" sofort.
 
 ## 7b · Belege per E-Mail (Bestellbestätigungen & Einkäufe)
 
@@ -525,7 +536,7 @@ Ich möchte, dass Belege direkt in **DATEV Unternehmen online** landen → so ge
 
 Die SHA-256-Prüfsumme wird mit angezeigt.
 
-**Eigener Reiter „Belege · revisionssicher":** Oben in der Navigation findest du den Reiter **Belege**. Dort sind alle eingegangenen Belege unveränderbar archiviert – jeder mit Inhalts-Prüfsumme (SHA-256) und Zeitstempel. Was du hier tun kannst:
+**Eigener Bereich „Belege · revisionssicher":** In der Seitenleiste unter „Bezahlen" findest du **Belege** (auf dem Handy unter „Mehr"). Dort sind alle eingegangenen Belege unveränderbar archiviert – jeder mit Inhalts-Prüfsumme (SHA-256) und Zeitstempel. Was du hier tun kannst:
 
 - **Doppelte E-Mails werden automatisch zusammengefasst:** Leitest du dieselbe Bestellbestätigung zweimal weiter, erscheint sie über die Prüfsumme trotzdem nur **einmal**.
 - **„Versiegeltes Manifest exportieren"** erzeugt zwei Dateien (JSON + CSV) für den Steuerberater: eine lückenlose Liste aller Belege mit Prüfsummen und einer **Hash-Kette**. Wird später auch nur ein Beleg verändert oder entfernt, stimmt das Siegel nicht mehr – Manipulation ist sofort sichtbar.
@@ -539,7 +550,7 @@ Im **Archiv** liegt die Historie aller SEPA-Dateien (filterbar) – Export als D
 
 Der automatische Versand läuft **immer am Monatsende um 23:59** – unabhängig davon, ob die App gerade offen ist. Lag im Monat mindestens eine ausgeführte Bestellung vor, hängt die Mail zusätzlich das **Versand-Archiv** des Monats als zweite CSV an. Einen einzelnen Monat kannst du in den Stammdaten (Belege & Buchhaltung → Monat wählen → „Monat jetzt senden") auch manuell nachschicken.
 
-**Eigener Reiter „Versand-Archiv":** Oben in der Navigation findest du den Reiter **Versand-Archiv**. Dort stehen alle in Shopify **ausgeführten (versendeten)** Bestellungen – je mit **Kunde, Bestellnummer, Betrag, Zahlungsmethode, Veranstaltung, Veranstaltungsdatum und Ausführungsdatum** (wann die Bestellung versendet/ausgeführt wurde). Er füllt sich automatisch beim Abgleich. Du kannst nach **Zeitraum (Monat), Zahlungsmethode und Kategorie** filtern, nach **Ausführungsdatum, Veranstaltungsdatum oder Betrag** sortieren und im Suchfeld nach Bestellnummer, Kunde oder Veranstaltung suchen – unten siehst du jeweils **Anzahl und Summe** der gefilterten Bestellungen. Über **„Als CSV exportieren"** lädst du genau die gefilterte Liste (Umlaut-sicher) in „Downloads".
+**Eigener Bereich „Versand-Archiv":** In der Seitenleiste unter „Shop" findest du **Versand-Archiv** (auf dem Handy unter „Mehr"). Dort stehen alle in Shopify **ausgeführten (versendeten)** Bestellungen – je mit **Kunde, Bestellnummer, Betrag, Zahlungsmethode, Veranstaltung, Veranstaltungsdatum und Ausführungsdatum** (wann die Bestellung versendet/ausgeführt wurde). Er füllt sich automatisch beim Abgleich. Du kannst nach **Zeitraum (Monat), Zahlungsmethode und Kategorie** filtern, nach **Ausführungsdatum, Veranstaltungsdatum oder Betrag** sortieren und im Suchfeld nach Bestellnummer, Kunde oder Veranstaltung suchen – unten siehst du jeweils **Anzahl und Summe** der gefilterten Bestellungen. Über **„Als CSV exportieren"** lädst du genau die gefilterte Liste (Umlaut-sicher) in „Downloads".
 
 ## 9 · Direkt an die Bank senden (EBICS, Bank-Tarif)
 

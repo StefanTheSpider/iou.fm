@@ -115,7 +115,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
           {st?.aktiv && A.brauchtZahlstand(regeln) && <li style={{ color: st.zahlstandFrisch ? undefined : "var(--amber)" }}>{st.zahlstand ? `Zahlungsstand für Mahnungen zuletzt übermittelt: ${zeit(st.zahlstand)} (${st.offenePosten} offene Rechnungen).` : "Der Server kennt deinen Zahlungsstand noch nicht."}{!st.zahlstandFrisch && " Mahnungen gehen erst raus, wenn die App den Stand der letzten 3 Tage geschickt hat. Öffne iou.fm dafür ab und zu und rufe die Kontoumsätze ab."}</li>}
         </ul>
         {!st?.aktiv && canEdit && (
-          <div className="card" style={{ background: "var(--bg2, #f6f7f9)", marginTop: 12 }}>
+          <div className="card" style={{ background: "var(--raised)", marginTop: 12 }}>
             <b>Bevor du einschaltest</b>
             <p className="note" style={{ marginTop: 6 }}>Damit der Server ohne geöffnete App Rechnungen bauen und senden kann, bekommt er eine Kopie von: Firmendaten, Rechnungs-Gestaltung (Logo, Briefpapier), Nummernkreisen, E-Mail-Vorlagen, Regeln, Kundenadressen und dem Zugang zu deinem Postfach. Wenn du Mahn-Regeln nutzt, zusätzlich deine offenen Rechnungen mit dem offenen Betrag. Diese Kopie liegt auf dem Server verschlüsselt, aber der Server kann sie lesen. Alles andere (Bank, Löhne, Eingangsbelege) bleibt wie bisher nur für dich lesbar. Ausschalten löscht die Kopie sofort.</p>
             <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />Ich bin einverstanden, dass die Automatik diese Daten auf dem Server verwendet.</label>
@@ -343,7 +343,7 @@ function RegelEditor({ regel, vorlagen, layouts, serien = [], session, kunden, o
       ))}
       <button className="btn ghost small" onClick={() => set({ schritte: [...(r.schritte || []), { typ: "mail.kunde", vorlageId: "v-rechnung" }] })}>+ Schritt</button>
 
-      <div className="card" style={{ marginTop: 14, background: "var(--bg2, #f6f7f9)" }}>
+      <div className="card" style={{ marginTop: 14, background: "var(--raised)" }}>
         <b>So liest sich die Regel:</b>
         <p style={{ margin: "6px 0" }}>{regelSatz(r, { vorlagen })}</p>
         {fehler.length > 0 && <ul style={{ color: "var(--red)", margin: "4px 0 0 18px" }}>{fehler.map((f, i) => <li key={i}>{f}</li>)}</ul>}
@@ -395,7 +395,7 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
 
   async function testen() {
     if (!aktiv) return toastError("Test-E-Mails schickt der Server. Schalte dafür zuerst die Automatik ein.");
-    if (!an) return toastError("Trag unter „Firma & Nummernkreise“ eine E-Mail-Adresse ein, an die die Test-E-Mail gehen soll.");
+    if (!an) return toastError("Trag unter „Firma, Steuer & Nummern“ eine E-Mail-Adresse ein, an die die Test-E-Mail gehen soll.");
     setBusy(true);
     try {
       const r = await A.testMail(session, { vorlage: v, an, bestellnummer: nummer.replace(/^#/, "") || undefined });
@@ -418,7 +418,7 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={v.anhang === "beleg"} onChange={(e) => setV({ ...v, anhang: e.target.checked ? "beleg" : "" })} />Rechnung bzw. Gutschrift als Anhang mitschicken</label>
       {pruef.length > 0 && <ul style={{ color: "var(--red)" }}>{pruef.map((f, i) => <li key={i}>{fehlerText(f)}</li>)}</ul>}
       <PlatzhalterHilfe onEinfuegen={einfuegen} />
-      <div className="card" style={{ marginTop: 12, background: "var(--bg2, #f6f7f9)" }}>
+      <div className="card" style={{ marginTop: 12, background: "var(--raised)" }}>
         <b>Test-E-Mail</b>
         <p className="note">Geht an {an || "deine Firmenadresse"}. Der Betreff beginnt mit [TEST], die Rechnung hat die Nummer TEST-0001. Es wird keine echte Nummer verbraucht.</p>
         <div className="row" style={{ alignItems: "center", gap: 6 }}>

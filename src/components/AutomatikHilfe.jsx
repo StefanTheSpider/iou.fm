@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { placeholdersFor, GRUPPEN, BILLBEE_PLATZHALTER } from "../lib/kreislauf/placeholders.js";
 
-const box = { background: "var(--bg2, #f6f7f9)", borderRadius: 8, padding: "10px 12px", marginTop: 8 };
+const box = { background: "var(--raised)", borderRadius: 8, padding: "10px 12px", marginTop: 8 };
 const tab = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
 const td = { padding: "4px 6px", borderTop: "1px solid var(--line, #e3e6ea)", verticalAlign: "top" };
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatEur, parseAmount } from "../lib/money.js";
 import { toast, toastError } from "../lib/toast.js";
 import { ARTEN, berechne, pruefePflichtangaben, festschreiben, aendern, umwandeln, stornieren, faelligAm } from "../lib/kreislauf/documents.js";
@@ -38,16 +38,26 @@ function download(content, filename, mime) {
   toast(`„${filename}" heruntergeladen · Ordner „Downloads"`);
 }
 
-export default function Kreislauf({ data, updateData, canPay, userName, onNextNumber, blobs, pruefeKosit, sendeMail, session }) {
-  const [sub, setSub] = useState("belege");
+// Einrichtungs-Schritte: was muss erledigt sein, bevor man gut Rechnungen schreiben kann?
+export function einrichtungsSchritte(data) {
+  const f = data.company || {};
+  const regeln = (data.automatikRegeln || []).filter((x) => !x.deleted);
+  return [
+    { id: "firma", titel: "Firma & Steuer", text: "Name, Anschrift, Steuernummer oder USt-IdNr. und ob du Kleinunternehmer bist. Das steht auf jeder Rechnung.", ok: !!(f.name && f.strasse && f.plz && f.ort && (f.ustId || f.steuernummer)) },
+    { id: "firma", titel: "Bankverbindung", text: "Welches Konto auf der Rechnung steht, damit Kunden wissen, wohin sie zahlen.", ok: !!f.bankAccountId, knopf: "Konto wählen" },
+    { id: "gestaltung", titel: "Rechnungs-Layout", text: "Logo, Briefpapier, Farben, Schrift, Texte und feste PDF-Anhänge.", ok: (data.layouts || []).some((l) => !l.deleted) },
+    { id: "automatik", titel: "Wenn-Dann-Regeln (optional)", text: "Shopify-Rechnungen automatisch erstellen und mailen, Mahnungen, Gutschriften.", ok: regeln.length > 0, optional: true },
+  ];
+}
+
+// Die Unterseiten werden von der App-Navigation (Seitenleiste / Kacheln) gewählt:
+// sub = belege | abgleich | mahnwesen | kunden | artikel | firma | gestaltung | automatik | datev.
+// gehe(k) springt zu einer anderen Unterseite (die App übersetzt das in ihren Bereich).
+// auftrag = { typ: "neu", art, kundeId } | { typ: "oeffnen", id } kommt vom grünen „Neue Rechnung"-Knopf.
+export default function Kreislauf({ data, updateData, canPay, userName, onNextNumber, blobs, pruefeKosit, sendeMail, session, sub = "belege", gehe = () => {}, auftrag = null, onAuftragErledigt = () => {} }) {
   return (
     <div>
-      <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
-        {[["belege", "Angebote & Rechnungen"], ["automatik", "Automatik"], ["abgleich", "Zahlungsabgleich"], ["mahnwesen", "Mahnwesen"], ["datev", "DATEV"], ["kunden", "Kunden"], ["artikel", "Leistungen & Artikel"], ["gestaltung", "Gestaltung"], ["firma", "Firma & Nummernkreise"]].map(([k, l]) => (
-          <button key={k} className={`tab ${sub === k ? "active" : ""}`} onClick={() => setSub(k)}>{l}</button>
-        ))}
-      </div>
-      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} />}
+      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} gehe={gehe} auftrag={auftrag} onAuftragErledigt={onAuftragErledigt} />}
       {sub === "automatik" && <Automatik data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
       {sub === "mahnwesen" && <Mahnwesen data={data} updateData={updateData} canEdit={canPay} blobs={blobs} sendeMail={sendeMail} userName={userName} />}
       {sub === "datev" && <DatevOnline data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
@@ -236,27 +246,41 @@ function neuerBeleg(art, data) {
     firma: data.company || {}, createdAt: Date.now(), updatedAt: Date.now() };
 }
 
-function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit }) {
+function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, gehe, auftrag, onAuftragErledigt }) {
   const docs = data.documents || [];
   const [editId, setEditId] = useState(null);
   const [filter, setFilter] = useState("alle");
   const saveDoc = (doc) => updateData((d) => ({ ...d, documents: [...(d.documents || []).filter((x) => x.id !== doc.id), { ...doc, updatedAt: Date.now() }] }));
+  // Auftrag vom grünen Knopf / von der Startseite genau einmal ausführen.
+  const erledigtRef = useRef(null);
+  useEffect(() => {
+    if (!auftrag || erledigtRef.current === auftrag.key) return;
+    erledigtRef.current = auftrag.key;
+    if (auftrag.typ === "oeffnen") setEditId(auftrag.id);
+    else {
+      const d = neuerBeleg(auftrag.art || "rechnung", data);
+      const k = auftrag.kundeId && (data.customers || []).find((c) => c.id === auftrag.kundeId);
+      if (k) Object.assign(d, { kundeId: k.id, kunde: k, zahlungszielTage: k.zahlungszielTage ?? d.zahlungszielTage });
+      saveDoc(d); setEditId(d.id);
+    }
+    onAuftragErledigt?.();
+  }, [auftrag]); // eslint-disable-line react-hooks/exhaustive-deps
   const editing = docs.find((d) => d.id === editId);
-  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} />;
+  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} gehe={gehe} />;
   const create = (art) => { const d = neuerBeleg(art, data); saveDoc(d); setEditId(d.id); };
   const shown = docs.filter((d) => filter === "alle" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
     .sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || (b.createdAt || 0) - (a.createdAt || 0));
   return (
     <div className="card">
       <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0 }}>Belege</h2>
+        <h2 style={{ margin: 0 }}>Rechnungen &amp; Angebote</h2>
         <select value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 200 }}>
           <option value="alle">Alle</option><option value="angebot">Angebote</option><option value="rechnung">Rechnungen</option><option value="offen">Offene Posten</option><option value="storno">Stornos</option></select>
         <div className="spacer" />
         <button className="btn ghost small" onClick={() => create("angebot")}>+ Angebot</button>
-        <button className="btn small" onClick={() => create("rechnung")}>+ Rechnung</button>
+        <button className="btn ghost small" onClick={() => create("rechnung")}>+ Rechnung</button>
       </div>
-      {!data.company?.name && <p className="note">Tipp: Trage zuerst unter „Firma & Nummernkreise“ deine Firmendaten ein.</p>}
+      {!data.company?.name && <p className="note" style={{ color: "var(--amber)" }}>Deine Firmendaten fehlen noch, ohne sie kann keine Rechnung festgeschrieben werden. {gehe && <button className="btn ghost small" onClick={() => gehe("firma")}>Firmendaten eintragen →</button>}</p>}
       {!shown.length && <p className="note">Noch keine Belege.</p>}
       {shown.map((d) => {
         const s = d.summen || berechne(d);
@@ -307,11 +331,13 @@ function PlatzhalterFeld({ label, value, onChange, disabled, ctx }) {
   );
 }
 
-function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pruefeKosit }) {
+function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pruefeKosit, gehe }) {
   const [kosit, setKosit] = useState(null);
   const [d, setD] = useState(doc);
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState(doc.kunde?.format || "xrechnung-cii");
+  // Solange der Editor offen ist: schwebenden „Neue Rechnung"-Knopf und Taste N ausblenden.
+  useEffect(() => { document.body.classList.add("editing"); return () => document.body.classList.remove("editing"); }, []);
   const locked = !!d.lockedAt;
   const customers = data.customers || [], articles = data.articles || [];
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
@@ -464,7 +490,7 @@ function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pru
       {!locked && ARTEN[d.art]?.istRechnung && (
         <div className="card" style={{ background: check.ok ? "var(--green-bg)" : "var(--amber-bg)" }}>
           <strong>{check.ok ? "✓ Alle Pflichtangaben nach § 14 UStG vorhanden" : "Noch nicht festschreibbar:"}</strong>
-          <ul style={{ margin: "6px 0 0 18px" }}>{check.errors.map((e) => <li key={e}>{e}</li>)}{check.warnings.map((w) => <li key={w} className="note">{w}</li>)}</ul>
+          <ul style={{ margin: "6px 0 0 18px" }}>{check.errors.map((e) => <li key={e}>{e}{gehe && /Firma/.test(e) && <> <button className="btn ghost small" onClick={() => { saveDoc(work); gehe("firma"); }}>Firmendaten eintragen →</button></>}</li>)}{check.warnings.map((w) => <li key={w} className="note">{w}</li>)}</ul>
         </div>
       )}
       {locked && ARTEN[d.art]?.istRechnung && (

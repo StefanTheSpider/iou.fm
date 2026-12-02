@@ -41,11 +41,31 @@ import BRANDING from "./branding.js";
 import { applyTheme } from "./lib/theme.js";
 import { useOpenBankingAuto } from "./components/OpenBanking.jsx";
 import AutomatikHintergrund from "./components/AutomatikHintergrund.jsx";
+import Start from "./components/Start.jsx";
+import { startZahlen } from "./lib/startKacheln.js";
+import Icon from "./components/Icon.jsx";
+import { Seitenleiste, HandyLeiste, NeuKnopf, MehrSeite, EinstellungenSeite, ProfilMenue } from "./components/Navigation.jsx";
+import { KREISLAUF_SEITEN, tabFuerKreislauf, istErlaubt, alleZiele, hauptaktion } from "./lib/navigation.js";
 
 export default function App() {
   const [session, setSession] = useState(null); // { data, key, salt }
   const [restoring, setRestoring] = useState(true);
-  const [tab, setTab] = useState("lohn");
+  const [tab, setTabRaw] = useState("start");
+  const [auftrag, setAuftrag] = useState(null); // „Neue Rechnung"/Entwurf öffnen → an Angebote & Rechnungen
+  const setTab = useCallback((t) => { setTabRaw(t); try { window.scrollTo({ top: 0 }); } catch { /* ignore */ } }, []);
+  // Taste „N" = Neue Rechnung (nur außerhalb von Eingabefeldern, ohne Strg/Cmd).
+  const neuRef = useRef(null);
+  useEffect(() => {
+    const h = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.key || "").toLowerCase() !== "n") return;
+      const t = e.target; const tag = (t?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
+      if (document.body.classList.contains("editing")) return;
+      if (neuRef.current) { e.preventDefault(); neuRef.current(); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   const [dirty, setDirty] = useState(false);
   const [dirtyCount, setDirtyCount] = useState(0); // Anzahl ungespeicherter Änderungen (für den Button-Text)
   const [saved, setSaved] = useState(false);
@@ -116,7 +136,7 @@ export default function App() {
 
   // Löhne sind streng Admin-only: Mitarbeiter niemals auf dem Lohn-Tab landen lassen.
   useEffect(() => {
-    if (session && session.currentUser.role !== "admin" && tab === "lohn") setTab("erstattung");
+    if (session && session.currentUser.role !== "admin" && tab === "lohn") setTab("start");
   }, [session, tab]);
 
   // Auf neue Version prüfen – beim Start UND danach laufend (alle 15 min + bei Fenster-Fokus),
@@ -247,11 +267,11 @@ export default function App() {
   // Vendor: Support-Sitzung betreten/verlassen.
   const enterSupport = useCallback((supportSession) => {
     setSession(supportSession); sessionRef.current = supportSession;
-    setFeed(null); setSupportStatus(null); setShowApproval(false); setTab("erstattung");
+    setFeed(null); setSupportStatus(null); setShowApproval(false); setTab("start");
   }, []);
   const exitSupport = useCallback(async () => {
     const real = await restoreSession();
-    if (real) { setSession(real); sessionRef.current = real; setTab("erstattung"); if (real.tenantId) { refreshFeed(); } }
+    if (real) { setSession(real); sessionRef.current = real; setTab("start"); if (real.tenantId) { refreshFeed(); } }
     else { lock(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshFeed]);
@@ -531,6 +551,20 @@ export default function App() {
   const rechnungOn = ov.rechnung != null ? ov.rechnung : !!data.config?.modules?.rechnung;
   const rechnungZahlungOn = !!data.config?.modules?.rechnungZahlung;
   const kreislaufOn = !!data.config?.modules?.kreislauf;
+  // Navigation: eine Modul-Liste für Seitenleiste, Handy-Leiste und Kacheln.
+  const navCtx = { isAdmin, isOwner, kreislaufOn, rechnungOn, rechnungZahlungOn, payoutLabel };
+  const aktTab = tab === "mehr" || istErlaubt(tab, navCtx) ? tab : "start";
+  const seitenTitel = aktTab === "mehr" ? "Mehr" : aktTab === "einstellungen" ? "Einstellungen" : (alleZiele(navCtx).find((z) => z.id === aktTab)?.label || "");
+  const geheZu = setTab;
+  const neueRechnung = (art = "rechnung", kundeId = "") => {
+    if (!kreislaufOn) return;
+    setAuftrag({ key: Date.now() + Math.random(), typ: "neu", art, kundeId });
+    setTab("ar");
+  };
+  const entwurfOeffnen = (id) => { setAuftrag({ key: Date.now() + Math.random(), typ: "oeffnen", id }); setTab("ar"); };
+  neuRef.current = setupDone && hauptaktion(navCtx) ? () => neueRechnung("rechnung") : null;
+  const ueberfaellig = kreislaufOn ? startZahlen(data).ueberfaellig.anzahl : 0;
+  const navBadges = ueberfaellig ? { mahnwesen: ueberfaellig } : {};
   // Belegnummer beim Festschreiben: zentral vom Hub (lückenlos über alle Geräte); im Demo-Modus lokal.
   const nextNumber = (doc, series) => {
     if (!demoMode && sessionRef.current?.tenantId) return vergibNummer(sessionRef.current, doc, series);
@@ -579,44 +613,29 @@ export default function App() {
           <button className="btn small ghost" style={{ marginLeft: 8 }} onClick={() => setSaveErr("")}>ausblenden</button>
         </div>
       )}
+      <div className={`shell ${setupDone ? "with-nav" : ""}`}>
+      {setupDone && <Seitenleiste ctx={navCtx} tab={aktTab} onGo={geheZu} onNeu={neueRechnung} brand={<Brand />} badges={navBadges} />}
+      <div className="shell-main">
       <header className="topbar">
-        <div className="brand"><Brand /></div>
-        {setupDone && (
-          <nav className="tabs">
-            {isAdmin && <button className={`tab ${tab === "lohn" ? "active" : ""}`} onClick={() => setTab("lohn")}>Löhne</button>}
-            <button className={`tab ${tab === "erstattung" ? "active" : ""}`} onClick={() => setTab("erstattung")}>{payoutLabel}</button>
-            {rechnungOn && <button className={`tab ${tab === "rechnung" ? "active" : ""}`} onClick={() => setTab("rechnung")}>Rechnungsprüfung</button>}
-            {kreislaufOn && <button className={`tab ${tab === "kreislauf" ? "active" : ""}`} onClick={() => setTab("kreislauf")}>Angebote &amp; Rechnungen</button>}
-            {rechnungZahlungOn && <button className={`tab ${tab === "rechnungen" ? "active" : ""}`} onClick={() => setTab("rechnungen")}>Rechnungen</button>}
-            <button className={`tab ${tab === "anfragen" ? "active" : ""}`} onClick={() => setTab("anfragen")}>Rückbuchungen</button>
-            <button className={`tab ${tab === "stornos" ? "active" : ""}`} onClick={() => setTab("stornos")}>Stornos</button>
-            <button className={`tab ${tab === "archiv" ? "active" : ""}`} onClick={() => setTab("archiv")}>Archiv</button>
-            <button className={`tab ${tab === "belege" ? "active" : ""}`} onClick={() => setTab("belege")}>Belege</button>
-            <button className={`tab ${tab === "versand" ? "active" : ""}`} onClick={() => setTab("versand")}>Versand-Archiv</button>
-            {isAdmin && <button className={`tab ${tab === "stammdaten" ? "active" : ""}`} onClick={() => setTab("stammdaten")}>Stammdaten</button>}
-            {isOwner && <button className={`tab ${tab === "support" ? "active" : ""}`} onClick={() => setTab("support")}>Support</button>}
-          </nav>
-        )}
+        <div className={`brand ${setupDone ? "brand-mobile" : ""}`}><Brand /></div>
+        {setupDone && <h1 className="topbar-title">{seitenTitel}</h1>}
         <div className="spacer" />
         {saved && <span className="save-indicator show">✓ Gespeichert</span>}
         {dirty && (
-          <button className="btn" onClick={commit} style={{ boxShadow: "0 0 0 3px rgba(231,177,90,.25)", fontWeight: 700 }} title="Noch nicht gespeicherte Änderungen jetzt sichern">
-            💾 {dirtyCount > 1 ? "Änderungen speichern" : "Änderung speichern"}
+          <button className="btn save-btn" onClick={commit} title="Noch nicht gespeicherte Änderungen jetzt sichern">
+            <Icon name="save" size={17} /><span>{dirtyCount > 1 ? "Änderungen speichern" : "Änderung speichern"}</span>
           </button>
         )}
         {syncPending && (
-          <button className="lock-btn" onClick={pushQuiet}
-            title="Deine letzte Änderung ist noch nicht mit der Cloud abgeglichen (andere Geräte sehen sie evtl. noch nicht). Klicken, um es jetzt erneut zu versuchen."
-            style={{ background: "rgba(231,177,90,.16)", borderColor: "rgba(231,177,90,.6)", color: "#e7b15a", fontWeight: 700 }}>
-            ⟳ Nicht synchronisiert
+          <button className="lock-btn sync-btn" onClick={pushQuiet}
+            title="Deine letzte Änderung ist noch nicht mit der Cloud abgeglichen (andere Geräte sehen sie evtl. noch nicht). Klicken, um es jetzt erneut zu versuchen.">
+            ⟳ <span>Nicht synchronisiert</span>
           </button>
         )}
-        <button className="lock-btn" onClick={() => setThemeMode(effectiveTheme.mode === "light" ? "dark" : "light")} title="Hell/Dunkel umschalten (nur für dich, auf diesem Gerät)" aria-label="Darstellung umschalten">
-          {effectiveTheme.mode === "light" ? "🌙 Dunkel" : "☀️ Hell"}
-        </button>
-        <button className="lock-btn" onClick={openHelp} title="Bedienungsanleitung öffnen" aria-label="Bedienungsanleitung">📖 Anleitung</button>
-        <span className="user-chip">{session.currentUser.username}{session.currentUser.role === "admin" ? " · Admin" : ""}</span>
-        <button className="lock-btn" onClick={lock}>🔒 Abmelden</button>
+        <button className="lock-btn help-btn" onClick={openHelp} title="Bedienungsanleitung öffnen" aria-label="Bedienungsanleitung"><Icon name="help" size={17} /><span>Hilfe</span></button>
+        <ProfilMenue name={session.currentUser.username} rolle={session.currentUser.role === "admin" ? "Admin" : "Mitarbeiter"}
+          themeMode={effectiveTheme.mode} onTheme={() => setThemeMode(effectiveTheme.mode === "light" ? "dark" : "light")}
+          onHelp={openHelp} onLock={lock} />
       </header>
 
       {license?.status === "trialing" && license?.active && !inSupport && (
@@ -670,27 +689,37 @@ export default function App() {
           )
         ) : (
           <>
-            {tab === "lohn" && isAdmin && <Lohn data={data} updateData={effUpdateData} canPay={isAdmin} ebicsAllowed={ebicsAllowed} />}
-            {tab === "erstattung" && <Erstattungen data={data} updateData={effUpdateData} profile={payoutMode} canPay={isAdmin} feed={feed} onAppRefunds={demoMode ? null : bookAppRefunds} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} />}
-            {tab === "rechnung" && rechnungOn && <Rechnungspruefung data={data} updateData={effUpdateData} />}
-            {tab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : sendBelegeRouted} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} />}
+            {aktTab === "start" && <Start data={data} ctx={navCtx} userName={session.currentUser.username} onGo={geheZu} onNeu={neueRechnung} onOeffnen={entwurfOeffnen} />}
+            {aktTab === "mehr" && <MehrSeite ctx={navCtx} onGo={geheZu} />}
+            {aktTab === "einstellungen" && <EinstellungenSeite ctx={navCtx} onGo={geheZu} />}
+            {aktTab === "lohn" && isAdmin && <Lohn data={data} updateData={effUpdateData} canPay={isAdmin} ebicsAllowed={ebicsAllowed} />}
+            {aktTab === "erstattung" && <Erstattungen data={data} updateData={effUpdateData} profile={payoutMode} canPay={isAdmin} feed={feed} onAppRefunds={demoMode ? null : bookAppRefunds} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} />}
+            {aktTab === "rechnung" && rechnungOn && <Rechnungspruefung data={data} updateData={effUpdateData} />}
+            {aktTab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : sendBelegeRouted} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} />}
             {kreislaufOn && !demoMode && <AutomatikHintergrund session={session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} />}
-            {tab === "kreislauf" && kreislaufOn && <Kreislauf data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} onNextNumber={nextNumber} blobs={kreislaufBlobs} pruefeKosit={demoMode ? null : (xml) => validateWithKosit(sessionRef.current, xml)} sendeMail={demoMode ? null : (p) => sendeMail(sessionRef.current, p)} session={demoMode ? null : session} />}
-            {tab === "anfragen" && <Anfragen feed={feed} onRefresh={refreshFeed} busy={feedBusy} />}
-            {tab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
-            {tab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
-            {tab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
-            {tab === "versand" && <Versand load={demoMode ? null : () => getFulfillments(sessionRef.current)} />}
-            {tab === "stammdaten" && isAdmin && (
+            {KREISLAUF_SEITEN[aktTab] && kreislaufOn && <Kreislauf key={aktTab} sub={KREISLAUF_SEITEN[aktTab]} gehe={(k) => geheZu(tabFuerKreislauf(k))}
+              auftrag={aktTab === "ar" ? auftrag : null} onAuftragErledigt={() => setAuftrag(null)}
+              data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} onNextNumber={nextNumber} blobs={kreislaufBlobs} pruefeKosit={demoMode ? null : (xml) => validateWithKosit(sessionRef.current, xml)} sendeMail={demoMode ? null : (p) => sendeMail(sessionRef.current, p)} session={demoMode ? null : session} />}
+            {aktTab === "anfragen" && <Anfragen feed={feed} onRefresh={refreshFeed} busy={feedBusy} />}
+            {aktTab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
+            {aktTab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
+            {aktTab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
+            {aktTab === "versand" && <Versand load={demoMode ? null : () => getFulfillments(sessionRef.current)} />}
+            {aktTab === "stammdaten" && isAdmin && (
               <Stammdaten data={data} updateData={effUpdateData} sync={sync} shopify={shopify} accountant={accountant}
                 billing={billing} license={license} ebicsAllowed={ebicsAllowed} tenantId={session.tenantId} inbox={inbox}
                 themeMode={effectiveTheme.mode} onThemeMode={setThemeMode}
                 auth={{ currentUser: session.currentUser, users: session.users, addUser, removeUser }} />
             )}
-            {tab === "support" && isOwner && <VendorSupport onOpenSession={enterSupport} />}
+            {aktTab === "support" && isOwner && <VendorSupport onOpenSession={enterSupport} />}
           </>
         )}
       </main>
+      <Footer branding={branding} />
+      </div>
+      </div>
+      {setupDone && <HandyLeiste ctx={navCtx} tab={aktTab} onGo={geheZu} />}
+      {setupDone && aktTab !== "start" && !KREISLAUF_SEITEN[aktTab]?.match(/^(firma|gestaltung|automatik|datev)$/) && <NeuKnopf ctx={navCtx} onNeu={neueRechnung} className="fab" />}
 
       {isOwner && !inSupport && (
         <OwnerPanel view={ownerView} setView={setOwnerView}
@@ -701,7 +730,6 @@ export default function App() {
         <SupportApprovalModal session={session} status={supportStatus}
           onClose={() => setShowApproval(false)} onChanged={refreshSupport} />
       )}
-      <Footer branding={branding} />
     </div>
   );
 }
