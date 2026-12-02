@@ -6,6 +6,12 @@ import { placeholdersFor, GRUPPEN, BILLBEE_PLATZHALTER } from "../lib/kreislauf/
 const box = { background: "var(--raised)", borderRadius: 8, padding: "10px 12px", marginTop: 8 };
 const tab = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
 const td = { padding: "4px 6px", borderTop: "1px solid var(--line, #e3e6ea)", verticalAlign: "top" };
+// Platzhalter-Hilfe als Karten untereinander: bleibt in jeder Spaltenbreite lesbar, Code bricht um.
+const liste = { display: "grid", gap: 8, marginTop: 8, minWidth: 0, maxWidth: "100%" };
+const karte = { border: "1px solid var(--border, #242a33)", borderRadius: 8, padding: "10px 12px", background: "var(--raised, #1b1f27)", minWidth: 0, overflow: "hidden" };
+const kopf = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" };
+const codeBox = { display: "block", margin: "8px 0 6px", padding: "6px 8px", borderRadius: 6, background: "var(--bg, #0a0c0f)", color: "var(--text, #e9ecf2)", fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "break-word" };
+const ergebnisZeile = { color: "var(--text, #e9ecf2)", opacity: 0.8, fontSize: 13, lineHeight: 1.45, overflowWrap: "anywhere" };
 
 // Kleine Erklärung unter einer Überschrift im Regel-Editor.
 export function Tipp({ children }) {
@@ -84,45 +90,56 @@ export function PlatzhalterHilfe({ onEinfuegen, kontext = "email", anwendungen =
   const alle = placeholdersFor(kontext);
   const knopf = (x) => <button key={x[0]} className={`btn small ${reiter === x[0] ? "" : "ghost"}`} onClick={() => setReiter(x[0])}>{x[1]}</button>;
   return (
-    <details style={{ marginTop: 8 }} open>
+    <details style={{ marginTop: 8, minWidth: 0, maxWidth: "100%" }} open>
       <summary className="note" style={{ cursor: "pointer" }}><b>Platzhalter: so setzt du sie ein</b></summary>
       <p className="note" style={{ margin: "4px 0" }}>Ein Platzhalter ist ein Wort in geschweiften Klammern. Beim Senden wird er durch den echten Wert ersetzt: aus <code>{"{Beleg.Nummer}"}</code> wird „RE-2026-00042“. Klick auf „Einfügen“ setzt ihn an die Stelle, an der dein Cursor im Text steht. Groß- und Kleinschreibung ist egal, Tippfehler werden rot angezeigt.</p>
       <div className="row" style={{ gap: 6, margin: "6px 0" }}>{[["faelle", "Was möchtest du schreiben?"], ["alle", "Alle Platzhalter"], ["billbee", "Von Billbee umsteigen"]].map(knopf)}</div>
       {reiter === "faelle" && (
-        <table style={tab}><tbody>
+        <div style={liste}>
           {anwendungen.map(([wozu, code, ergebnis]) => (
-            <tr key={wozu}>
-              <td style={td}>{wozu}</td>
-              <td style={td}><code>{code}</code><div className="note">→ {ergebnis}</div></td>
-              <td style={td}>{onEinfuegen && <button className="btn ghost small" onClick={() => onEinfuegen(code)}>Einfügen</button>}</td>
-            </tr>
+            <div key={wozu} style={karte}>
+              <div style={kopf}>
+                <b style={{ fontSize: 14 }}>{wozu}</b>
+                {onEinfuegen && <button className="btn small" style={{ flexShrink: 0 }} onClick={() => onEinfuegen(code)}>Einfügen</button>}
+              </div>
+              <code style={codeBox}>{code}</code>
+              <div style={ergebnisZeile}>Ergebnis: {ergebnis}</div>
+            </div>
           ))}
-        </tbody></table>
+        </div>
       )}
       {reiter === "alle" && GRUPPEN.map((g) => {
         const xs = alle.filter((p) => p.gruppe === g);
         if (!xs.length) return null;
         return (
-          <div key={g} style={{ marginTop: 6 }}>
-            <b className="note">{g}</b>
-            {xs.map((p) => (
-              <div key={p.name} className="row" style={{ alignItems: "center", gap: 6 }}>
-                <code style={{ minWidth: 200 }}>{`{${p.name}}`}</code>
-                <span className="note" style={{ flex: 1 }}>{p.beschreibung}{p.beispiel ? ` (z. B. ${p.beispiel})` : ""}</span>
-                {onEinfuegen && <button className="btn ghost small" onClick={() => onEinfuegen(`{${p.name}}`)}>Einfügen</button>}
-              </div>
-            ))}
+          <div key={g} style={{ marginTop: 12 }}>
+            <b style={{ fontSize: 14 }}>{g}</b>
+            <div style={liste}>
+              {xs.map((p) => (
+                <div key={p.name} style={karte}>
+                  <div style={kopf}>
+                    <code style={{ ...codeBox, margin: 0, flex: 1 }}>{`{${p.name}}`}</code>
+                    {onEinfuegen && <button className="btn small" style={{ flexShrink: 0 }} onClick={() => onEinfuegen(`{${p.name}}`)}>Einfügen</button>}
+                  </div>
+                  <div style={ergebnisZeile}>{p.beschreibung}{p.beispiel ? ` (z. B. ${p.beispiel})` : ""}</div>
+                </div>
+              ))}
+            </div>
           </div>
         );
       })}
       {reiter === "billbee" && (
         <>
           <p className="note">Du kannst deine Billbee-Texte einfach hineinkopieren. Diese Billbee-Platzhalter versteht iou.fm automatisch:</p>
-          <table style={tab}><tbody>
+          <div style={liste}>
             {Object.entries(BILLBEE_PLATZHALTER).flatMap(([iou, bb]) => bb.map((b) => (
-              <tr key={b}><td style={td}><code>{`{${b}}`}</code></td><td style={td}>wird zu <code>{`{${iou}}`}</code></td></tr>
+              <div key={b} style={{ ...karte, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                <code style={{ ...codeBox, margin: 0 }}>{`{${b}}`}</code>
+                <span style={{ color: "var(--muted)", fontSize: 13 }}>wird zu</span>
+                <code style={{ ...codeBox, margin: 0 }}>{`{${iou}}`}</code>
+              </div>
             )))}
-          </tbody></table>
+          </div>
         </>
       )}
     </details>

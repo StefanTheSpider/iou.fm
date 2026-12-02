@@ -125,8 +125,8 @@ function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, anhangHoc
   );
   const farbe = (k, label) => <FarbFeld key={k} label={label} value={l[k]} onChange={(v) => save({ [k]: v })} disabled={dis} />;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(300px, 1fr) minmax(320px, 1.2fr)", gap: 16, alignItems: "start" }}>
-      <div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 16, alignItems: "start" }}>
+      <div style={{ minWidth: 0 }}>
         <div className="row">
           <label className="field"><span>Name</span><input value={layout.name || ""} onChange={(e) => save({ name: e.target.value })} disabled={dis} /></label>
           <label className="field" style={{ maxWidth: 200 }}><span>Gilt für</span>
@@ -240,7 +240,7 @@ function Vorschau({ layout, data, blobs }) {
   }, [layout, doc, seite, blobs]);
 
   return (
-    <div style={{ position: "sticky", top: 8 }}>
+    <div style={{ position: "sticky", top: 8, minWidth: 0 }}>
       <div className="toolbar" style={{ marginTop: 0 }}>
         <select value={docId} onChange={(e) => { setDocId(e.target.value); setSeite(0); }} style={{ maxWidth: 260 }}>
           <option value="">Beispielrechnung</option>
