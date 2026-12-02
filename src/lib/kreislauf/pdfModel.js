@@ -123,12 +123,12 @@ function positionsZeilen(doc, s, ctx, L, sprache) {
 export const TEXT_ARTEN = { alle: "Alle Belege", rechnung: "Rechnung", angebot: "Angebot", auftrag: "Auftragsbestätigung", gutschrift: "Gutschrift", storno: "Stornorechnung" };
 export const STANDARD_TEXTE = {
   de: {
-    rechnung: { vor: "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}." },
-    angebot: { vor: "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:", nach: "Dieses Angebot gilt bis {Beleg.Datum+30T}." },
+    rechnung: { vor: "{CustomerSalutationFormal},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: "Bitte überweisen Sie {AmountOpen} bis {DueDate}." },
+    angebot: { vor: "{CustomerSalutationFormal},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:", nach: "Dieses Angebot gilt bis {DocumentDate+30d}." },
   },
   en: {
-    rechnung: { vor: "Dear customer,\nwe hereby invoice the following:", nach: "Please transfer {Betrag.Offen} by {Zahlung.Faellig}." },
-    angebot: { vor: "Dear customer,\nthank you for your enquiry. We are pleased to offer:", nach: "This quotation is valid until {Beleg.Datum+30T}." },
+    rechnung: { vor: "Dear customer,\nwe hereby invoice the following:", nach: "Please transfer {AmountOpen} by {DueDate}." },
+    angebot: { vor: "Dear customer,\nthank you for your enquiry. We are pleased to offer:", nach: "This quotation is valid until {DocumentDate+30d}." },
   },
 };
 const voll = (x) => x != null && String(x).trim() !== "";
@@ -260,7 +260,7 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
   const T = { ...live, ...Object.fromEntries(Object.entries(fest).filter(([, v]) => v != null)) };
   const textVor = T.vor;
   const textNach = T.nach;
-  // Eigene USt-Hinweise (wie Billbee „USt. Hinweise“) ersetzen den Standardtext des Steuerfalls.
+  // Eigene USt-Hinweise ersetzen den Standardtext des Steuerfalls.
   for (const [fall, text] of Object.entries(T.ustHinweise || {})) {
     const std = steuerfall(fall)?.hinweis;
     if (!std) continue;

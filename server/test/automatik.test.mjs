@@ -137,9 +137,9 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   ok(webhookErlaubt("https://hooks.zapier.com/x") && !webhookErlaubt("http://example.com") && !webhookErlaubt("https://localhost/x") && !webhookErlaubt("https://10.0.0.1/x") && !webhookErlaubt("https://ioufm.railway.internal/x"), "Webhook nur an öffentliche https-Adressen");
 }
 
-// --- Billbee-Extras: Reihenfolge + Stopp, Beleg-Optionen, Webhook, Shopify, neuer Kunde -----
+// --- Weitere Funktionen: Reihenfolge + Stopp, Beleg-Optionen, Webhook, Shopify, neuer Kunde -----
 {
-  const stB = { v: 1, aktiv: true, paket: { firma, vorlagen: [], kunden: [], mailKonto: konto, numberSeries: [...(await import("../../src/lib/kreislauf/numbers.js")).DEFAULT_SERIES, { id: "rechnung-reise", art: "rechnung", muster: "REISE-{JJJJ}-{Zähler:3}", reset: "jaehrlich" }],
+  const stB = { v: 1, aktiv: true, paket: { firma, vorlagen: [], kunden: [], mailKonto: konto, numberSeries: [...(await import("../../src/lib/kreislauf/numbers.js")).DEFAULT_SERIES, { id: "rechnung-reise", art: "rechnung", muster: "REISE-{YYYY}-{Counter:3}", reset: "jaehrlich" }],
     layouts: [{ id: "l1", istStandard: true, anhaenge: [{ id: "a1", name: "Sicherungsschein.pdf", ref: { hash: "h1" }, mitEmail: true }] }], bilder: { h1: Buffer.from("%PDF-1.4 sicherungsschein").toString("base64") },
     regeln: [
       { id: "z2", pos: 1, name: "Zweite", aktiv: true, ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [] }, schritte: [{ typ: "tag.hinzu", tag: "zweite" }] },
@@ -193,7 +193,7 @@ r = await fetch(`${T}/paket`, { method: "PUT", headers: H, body: JSON.stringify(
 r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlageId: "v-rechnung", an: "fremd@example.com" }) });
 ok(r.status === 400, "Test-E-Mail an fremde Adresse wird abgelehnt");
 const n0 = smtpPost.length;
-r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlage: { betreff: "Rechnung {Beleg.Nummer} für {Kunde.Name}", text: "Hallo {Kunde.Vorname}", anhang: "beleg" } }) });
+r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlage: { betreff: "Rechnung {DocumentNumber} für {CustomerName}", text: "Hallo {CustomerFirstName}", anhang: "beleg" } }) });
 s = await r.json();
 const tm = smtpPost.at(-1);
 ok(r.status === 200 && s.ok && smtpPost.length === n0 + 1 && tm.befehle.includes("RCPT TO:<info@falcon.example>"), "Test-E-Mail an die eigene Firmenadresse über das Postfach (Passwort blieb erhalten)");

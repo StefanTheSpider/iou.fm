@@ -5,14 +5,16 @@
 // Abschnitt in der Bedienungsanleitung (placeholderDocsMarkdown). Ein Test prüft, dass
 // jeder Platzhalter beschrieben und in der Anleitung erklärt ist.
 //
-// Syntax (deutsch lesbar):
-//   {Kunde.Vorname}                     Wert
-//   {Beleg.Datum:TT.MM.JJJJ}            Format (Datum: TT T MM M MMMM JJJJ JJ KW WT)
-//   {Beleg.Datum+30T}  {Heute-1M}       Datumsversatz: T Tage, W Wochen, M Monate, J Jahre
-//   {Betrag.Brutto:ohneWährung}         Betrag ohne €-Zeichen (oder :zahl für 1149.20)
-//   {wenn Rabatt}…{sonst}…{/wenn}       Bedingung (auch {wenn nicht Kunde.Firma})
-//   {Positionen}…{Pos.Bezeichnung}…{/Positionen}   Schleife über die Positionen
-//   {{                                  ein echtes „{“
+// Syntax (Platzhalternamen englisch in CamelCase, ohne Punkte oder Unterstriche):
+//   {CustomerFirstName}                     Wert
+//   {DocumentDate:DD.MM.YYYY}               Format (Datum: DD D MM M MMMM YYYY YY KW WT)
+//   {DocumentDate+30d}  {Today-1m}          Datumsversatz: d Tage, w Wochen, m Monate, y Jahre
+//   {AmountGross:noCurrency}                Betrag ohne €-Zeichen (oder :number für 1149.20)
+//   {if HasDiscount}…{else}…{/if}           Bedingung (auch {if not CustomerCompany})
+//   {Items}…{ItemTitle}…{/Items}            Schleife über die Positionen
+//   {{                                      ein echtes „{“
+// Ältere Schreibweisen (deutsche Namen, Punkte, {wenn …}, TT.MM.JJJJ, +30T) werden weiter
+// verstanden; platzhalterMigrieren() schreibt sie auf die heutige Form um.
 // Sicherheit: kein eval, keine Code-Ausführung; Ausgabe je nach Ziel escaped (HTML-Mail,
 // Dateiname). Leere Werte verschwinden, Zeilen die nur aus leeren Platzhaltern bestehen
 // ebenfalls.
@@ -58,230 +60,398 @@ function artikelListe(c, { preis = false, zeilen = false, sku = false } = {}) {
 
 export const REGISTRY = [
   // Firma
-  P("Firma.Name", "Firma", "text", "Name deiner Firma", "Muster Bau GmbH", (c) => c.firma?.name),
-  P("Firma.Strasse", "Firma", "text", "Straße und Hausnummer deiner Firma", "Hauptstr. 1", (c) => c.firma?.strasse),
-  P("Firma.PLZ", "Firma", "text", "Postleitzahl deiner Firma", "10115", (c) => c.firma?.plz),
-  P("Firma.Ort", "Firma", "text", "Ort deiner Firma", "Berlin", (c) => c.firma?.ort),
-  P("Firma.Adresse", "Firma", "text", "Komplette Anschrift deiner Firma in einer Zeile", "Muster Bau GmbH, Hauptstr. 1, 10115 Berlin", (c) => [c.firma?.name, c.firma?.strasse, join(c.firma?.plz, c.firma?.ort)].filter(Boolean).join(", "), TEXTE),
-  P("Firma.Telefon", "Firma", "text", "Telefonnummer deiner Firma", "030 123456", (c) => c.firma?.telefon, TEXTE),
-  P("Firma.EMail", "Firma", "text", "E-Mail-Adresse deiner Firma", "info@musterbau.de", (c) => c.firma?.email, TEXTE),
-  P("Firma.Web", "Firma", "text", "Internetseite deiner Firma", "www.musterbau.de", (c) => c.firma?.web, TEXTE),
-  P("Firma.UStId", "Firma", "text", "Umsatzsteuer-Identifikationsnummer deiner Firma", "DE123456789", (c) => c.firma?.ustId, TEXTE),
-  P("Firma.Steuernummer", "Firma", "text", "Steuernummer deiner Firma", "12/345/67890", (c) => c.firma?.steuernummer, TEXTE),
-  P("Firma.Register", "Firma", "text", "Registergericht und Handelsregisternummer", "Amtsgericht Berlin HRB 12345", (c) => join(c.firma?.registergericht, c.firma?.hrb), TEXTE),
-  P("Firma.Geschaeftsfuehrer", "Firma", "text", "Geschäftsführer bzw. Inhaber", "Max Muster", (c) => c.firma?.geschaeftsfuehrer, TEXTE),
-  P("Firma.Bank", "Firma", "text", "Name deiner Bank", "Berliner Sparkasse", (c) => bank(c).name, TEXTE),
-  P("Firma.IBAN", "Firma", "text", "IBAN deines Geschäftskontos", "DE02 1005 0000 0123 4567 89", (c) => bank(c).iban, TEXTE),
-  P("Firma.BIC", "Firma", "text", "BIC deines Geschäftskontos", "BELADEBEXXX", (c) => bank(c).bic, TEXTE),
+  P("CompanyName", "Firma", "text", "Name deiner Firma", "Muster Bau GmbH", (c) => c.firma?.name),
+  P("CompanyStreet", "Firma", "text", "Straße und Hausnummer deiner Firma", "Hauptstr. 1", (c) => c.firma?.strasse),
+  P("CompanyZip", "Firma", "text", "Postleitzahl deiner Firma", "10115", (c) => c.firma?.plz),
+  P("CompanyCity", "Firma", "text", "Ort deiner Firma", "Berlin", (c) => c.firma?.ort),
+  P("CompanyAddress", "Firma", "text", "Komplette Anschrift deiner Firma in einer Zeile", "Muster Bau GmbH, Hauptstr. 1, 10115 Berlin", (c) => [c.firma?.name, c.firma?.strasse, join(c.firma?.plz, c.firma?.ort)].filter(Boolean).join(", "), TEXTE),
+  P("CompanyPhone", "Firma", "text", "Telefonnummer deiner Firma", "030 123456", (c) => c.firma?.telefon, TEXTE),
+  P("CompanyEmail", "Firma", "text", "E-Mail-Adresse deiner Firma", "info@musterbau.de", (c) => c.firma?.email, TEXTE),
+  P("CompanyWebsite", "Firma", "text", "Internetseite deiner Firma", "www.musterbau.de", (c) => c.firma?.web, TEXTE),
+  P("CompanyVatId", "Firma", "text", "Umsatzsteuer-Identifikationsnummer deiner Firma", "DE123456789", (c) => c.firma?.ustId, TEXTE),
+  P("CompanyTaxNumber", "Firma", "text", "Steuernummer deiner Firma", "12/345/67890", (c) => c.firma?.steuernummer, TEXTE),
+  P("CompanyRegister", "Firma", "text", "Registergericht und Handelsregisternummer", "Amtsgericht Berlin HRB 12345", (c) => join(c.firma?.registergericht, c.firma?.hrb), TEXTE),
+  P("CompanyManagingDirector", "Firma", "text", "Geschäftsführer bzw. Inhaber", "Max Muster", (c) => c.firma?.geschaeftsfuehrer, TEXTE),
+  P("CompanyBank", "Firma", "text", "Name deiner Bank", "Berliner Sparkasse", (c) => bank(c).name, TEXTE),
+  P("CompanyIban", "Firma", "text", "IBAN deines Geschäftskontos", "DE02 1005 0000 0123 4567 89", (c) => bank(c).iban, TEXTE),
+  P("CompanyBic", "Firma", "text", "BIC deines Geschäftskontos", "BELADEBEXXX", (c) => bank(c).bic, TEXTE),
 
   // Kunde
-  P("Kunde.Nummer", "Kunde", "text", "Kundennummer", "K-1001", (c) => c.kunde?.nr),
-  P("Kunde.Firma", "Kunde", "text", "Firmenname des Kunden (leer bei Privatkunden)", "Kunde AG", (c) => c.kunde?.firma),
-  P("Kunde.Anrede", "Kunde", "text", "Anrede: Frau oder Herr", "Frau", (c) => anrede(c.kunde), TEXTE),
-  P("Kunde.AnredeFoermlich", "Kunde", "text", "Fertige Briefanrede, z. B. „Sehr geehrte Frau Dr. Müller“, sonst „Sehr geehrte Damen und Herren“", "Sehr geehrte Frau Dr. Müller", (c) => foermlich(c.kunde), TEXTE),
-  P("Kunde.Titel", "Kunde", "text", "Titel, z. B. Dr.", "Dr.", (c) => c.kunde?.titel, TEXTE),
-  P("Kunde.Vorname", "Kunde", "text", "Vorname des Kunden bzw. Ansprechpartners", "Anna", (c) => c.kunde?.vorname),
-  P("Kunde.Nachname", "Kunde", "text", "Nachname des Kunden bzw. Ansprechpartners", "Müller", (c) => c.kunde?.nachname),
-  P("Kunde.Name", "Kunde", "text", "Vor- und Nachname", "Anna Müller", (c) => join(c.kunde?.vorname, c.kunde?.nachname)),
-  P("Kunde.FirmaOderName", "Kunde", "text", "Firmenname, sonst Vor- und Nachname", "Kunde AG", (c) => c.kunde?.firma || join(c.kunde?.vorname, c.kunde?.nachname)),
-  P("Kunde.EMail", "Kunde", "text", "E-Mail-Adresse des Kunden", "anna@kunde.de", (c) => c.kunde?.email, TEXTE),
-  P("Kunde.Telefon", "Kunde", "text", "Telefonnummer des Kunden", "040 987654", (c) => c.kunde?.telefon, TEXTE),
-  P("Kunde.UStId", "Kunde", "text", "USt-IdNr. des Kunden", "DE987654321", (c) => c.kunde?.ustId, TEXTE),
-  P("Kunde.LeitwegId", "Kunde", "text", "Leitweg-ID (nur bei Behörden)", "991-12345-67", (c) => c.kunde?.leitwegId, TEXTE),
+  P("CustomerNumber", "Kunde", "text", "Die Kundennummer aus deinen Kundendaten", "K-1001", (c) => c.kunde?.nr),
+  P("CustomerCompany", "Kunde", "text", "Firmenname des Kunden (leer bei Privatkunden)", "Kunde AG", (c) => c.kunde?.firma),
+  P("CustomerSalutation", "Kunde", "text", "Nur das Wort „Frau“ oder „Herr“ (leer, wenn nichts hinterlegt ist)", "Frau", (c) => anrede(c.kunde), TEXTE),
+  P("CustomerSalutationFormal", "Kunde", "text", "Fertige Briefanrede, z. B. „Sehr geehrte Frau Dr. Müller“, sonst „Sehr geehrte Damen und Herren“", "Sehr geehrte Frau Dr. Müller", (c) => foermlich(c.kunde), TEXTE),
+  P("CustomerTitle", "Kunde", "text", "Akademischer Titel des Kunden, z. B. „Dr.“ (leer, wenn keiner hinterlegt ist)", "Dr.", (c) => c.kunde?.titel, TEXTE),
+  P("CustomerFirstName", "Kunde", "text", "Vorname des Kunden bzw. Ansprechpartners", "Anna", (c) => c.kunde?.vorname),
+  P("CustomerLastName", "Kunde", "text", "Nachname des Kunden bzw. Ansprechpartners", "Müller", (c) => c.kunde?.nachname),
+  P("CustomerName", "Kunde", "text", "Vor- und Nachname des Kunden bzw. Ansprechpartners", "Anna Müller", (c) => join(c.kunde?.vorname, c.kunde?.nachname)),
+  P("CustomerCompanyOrName", "Kunde", "text", "Firmenname, sonst Vor- und Nachname", "Kunde AG", (c) => c.kunde?.firma || join(c.kunde?.vorname, c.kunde?.nachname)),
+  P("CustomerEmail", "Kunde", "text", "E-Mail-Adresse des Kunden", "anna@kunde.de", (c) => c.kunde?.email, TEXTE),
+  P("CustomerPhone", "Kunde", "text", "Telefonnummer des Kunden", "040 987654", (c) => c.kunde?.telefon, TEXTE),
+  P("CustomerVatId", "Kunde", "text", "USt-IdNr. des Kunden", "DE987654321", (c) => c.kunde?.ustId, TEXTE),
+  P("CustomerLeitwegId", "Kunde", "text", "Leitweg-ID (nur bei Behörden)", "991-12345-67", (c) => c.kunde?.leitwegId, TEXTE),
 
   // Adressen
-  P("Adresse.Rechnung", "Adressen", "text", "Komplette Rechnungsadresse (mehrzeilig)", "Kunde AG\nWeg 2\n20095 Hamburg", (c) => adresseZeilen(c.kunde), TEXTE),
-  P("Adresse.Rechnung.Strasse", "Adressen", "text", "Straße der Rechnungsadresse", "Weg 2", (c) => c.kunde?.strasse, TEXTE),
-  P("Adresse.Rechnung.PLZ", "Adressen", "text", "PLZ der Rechnungsadresse", "20095", (c) => c.kunde?.plz, TEXTE),
-  P("Adresse.Rechnung.Ort", "Adressen", "text", "Ort der Rechnungsadresse", "Hamburg", (c) => c.kunde?.ort, ALLE),
-  P("Adresse.Rechnung.Land", "Adressen", "text", "Land der Rechnungsadresse (Kürzel)", "DE", (c) => c.kunde?.land || "DE", TEXTE),
-  P("Adresse.Lieferung", "Adressen", "text", "Komplette Liefer- bzw. Baustellenadresse (mehrzeilig)", "Baustelle Neubau\nGartenweg 5\n20095 Hamburg", (c) => (lief(c) ? adresseZeilen(lief(c)) : ""), TEXTE, ["Adresse.Baustelle"]),
-  P("Adresse.Lieferung.Strasse", "Adressen", "text", "Straße der Liefer-/Baustellenadresse", "Gartenweg 5", (c) => lief(c)?.strasse, TEXTE),
-  P("Adresse.Lieferung.PLZ", "Adressen", "text", "PLZ der Liefer-/Baustellenadresse", "20095", (c) => lief(c)?.plz, TEXTE),
-  P("Adresse.Lieferung.Ort", "Adressen", "text", "Ort der Liefer-/Baustellenadresse", "Hamburg", (c) => lief(c)?.ort, ALLE),
-  P("Adresse.Lieferung.Land", "Adressen", "text", "Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse", "DE", (c) => lief(c)?.land || c.kunde?.land || "DE", TEXTE),
-  P("Adresse.Lieferung.Name", "Adressen", "text", "Name in der Lieferadresse, sonst Kundenname", "Anna Müller", (c) => (lief(c) ? lief(c).name || join(lief(c).vorname, lief(c).nachname) || lief(c).firma : "") || join(c.kunde?.vorname, c.kunde?.nachname), TEXTE),
+  P("InvoiceAddress", "Adressen", "text", "Komplette Rechnungsadresse (mehrzeilig)", "Kunde AG\nWeg 2\n20095 Hamburg", (c) => adresseZeilen(c.kunde), TEXTE),
+  P("InvoiceStreet", "Adressen", "text", "Straße der Rechnungsadresse", "Weg 2", (c) => c.kunde?.strasse, TEXTE),
+  P("InvoiceZip", "Adressen", "text", "PLZ der Rechnungsadresse", "20095", (c) => c.kunde?.plz, TEXTE),
+  P("InvoiceCity", "Adressen", "text", "Ort der Rechnungsadresse", "Hamburg", (c) => c.kunde?.ort, ALLE),
+  P("InvoiceCountry", "Adressen", "text", "Land der Rechnungsadresse (Kürzel)", "DE", (c) => c.kunde?.land || "DE", TEXTE),
+  P("DeliveryAddress", "Adressen", "text", "Komplette Liefer- bzw. Baustellenadresse (mehrzeilig)", "Baustelle Neubau\nGartenweg 5\n20095 Hamburg", (c) => (lief(c) ? adresseZeilen(lief(c)) : ""), TEXTE, ["Adresse.Baustelle"]),
+  P("DeliveryStreet", "Adressen", "text", "Straße der Liefer-/Baustellenadresse", "Gartenweg 5", (c) => lief(c)?.strasse, TEXTE),
+  P("DeliveryZip", "Adressen", "text", "PLZ der Liefer-/Baustellenadresse", "20095", (c) => lief(c)?.plz, TEXTE),
+  P("DeliveryCity", "Adressen", "text", "Ort der Liefer-/Baustellenadresse", "Hamburg", (c) => lief(c)?.ort, ALLE),
+  P("DeliveryCountry", "Adressen", "text", "Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse", "DE", (c) => lief(c)?.land || c.kunde?.land || "DE", TEXTE),
+  P("DeliveryName", "Adressen", "text", "Name in der Lieferadresse, sonst Kundenname", "Anna Müller", (c) => (lief(c) ? lief(c).name || join(lief(c).vorname, lief(c).nachname) || lief(c).firma : "") || join(c.kunde?.vorname, c.kunde?.nachname), TEXTE),
 
   // Beleg
-  P("Beleg.Art", "Beleg", "text", "Art des Belegs, z. B. Rechnung oder Angebot", "Rechnung", (c) => ARTEN[c.doc?.art]?.label, ALLE),
-  P("Beleg.Nummer", "Beleg", "text", "Nummer des Belegs", "RE-2026-00042", (c) => c.doc?.nummer, ALLE, ["Rechnung.Nummer", "Angebot.Nummer", "Gutschrift.Nummer"]),
-  P("Beleg.Datum", "Beleg", "datum", "Belegdatum (Rechnungs- bzw. Angebotsdatum)", "29.11.2026", (c) => c.doc?.datum, ALLE, ["Rechnung.Datum", "Angebot.Datum"]),
-  P("Beleg.LeistungVon", "Beleg", "datum", "Leistungsdatum bzw. Beginn des Leistungszeitraums", "20.11.2026", (c) => c.doc?.leistungVon, TEXTE),
-  P("Beleg.LeistungBis", "Beleg", "datum", "Ende des Leistungszeitraums", "27.11.2026", (c) => c.doc?.leistungBis, TEXTE),
-  P("Beleg.Leistungszeitraum", "Beleg", "text", "Leistungsdatum oder Zeitraum „20.11.2026 – 27.11.2026“", "20.11.2026 – 27.11.2026", (c) => { const v = c.doc?.leistungVon, b = c.doc?.leistungBis; return v && b && b !== v ? `${fmtDate(v, "TT.MM.JJJJ")} – ${fmtDate(b, "TT.MM.JJJJ")}` : v ? fmtDate(v, "TT.MM.JJJJ") : ""; }, TEXTE),
-  P("Beleg.Bezug", "Beleg", "text", "Bezug bzw. Bauvorhaben", "Neubau EFH Gartenweg 5", (c) => c.doc?.bezug, ALLE, ["Beleg.Bauvorhaben"]),
-  P("Beleg.Angebotsnummer", "Beleg", "text", "Nummer des zugehörigen Angebots", "AN-2026-0007", (c) => c.vorgaenger?.angebot || (c.doc?.art === "angebot" ? c.doc?.nummer : ""), TEXTE),
-  P("Beleg.Auftragsnummer", "Beleg", "text", "Nummer der zugehörigen Auftragsbestätigung", "AB-2026-0005", (c) => c.vorgaenger?.auftrag || (c.doc?.art === "auftrag" ? c.doc?.nummer : ""), TEXTE),
-  P("Beleg.Bezugsnummer", "Beleg", "text", "Nummer der ursprünglichen Rechnung (bei Storno/Gutschrift)", "RE-2026-00041", (c) => c.doc?.bezugNummer, TEXTE),
-  P("Beleg.GueltigBis", "Beleg", "datum", "Angebot gültig bis", "13.12.2026", (c) => c.doc?.gueltigBis, TEXTE, ["Angebot.GueltigBis"]),
-  P("Beleg.Bearbeiter", "Beleg", "text", "Wer den Beleg bearbeitet hat", "Max Muster", (c) => c.doc?.bearbeiter, TEXTE),
+  P("DocumentType", "Rechnung & Beleg", "text", "Art des Belegs, z. B. Rechnung oder Angebot", "Rechnung", (c) => ARTEN[c.doc?.art]?.label, ALLE),
+  P("DocumentNumber", "Rechnung & Beleg", "text", "Die vergebene Nummer der Rechnung bzw. des Angebots oder der Gutschrift", "RE-2026-00042", (c) => c.doc?.nummer, ALLE, ["Rechnung.Nummer", "Angebot.Nummer", "Gutschrift.Nummer"]),
+  P("DocumentDate", "Rechnung & Beleg", "datum", "Belegdatum (Rechnungs- bzw. Angebotsdatum)", "29.11.2026", (c) => c.doc?.datum, ALLE, ["Rechnung.Datum", "Angebot.Datum"]),
+  P("ServiceDateFrom", "Rechnung & Beleg", "datum", "Leistungsdatum bzw. Beginn des Leistungszeitraums", "20.11.2026", (c) => c.doc?.leistungVon, TEXTE),
+  P("ServiceDateTo", "Rechnung & Beleg", "datum", "Letzter Tag des Leistungszeitraums", "27.11.2026", (c) => c.doc?.leistungBis, TEXTE),
+  P("ServicePeriod", "Rechnung & Beleg", "text", "Leistungsdatum oder Zeitraum „20.11.2026 – 27.11.2026“", "20.11.2026 – 27.11.2026", (c) => { const v = c.doc?.leistungVon, b = c.doc?.leistungBis; return v && b && b !== v ? `${fmtDate(v, "TT.MM.JJJJ")} – ${fmtDate(b, "TT.MM.JJJJ")}` : v ? fmtDate(v, "TT.MM.JJJJ") : ""; }, TEXTE),
+  P("DocumentSubject", "Rechnung & Beleg", "text", "Der Betreff bzw. das Bauvorhaben, das am Beleg eingetragen ist", "Neubau EFH Gartenweg 5", (c) => c.doc?.bezug, ALLE, ["Beleg.Bauvorhaben"]),
+  P("QuoteNumber", "Rechnung & Beleg", "text", "Nummer des zugehörigen Angebots", "AN-2026-0007", (c) => c.vorgaenger?.angebot || (c.doc?.art === "angebot" ? c.doc?.nummer : ""), TEXTE),
+  P("OrderConfirmationNumber", "Rechnung & Beleg", "text", "Nummer der zugehörigen Auftragsbestätigung", "AB-2026-0005", (c) => c.vorgaenger?.auftrag || (c.doc?.art === "auftrag" ? c.doc?.nummer : ""), TEXTE),
+  P("OriginalInvoiceNumber", "Rechnung & Beleg", "text", "Nummer der ursprünglichen Rechnung (bei Storno/Gutschrift)", "RE-2026-00041", (c) => c.doc?.bezugNummer, TEXTE),
+  P("ValidUntil", "Rechnung & Beleg", "datum", "Datum, bis zu dem das Angebot gilt", "13.12.2026", (c) => c.doc?.gueltigBis, TEXTE, ["Angebot.GueltigBis"]),
+  P("EmployeeName", "Rechnung & Beleg", "text", "Name der Person, die den Beleg erstellt bzw. bearbeitet hat", "Max Muster", (c) => c.doc?.bearbeiter, TEXTE),
   // Bestellung (aus Shopify übernommene Belege)
-  P("Bestellung.Nummer", "Bestellung", "text", "Shopify-Bestellnummer (ohne #)", "1001", (c) => c.doc?.bestellung?.nummer, ALLE),
-  P("Bestellung.Datum", "Bestellung", "datum", "Datum der Bestellung", "30.11.2026", (c) => c.doc?.bestellung?.datum?.slice(0, 10), TEXTE),
-  P("Bestellung.Shop", "Bestellung", "text", "Shop, aus dem die Bestellung kommt", "falcon-merch.myshopify.com", (c) => c.doc?.bestellung?.shop, TEXTE),
-  P("Bestellung.Zahlart", "Bestellung", "text", "Zahlart der Bestellung, z. B. PayPal", "PayPal", (c) => zahlartName(c, c.doc?.bestellung?.zahlart), TEXTE),
-  P("Bestellung.Tags", "Bestellung", "text", "Tags der Bestellung, mit Komma getrennt", "Merch, VIP", (c) => (c.doc?.bestellung?.tags || []).join(", "), TEXTE),
-  P("Bestellung.Artikel", "Bestellung", "text", "Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand)", "2 × Ticket Konzert, 1 × Hotel", (c) => (c.doc?.positionen || []).filter((p) => (p.typ || "artikel") === "artikel" && p.quelle !== "versand" && p.bezeichnung).map((p) => `${String(p.menge ?? 1).replace(".", ",")} × ${p.bezeichnung}`).join(", "), TEXTE),
-  P("Bestellung.ArtikelMitPreis", "Bestellung", "text", "Gekaufte Artikel mit Menge und Preis in einer Zeile", "2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €)", (c) => artikelListe(c, { preis: true }), TEXTE),
-  P("Bestellung.ArtikelMitPreisZeilen", "Bestellung", "text", "Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile", "2 × Ticket Konzert – 49,90 €", (c) => artikelListe(c, { preis: true, zeilen: true }), TEXTE),
-  P("Bestellung.ArtikelSku", "Bestellung", "text", "Gekaufte Artikel nur mit Artikelnummer und Menge", "2 × TK-01, 1 × HO-02", (c) => artikelListe(c, { sku: true }), TEXTE),
-  P("Bestellung.ArtikelAnzahl", "Bestellung", "zahl", "Anzahl der Positionen der Bestellung (ohne Versand)", "2", (c) => artikel(c).length, TEXTE),
-  P("Bestellung.Versandkosten", "Bestellung", "betrag", "Versandkosten der Bestellung (brutto)", "4,90 €", (c) => (c.doc?.positionen || []).filter((p) => p.typ === "versand" || p.art === "versand").reduce((n, p) => n + (Number(p.bruttoCent ?? p.summeCent ?? Math.round((Number(p.menge) || 1) * (Number(p.einzelpreisCent) || 0))) || 0), 0), TEXTE),
-  P("Bestellung.Zahldatum", "Bestellung", "datum", "Datum, an dem die Bestellung bezahlt wurde", "30.11.2026", (c) => c.doc?.bestellung?.bezahltAm?.slice(0, 10), TEXTE),
-  P("Bestellung.Versanddatum", "Bestellung", "datum", "Datum des Versands (sobald versendet)", "01.12.2026", (c) => c.doc?.bestellung?.versendetAm?.slice(0, 10), TEXTE),
-  P("Bestellung.Sendungsnummer", "Bestellung", "text", "Sendungsnummer(n) des Versands", "00340434161234567890", (c) => (c.doc?.bestellung?.tracking || []).map((t) => t.nummer).filter(Boolean).join(", "), TEXTE),
-  P("Bestellung.TrackingLink", "Bestellung", "text", "Link(s) zur Sendungsverfolgung", "https://…", (c) => (c.doc?.bestellung?.tracking || []).map((t) => t.link).filter(Boolean).join(", "), TEXTE),
-  P("Bestellung.Versanddienstleister", "Bestellung", "text", "Versanddienstleister, z. B. DHL", "DHL", (c) => [...new Set((c.doc?.bestellung?.tracking || []).map((t) => t.firma).filter(Boolean))].join(", "), TEXTE),
-  P("Bestellung.Notiz", "Bestellung", "text", "Notiz zur Bestellung aus Shopify", "Bitte als Geschenk verpacken", (c) => c.doc?.bestellung?.notiz, TEXTE),
-  P("Bestellung.Id", "Bestellung", "text", "Interne Shopify-ID der Bestellung", "5550123456789", (c) => c.doc?.bestellung?.id, TEXTE),
-  P("Bestellung.Plattform", "Bestellung", "text", "Verkaufsplattform, z. B. Shopify", "Shopify", (c) => (c.doc?.bestellung?.quelle === "shopify" ? "Shopify" : c.doc?.bestellung?.quelle || ""), TEXTE),
-  P("Bestellung.Land", "Bestellung", "text", "Versandland der Bestellung (Kürzel)", "DE", (c) => lief(c)?.land || c.kunde?.land || "DE", TEXTE),
+  P("OrderNumber", "Bestellung & Shop", "text", "Die Bestellnummer aus dem Shop, ohne #-Zeichen", "1001", (c) => c.doc?.bestellung?.nummer, ALLE),
+  P("OrderDate", "Bestellung & Shop", "datum", "Datum, an dem der Kunde im Shop bestellt hat", "30.11.2026", (c) => c.doc?.bestellung?.datum?.slice(0, 10), TEXTE),
+  P("ShopName", "Bestellung & Shop", "text", "Shop, aus dem die Bestellung kommt", "falcon-merch.myshopify.com", (c) => c.doc?.bestellung?.shop, TEXTE),
+  P("OrderPaymentMethod", "Bestellung & Shop", "text", "Zahlart der Bestellung, z. B. PayPal", "PayPal", (c) => zahlartName(c, c.doc?.bestellung?.zahlart), TEXTE),
+  P("OrderTags", "Bestellung & Shop", "text", "Tags der Bestellung, mit Komma getrennt", "Merch, VIP", (c) => (c.doc?.bestellung?.tags || []).join(", "), TEXTE),
+  P("OrderItems", "Bestellung & Shop", "text", "Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand)", "2 × Ticket Konzert, 1 × Hotel", (c) => (c.doc?.positionen || []).filter((p) => (p.typ || "artikel") === "artikel" && p.quelle !== "versand" && p.bezeichnung).map((p) => `${String(p.menge ?? 1).replace(".", ",")} × ${p.bezeichnung}`).join(", "), TEXTE),
+  P("OrderItemsWithPrices", "Bestellung & Shop", "text", "Gekaufte Artikel mit Menge und Preis in einer Zeile", "2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €)", (c) => artikelListe(c, { preis: true }), TEXTE),
+  P("OrderItemsWithPricesMultiLine", "Bestellung & Shop", "text", "Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile", "2 × Ticket Konzert – 49,90 €", (c) => artikelListe(c, { preis: true, zeilen: true }), TEXTE),
+  P("OrderItemsSku", "Bestellung & Shop", "text", "Gekaufte Artikel nur mit Artikelnummer und Menge", "2 × TK-01, 1 × HO-02", (c) => artikelListe(c, { sku: true }), TEXTE),
+  P("OrderItemCount", "Bestellung & Shop", "zahl", "Anzahl der Positionen der Bestellung (ohne Versand)", "2", (c) => artikel(c).length, TEXTE),
+  P("ShippingCost", "Bestellung & Shop", "betrag", "Versandkosten der Bestellung (brutto)", "4,90 €", (c) => (c.doc?.positionen || []).filter((p) => p.typ === "versand" || p.art === "versand").reduce((n, p) => n + (Number(p.bruttoCent ?? p.summeCent ?? Math.round((Number(p.menge) || 1) * (Number(p.einzelpreisCent) || 0))) || 0), 0), TEXTE),
+  P("PaidDate", "Bestellung & Shop", "datum", "Datum, an dem die Bestellung bezahlt wurde", "30.11.2026", (c) => c.doc?.bestellung?.bezahltAm?.slice(0, 10), TEXTE),
+  P("ShippedDate", "Bestellung & Shop", "datum", "Datum des Versands (sobald versendet)", "01.12.2026", (c) => c.doc?.bestellung?.versendetAm?.slice(0, 10), TEXTE),
+  P("TrackingNumber", "Bestellung & Shop", "text", "Sendungsnummer(n) des Versands", "00340434161234567890", (c) => (c.doc?.bestellung?.tracking || []).map((t) => t.nummer).filter(Boolean).join(", "), TEXTE),
+  P("TrackingLink", "Bestellung & Shop", "text", "Link(s) zur Sendungsverfolgung", "https://…", (c) => (c.doc?.bestellung?.tracking || []).map((t) => t.link).filter(Boolean).join(", "), TEXTE),
+  P("ShippingCarrier", "Bestellung & Shop", "text", "Versanddienstleister, z. B. DHL", "DHL", (c) => [...new Set((c.doc?.bestellung?.tracking || []).map((t) => t.firma).filter(Boolean))].join(", "), TEXTE),
+  P("OrderNote", "Bestellung & Shop", "text", "Notiz zur Bestellung aus Shopify", "Bitte als Geschenk verpacken", (c) => c.doc?.bestellung?.notiz, TEXTE),
+  P("OrderId", "Bestellung & Shop", "text", "Interne Shopify-ID der Bestellung", "5550123456789", (c) => c.doc?.bestellung?.id, TEXTE),
+  P("SalesChannel", "Bestellung & Shop", "text", "Verkaufsplattform, z. B. Shopify", "Shopify", (c) => (c.doc?.bestellung?.quelle === "shopify" ? "Shopify" : c.doc?.bestellung?.quelle || ""), TEXTE),
+  P("ShippingCountry", "Bestellung & Shop", "text", "Versandland der Bestellung (Kürzel)", "DE", (c) => lief(c)?.land || c.kunde?.land || "DE", TEXTE),
 
   // Beträge
-  P("Betrag.Netto", "Beträge", "betrag", "Nettobetrag (nach Rabatt)", "968,74 €", (c) => summen(c).nettoCent, TEXTE, ["Rechnung.Netto"]),
-  P("Betrag.Steuer", "Beträge", "betrag", "Umsatzsteuer gesamt", "180,46 €", (c) => summen(c).steuerCent, TEXTE, ["Rechnung.Steuer"]),
-  P("Betrag.Brutto", "Beträge", "betrag", "Gesamtbetrag (brutto)", "1.149,20 €", (c) => summen(c).bruttoCent, ALLE, ["Rechnung.Brutto", "Rechnung.Betrag"]),
-  P("Betrag.Rabatt", "Beträge", "betrag", "Rabatt auf den ganzen Beleg", "96,88 €", (c) => summen(c).rabattCent, TEXTE),
-  P("Betrag.Bezahlt", "Beträge", "betrag", "Bereits gezahlt", "500,00 €", (c) => summen(c).bereitsGezahltCent + (c.bezahltCent || 0), TEXTE),
-  P("Betrag.Offen", "Beträge", "betrag", "Noch offener Betrag", "649,20 €", (c) => summen(c).offenCent - (c.bezahltCent || 0), ALLE),
-  P("Betrag.Lohnanteil35a", "Beträge", "betrag", "Lohnkostenanteil inkl. USt nach § 35a EStG (für Privatkunden)", "523,60 €", (c) => summen(c).lohnanteil35aCent, TEXTE),
+  P("AmountNet", "Beträge", "betrag", "Summe aller Positionen ohne Umsatzsteuer, nach Abzug von Rabatten", "968,74 €", (c) => summen(c).nettoCent, TEXTE, ["Rechnung.Netto"]),
+  P("AmountTax", "Beträge", "betrag", "Die gesamte Umsatzsteuer des Belegs", "180,46 €", (c) => summen(c).steuerCent, TEXTE, ["Rechnung.Steuer"]),
+  P("AmountGross", "Beträge", "betrag", "Der Gesamtbetrag inklusive Umsatzsteuer, den der Kunde zahlen muss", "1.149,20 €", (c) => summen(c).bruttoCent, ALLE, ["Rechnung.Brutto", "Rechnung.Betrag"]),
+  P("AmountDiscount", "Beträge", "betrag", "Höhe des Rabatts auf den ganzen Beleg", "96,88 €", (c) => summen(c).rabattCent, TEXTE),
+  P("AmountPaid", "Beträge", "betrag", "Was der Kunde bereits gezahlt hat (aus dem Zahlungsabgleich)", "500,00 €", (c) => summen(c).bereitsGezahltCent + (c.bezahltCent || 0), TEXTE),
+  P("AmountOpen", "Beträge", "betrag", "Was noch zu zahlen ist: Gesamtbetrag minus bereits Gezahltes (leer, wenn alles bezahlt ist)", "649,20 €", (c) => summen(c).offenCent - (c.bezahltCent || 0), ALLE),
+  P("AmountLaborCost35a", "Beträge", "betrag", "Lohnkostenanteil inkl. USt nach § 35a EStG (für Privatkunden)", "523,60 €", (c) => summen(c).lohnanteil35aCent, TEXTE),
 
   // Zahlung
-  P("Zahlung.Art", "Zahlung", "text", "Zahlart, z. B. Überweisung", "Überweisung", (c) => zahlartName(c, c.doc?.bestellung?.zahlart || c.doc?.zahlart) || "Überweisung", TEXTE),
-  P("Zahlung.ZielTage", "Zahlung", "zahl", "Zahlungsziel in Tagen", "14", (c) => c.doc?.zahlungszielTage, TEXTE),
-  P("Zahlung.Faellig", "Zahlung", "datum", "Fälligkeitsdatum", "13.12.2026", (c) => c.doc?.faelligAm || faelligAm(c.doc || {}), TEXTE),
-  P("Zahlung.SkontoProzent", "Zahlung", "zahl", "Skonto in Prozent", "2", (c) => c.doc?.skonto?.prozent, TEXTE),
-  P("Zahlung.SkontoBetrag", "Zahlung", "betrag", "Skontobetrag in Euro", "22,98 €", (c) => summen(c).skontoCent, TEXTE),
-  P("Zahlung.SkontoBis", "Zahlung", "datum", "Skonto gilt bis", "06.12.2026", (c) => skontoBis(c.doc || {}), TEXTE),
-  P("Zahlung.IBAN", "Zahlung", "text", "IBAN, auf die gezahlt werden soll", "DE02 1005 0000 0123 4567 89", (c) => bank(c).iban, TEXTE),
-  P("Zahlung.Verwendungszweck", "Zahlung", "text", "Verwendungszweck für die Überweisung (Belegnummer)", "RE-2026-00042", (c) => c.doc?.nummer, TEXTE),
-  P("Zahlung.Link", "Zahlung", "text", "Zahlungslink (falls eingerichtet)", "https://…", (c) => c.links?.zahlung, TEXTE),
+  P("PaymentMethod", "Zahlung", "text", "Zahlart des Belegs, z. B. Überweisung, PayPal oder Vorkasse (mit deinem eigenen Namen für die Zahlart)", "Überweisung", (c) => zahlartName(c, c.doc?.bestellung?.zahlart || c.doc?.zahlart) || "Überweisung", TEXTE),
+  P("PaymentTermDays", "Zahlung", "zahl", "Zahlungsziel als Zahl der Tage, z. B. 14", "14", (c) => c.doc?.zahlungszielTage, TEXTE),
+  P("DueDate", "Zahlung", "datum", "Datum, bis zu dem die Rechnung bezahlt sein muss (Belegdatum plus Zahlungsziel)", "13.12.2026", (c) => c.doc?.faelligAm || faelligAm(c.doc || {}), TEXTE),
+  P("EarlyPaymentDiscountPercent", "Zahlung", "zahl", "Skonto in Prozent, z. B. 2", "2", (c) => c.doc?.skonto?.prozent, TEXTE),
+  P("EarlyPaymentDiscountAmount", "Zahlung", "betrag", "Betrag, den der Kunde bei Zahlung mit Skonto spart", "22,98 €", (c) => summen(c).skontoCent, TEXTE),
+  P("EarlyPaymentDiscountUntil", "Zahlung", "datum", "Letzter Tag, an dem der Kunde mit Skonto zahlen darf", "06.12.2026", (c) => skontoBis(c.doc || {}), TEXTE),
+  P("PaymentIban", "Zahlung", "text", "IBAN, auf die gezahlt werden soll", "DE02 1005 0000 0123 4567 89", (c) => bank(c).iban, TEXTE),
+  P("PaymentReference", "Zahlung", "text", "Verwendungszweck für die Überweisung (Belegnummer)", "RE-2026-00042", (c) => c.doc?.nummer, TEXTE),
+  P("PaymentLink", "Zahlung", "text", "Zahlungslink (falls eingerichtet)", "https://…", (c) => c.links?.zahlung, TEXTE),
 
-  // Positionen (nur in {Positionen}…{/Positionen})
-  P("Pos.Nr", "Positionen", "text", "Positionsnummer", "1", (c) => c.pos?._nr, TEXTE),
-  P("Pos.ArtikelNr", "Positionen", "text", "Artikelnummer", "FL-30", (c) => c.pos?.artikelNr, TEXTE),
-  P("Pos.Bezeichnung", "Positionen", "text", "Bezeichnung der Position", "Fliesen 30×60", (c) => c.pos?.bezeichnung, TEXTE),
-  P("Pos.Langtext", "Positionen", "text", "Langtext der Position", "Feinsteinzeug, anthrazit", (c) => c.pos?.langtext, TEXTE),
-  P("Pos.Menge", "Positionen", "zahl", "Menge", "12,5", (c) => c.pos?.menge, TEXTE),
-  P("Pos.Einheit", "Positionen", "text", "Einheit, z. B. Std. oder m²", "m²", (c) => einheitLabel(c.pos?.einheit), TEXTE),
-  P("Pos.Einzelpreis", "Positionen", "betrag", "Einzelpreis (netto)", "39,90 €", (c) => c.pos?.einzelpreisCent, TEXTE),
-  P("Pos.Rabatt", "Positionen", "zahl", "Rabatt der Position in Prozent", "5", (c) => c.pos?.rabattProzent, TEXTE),
-  P("Pos.Steuersatz", "Positionen", "zahl", "Steuersatz in Prozent", "19", (c) => (c.pos ? steuerfall(c.pos.steuerfall).rate : ""), TEXTE),
-  P("Pos.Gesamt", "Positionen", "betrag", "Gesamtpreis der Position (netto)", "498,75 €", (c) => c.pos?.nettoCent, TEXTE),
+  // Positionen (nur in {Items}…{/Items})
+  P("ItemPosition", "Positionen", "text", "Laufende Nummer der Position (1, 2, 3 …), nur innerhalb von {Items}", "1", (c) => c.pos?._nr, TEXTE),
+  P("ItemSku", "Positionen", "text", "Artikelnummer der Position, nur innerhalb von {Items}", "FL-30", (c) => c.pos?.artikelNr, TEXTE),
+  P("ItemTitle", "Positionen", "text", "Bezeichnung der Position, nur innerhalb von {Items}", "Fliesen 30×60", (c) => c.pos?.bezeichnung, TEXTE),
+  P("ItemDescription", "Positionen", "text", "Langtext bzw. Beschreibung der Position, nur innerhalb von {Items}", "Feinsteinzeug, anthrazit", (c) => c.pos?.langtext, TEXTE),
+  P("ItemQuantity", "Positionen", "zahl", "Menge der Position, nur innerhalb von {Items}", "12,5", (c) => c.pos?.menge, TEXTE),
+  P("ItemUnit", "Positionen", "text", "Einheit der Position, z. B. Std., Stk. oder m², nur innerhalb von {Items}", "m²", (c) => einheitLabel(c.pos?.einheit), TEXTE),
+  P("ItemUnitPrice", "Positionen", "betrag", "Einzelpreis ohne Umsatzsteuer, nur innerhalb von {Items}", "39,90 €", (c) => c.pos?.einzelpreisCent, TEXTE),
+  P("ItemDiscountPercent", "Positionen", "zahl", "Rabatt der Position in Prozent, nur innerhalb von {Items}", "5", (c) => c.pos?.rabattProzent, TEXTE),
+  P("ItemTaxRate", "Positionen", "zahl", "Steuersatz der Position in Prozent, nur innerhalb von {Items}", "19", (c) => (c.pos ? steuerfall(c.pos.steuerfall).rate : ""), TEXTE),
+  P("ItemTotal", "Positionen", "betrag", "Menge × Einzelpreis abzüglich Rabatt, ohne Umsatzsteuer, nur innerhalb von {Items}", "498,75 €", (c) => c.pos?.nettoCent, TEXTE),
 
   // Mahnung
-  P("Mahnung.Stufe", "Mahnung", "zahl", "Mahnstufe (0 = Zahlungserinnerung, 1 = 1. Mahnung, 2 = 2. Mahnung)", "1", (c) => c.mahnung?.stufe, TEXTE),
-  P("Mahnung.Bezeichnung", "Mahnung", "text", "Name der Stufe, z. B. „1. Mahnung“", "1. Mahnung", (c) => c.mahnung?.name, TEXTE),
-  P("Mahnung.Frist", "Mahnung", "datum", "Neue Zahlungsfrist dieser Mahnung", "16.12.2026", (c) => c.mahnung?.frist, TEXTE),
-  P("Mahnung.Zinsen", "Mahnung", "betrag", "Verzugszinsen (falls eingeschaltet)", "3,40 €", (c) => c.mahnung?.zinsenCent, TEXTE),
-  P("Mahnung.Summe", "Mahnung", "betrag", "Gesamtforderung: offener Betrag plus Gebühren und Zinsen", "1.125,51 €", (c) => c.mahnung?.summeCent, TEXTE),
-  P("Mahnung.Gebuehr", "Mahnung", "betrag", "Mahngebühr", "5,00 €", (c) => c.mahnung?.gebuehrCent, TEXTE),
-  P("Mahnung.UrspruenglichFaellig", "Mahnung", "datum", "Ursprüngliches Fälligkeitsdatum", "13.12.2026", (c) => c.doc?.faelligAm || faelligAm(c.doc || {}), TEXTE),
-  P("Mahnung.TageUeberfaellig", "Mahnung", "zahl", "Wie viele Tage die Zahlung überfällig ist", "12", (c) => c.mahnung?.tageUeberfaellig, TEXTE),
+  P("ReminderLevel", "Mahnung", "zahl", "Mahnstufe (0 = Zahlungserinnerung, 1 = 1. Mahnung, 2 = 2. Mahnung)", "1", (c) => c.mahnung?.stufe, TEXTE),
+  P("ReminderName", "Mahnung", "text", "Name der Stufe, z. B. „1. Mahnung“", "1. Mahnung", (c) => c.mahnung?.name, TEXTE),
+  P("ReminderDeadline", "Mahnung", "datum", "Neue Zahlungsfrist dieser Mahnung", "16.12.2026", (c) => c.mahnung?.frist, TEXTE),
+  P("ReminderInterest", "Mahnung", "betrag", "Verzugszinsen (falls eingeschaltet)", "3,40 €", (c) => c.mahnung?.zinsenCent, TEXTE),
+  P("ReminderTotal", "Mahnung", "betrag", "Gesamtforderung: offener Betrag plus Gebühren und Zinsen", "1.125,51 €", (c) => c.mahnung?.summeCent, TEXTE),
+  P("ReminderFee", "Mahnung", "betrag", "Mahngebühr dieser Mahnstufe", "5,00 €", (c) => c.mahnung?.gebuehrCent, TEXTE),
+  P("ReminderOriginalDueDate", "Mahnung", "datum", "Ursprüngliches Fälligkeitsdatum der Rechnung, bevor gemahnt wurde", "13.12.2026", (c) => c.doc?.faelligAm || faelligAm(c.doc || {}), TEXTE),
+  P("ReminderDaysOverdue", "Mahnung", "zahl", "Wie viele Tage die Zahlung überfällig ist", "12", (c) => c.mahnung?.tageUeberfaellig, TEXTE),
 
   // Datum
-  P("Heute", "Datum", "datum", "Heutiges Datum (auch mit Versatz, z. B. {Heute+14T})", "29.11.2026", (c) => c.heute, ALLE),
+  P("Today", "Daten & Fristen", "datum", "Heutiges Datum (auch mit Versatz, z. B. {Today+14d})", "29.11.2026", (c) => c.heute, ALLE),
 
   // Links
-  P("Link.AngebotAnnehmen", "Links", "text", "Link, über den der Kunde das Angebot annimmt", "https://…", (c) => c.links?.angebotAnnehmen, TEXTE),
-  P("Link.RechnungHerunterladen", "Links", "text", "Link zum Herunterladen der Rechnung", "https://…", (c) => c.links?.rechnung, TEXTE),
+  P("QuoteAcceptLink", "Links", "text", "Link, über den der Kunde das Angebot annimmt", "https://…", (c) => c.links?.angebotAnnehmen, TEXTE),
+  P("InvoiceDownloadLink", "Links", "text", "Link zum Herunterladen der Rechnung", "https://…", (c) => c.links?.rechnung, TEXTE),
 
-  // Bedingungen (für {wenn …})
-  P("Rabatt", "Bedingungen", "bool", "Wahr, wenn ein Rabatt gewährt wird", "ja", (c) => summen(c).rabattCent !== 0 || (c.doc?.positionen || []).some((p) => Number(p.rabattProzent)), ALLE),
-  P("Skonto", "Bedingungen", "bool", "Wahr, wenn Skonto angeboten wird", "ja", (c) => !!Number(c.doc?.skonto?.prozent), ALLE),
-  P("Abschlag", "Bedingungen", "bool", "Wahr, wenn Abschläge abgezogen werden", "nein", (c) => !!summen(c).bereitsGezahltCent, ALLE),
-  P("Kleinunternehmer", "Bedingungen", "bool", "Wahr, wenn du Kleinunternehmer (§ 19 UStG) bist", "nein", (c) => !!c.firma?.kleinunternehmer, ALLE),
-  P("ReverseCharge", "Bedingungen", "bool", "Wahr bei Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG)", "nein", (c) => faelle(c).has("AE"), ALLE),
-  P("Innergemeinschaftlich", "Bedingungen", "bool", "Wahr bei innergemeinschaftlicher Lieferung", "nein", (c) => faelle(c).has("K"), ALLE),
-  P("Privatkunde", "Bedingungen", "bool", "Wahr bei Privatkunden", "nein", (c) => c.kunde?.typ === "B2C", ALLE),
-  P("Firmenkunde", "Bedingungen", "bool", "Wahr bei Firmenkunden und Behörden", "ja", (c) => c.kunde?.typ !== "B2C", ALLE),
-  P("Lieferadresse.Abweichend", "Bedingungen", "bool", "Wahr, wenn die Liefer-/Baustellenadresse von der Rechnungsadresse abweicht", "ja", lieferAbweichend, ALLE),
+  // Bedingungen (für {if …})
+  P("HasDiscount", "Bedingungen", "bool", "Für {if …}: trifft zu, wenn auf dem Beleg ein Rabatt gewährt wird", "ja", (c) => summen(c).rabattCent !== 0 || (c.doc?.positionen || []).some((p) => Number(p.rabattProzent)), ALLE),
+  P("HasEarlyPaymentDiscount", "Bedingungen", "bool", "Für {if …}: trifft zu, wenn Skonto angeboten wird", "ja", (c) => !!Number(c.doc?.skonto?.prozent), ALLE),
+  P("HasDownPayment", "Bedingungen", "bool", "Für {if …}: trifft zu, wenn bereits gezahlte Abschläge abgezogen werden", "nein", (c) => !!summen(c).bereitsGezahltCent, ALLE),
+  P("IsSmallBusiness", "Bedingungen", "bool", "Für {if …}: trifft zu, wenn du Kleinunternehmer (§ 19 UStG) bist", "nein", (c) => !!c.firma?.kleinunternehmer, ALLE),
+  P("IsReverseCharge", "Bedingungen", "bool", "Für {if …}: trifft zu, wenn der Kunde die Steuer schuldet (§ 13b UStG)", "nein", (c) => faelle(c).has("AE"), ALLE),
+  P("IsIntraCommunity", "Bedingungen", "bool", "Für {if …}: trifft zu bei steuerfreier Lieferung in ein anderes EU-Land", "nein", (c) => faelle(c).has("K"), ALLE),
+  P("IsPrivateCustomer", "Bedingungen", "bool", "Für {if …}: trifft zu bei Privatkunden", "nein", (c) => c.kunde?.typ === "B2C", ALLE),
+  P("IsBusinessCustomer", "Bedingungen", "bool", "Für {if …}: trifft zu bei Firmenkunden und Behörden", "ja", (c) => c.kunde?.typ !== "B2C", ALLE),
+  P("HasDifferentDeliveryAddress", "Bedingungen", "bool", "Für {if …}: trifft zu, wenn Liefer- bzw. Baustellenadresse und Rechnungsadresse verschieden sind", "ja", lieferAbweichend, ALLE),
 
   // Nummernkreis (nur im Muster der Nummernkreise)
-  P("JJJJ", "Nummernkreis", "text", "Jahr vierstellig (nur im Nummernkreis)", "2026", () => "", [N]),
-  P("JJ", "Nummernkreis", "text", "Jahr zweistellig (nur im Nummernkreis)", "26", () => "", [N]),
+  P("YYYY", "Nummernkreis", "text", "Jahr vierstellig (nur im Nummernkreis)", "2026", () => "", [N]),
+  P("YY", "Nummernkreis", "text", "Jahr zweistellig (nur im Nummernkreis)", "26", () => "", [N]),
   P("MM", "Nummernkreis", "text", "Monat zweistellig (nur im Nummernkreis)", "11", () => "", [N]),
-  P("TT", "Nummernkreis", "text", "Tag zweistellig (nur im Nummernkreis)", "29", () => "", [N]),
-  P("Zähler", "Nummernkreis", "text", "Fortlaufender Zähler; {Zähler:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis)", "00042", () => "", [N], ["Zaehler"]),
+  P("DD", "Nummernkreis", "text", "Tag zweistellig (nur im Nummernkreis)", "29", () => "", [N]),
+  P("Counter", "Nummernkreis", "text", "Fortlaufender Zähler; {Counter:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis)", "00042", () => "", [N], ["Zaehler"]),
 ];
 
-// Billbee-Platzhalter als Zweitnamen: Vorlagen aus Billbee funktionieren nach dem Kopieren direkt.
-export const BILLBEE_PLATZHALTER = {
-  "Bestellung.Nummer": ["OrderRef", "OrderNumber", "ExternalOrderNumber"],
-  "Bestellung.Datum": ["OrderDate"],
-  "Bestellung.Shop": ["ShopName"],
-  "Bestellung.Zahlart": ["PaymentMethod", "PayBy"],
-  "Bestellung.Artikel": ["SoldArticles", "SoldArticlesWithoutSku"],
-  "Bestellung.ArtikelMitPreis": ["SoldArticlesWithPrices"],
-  "Bestellung.ArtikelMitPreisZeilen": ["SoldArticlesWithPricesMultiLine"],
-  "Bestellung.ArtikelSku": ["SoldArticlesSkuOnly", "SoldArticlesSkuOnlyMultiline", "SoldArticlesSkuOnlyWithoutAmount"],
-  "Bestellung.ArtikelAnzahl": ["OrderArticleCount"],
-  "Bestellung.Versandkosten": ["ShipCost"],
-  "Bestellung.Zahldatum": ["PayDate"],
-  "Bestellung.Versanddatum": ["ShipDate"],
-  "Bestellung.Sendungsnummer": ["TrackingNumber", "LatestTrackingNumber"],
-  "Bestellung.TrackingLink": ["TrackingLink", "LatestTrackingLink"],
-  "Bestellung.Versanddienstleister": ["CarrierName", "ShippingProviderName"],
-  "Bestellung.Notiz": ["PrivateNote"],
-  "Bestellung.Id": ["OrderId"],
-  "Bestellung.Plattform": ["Platform"],
-  "Bestellung.Land": ["DistributionCountry"],
-  "Bestellung.Tags": ["Tags"],
-  "Beleg.Nummer": ["InvoiceNumber"],
-  "Beleg.Datum": ["InvoiceDate"],
-  "Beleg.Art": ["DocType", "InvoiceOrCreditNote"],
-  "Beleg.Angebotsnummer": ["OfferNumber"],
-  "Beleg.Auftragsnummer": ["OrderCommitNumber"],
-  "Beleg.Bearbeiter": ["EmployeeName"],
-  "Kunde.Vorname": ["BuyerFirstname", "InvoiceFirstname", "DeliveryFirstname"],
-  "Kunde.Nachname": ["BuyerLastname", "InvoiceLastname", "DeliveryLastname"],
-  "Kunde.Name": ["BuyerName", "UserName", "BuyerNickname"],
-  "Kunde.Firma": ["BuyerCompany", "InvoiceCompany", "Company"],
-  "Kunde.FirmaOderName": ["CompanyOrBuyerName"],
-  "Kunde.Nummer": ["CustomerNumber"],
-  "Kunde.EMail": ["BuyerEmail", "BuyerMail", "Email", "DefaultEmail", "CommercialEmail", "StatusUpdatesEmail"],
-  "Kunde.Telefon": ["Phone1", "OrderPhone1", "OrderOrCustomerPhone1"],
-  "Kunde.UStId": ["VatId", "CustomerVatId"],
-  "Kunde.Titel": ["DeliveryTitle", "InvoiceTitle"],
-  "Kunde.Anrede": ["InvoiceSalutation", "DeliverySalutation"],
-  "Kunde.AnredeFoermlich": ["InvoiceFormalSalutation", "DeliveryFormalSalutation"],
-  "Adresse.Rechnung": ["InvoiceAddress"],
-  "Adresse.Rechnung.Strasse": ["InvoiceFullStreet", "InvoiceStreet"],
-  "Adresse.Rechnung.PLZ": ["InvoiceZip"],
-  "Adresse.Rechnung.Ort": ["InvoiceCity"],
-  "Adresse.Rechnung.Land": ["InvoiceCountry"],
-  "Adresse.Lieferung": ["DeliveryAddress"],
-  "Adresse.Lieferung.Strasse": ["DeliveryFullStreet", "DeliveryStreet"],
-  "Adresse.Lieferung.PLZ": ["DeliveryZip"],
-  "Adresse.Lieferung.Ort": ["DeliveryCity"],
-  "Adresse.Lieferung.Land": ["DeliveryCountry"],
-  "Adresse.Lieferung.Name": ["DeliveryName"],
-  "Firma.UStId": ["MerchantVatId"],
-  "Betrag.Brutto": ["OrderTotal", "TotalCost", "TotalSum"],
-  "Betrag.Netto": ["OrderNetAmount"],
-  "Betrag.Steuer": ["OrderVatAmount"],
-  "Betrag.Rabatt": ["DiscountValue"],
-  "Betrag.Bezahlt": ["PaidAmount", "PaidSum"],
-  "Betrag.Offen": ["OpenAmount", "UnpaidSum"],
-  "Zahlung.Art": ["PaymentTypeName"],
-  "Zahlung.ZielTage": ["PaymentDueDays"],
-  "Zahlung.Faellig": ["PaymentDueDate"],
-  "Heute": ["CurrentDate"],
-  "Pos.Bezeichnung": ["Title"],
-  "Pos.Menge": ["Quantity"],
-  "Pos.Einzelpreis": ["SinglePrice", "Price"],
-  "Pos.Gesamt": ["TotalPrice"],
-  "Pos.ArtikelNr": ["SKU"],
-  "Pos.Nr": ["Index"],
-  "Pos.Langtext": ["InvoiceText"],
+// Englische Zweitnamen: {OrderNumber} wirkt wie {BestellungNummer}, {InvoiceDate} wie {BelegDatum} usw.
+// Frühere deutsche Namen, damit ältere Vorlagen weiter funktionieren und umgeschrieben werden können.
+const FRUEHERE_NAMEN = {
+  "CompanyName": ["FirmaName"],
+  "CompanyStreet": ["FirmaStrasse"],
+  "CompanyZip": ["FirmaPLZ"],
+  "CompanyCity": ["FirmaOrt"],
+  "CompanyAddress": ["FirmaAdresse"],
+  "CompanyPhone": ["FirmaTelefon"],
+  "CompanyEmail": ["FirmaEMail"],
+  "CompanyWebsite": ["FirmaWeb"],
+  "CompanyVatId": ["FirmaUStId"],
+  "CompanyTaxNumber": ["FirmaSteuernummer"],
+  "CompanyRegister": ["FirmaRegister"],
+  "CompanyManagingDirector": ["FirmaGeschaeftsfuehrer"],
+  "CompanyBank": ["FirmaBank"],
+  "CompanyIban": ["FirmaIBAN"],
+  "CompanyBic": ["FirmaBIC"],
+  "CustomerNumber": ["KundeNummer"],
+  "CustomerCompany": ["KundeFirma"],
+  "CustomerSalutation": ["KundeAnrede"],
+  "CustomerSalutationFormal": ["KundeAnredeFoermlich"],
+  "CustomerTitle": ["KundeTitel"],
+  "CustomerFirstName": ["KundeVorname"],
+  "CustomerLastName": ["KundeNachname"],
+  "CustomerName": ["KundeName"],
+  "CustomerCompanyOrName": ["KundeFirmaOderName"],
+  "CustomerEmail": ["KundeEMail"],
+  "CustomerPhone": ["KundeTelefon"],
+  "CustomerVatId": ["KundeUStId"],
+  "CustomerLeitwegId": ["KundeLeitwegId"],
+  "InvoiceAddress": ["AdresseRechnung"],
+  "InvoiceStreet": ["AdresseRechnungStrasse"],
+  "InvoiceZip": ["AdresseRechnungPLZ"],
+  "InvoiceCity": ["AdresseRechnungOrt"],
+  "InvoiceCountry": ["AdresseRechnungLand"],
+  "DeliveryAddress": ["AdresseLieferung"],
+  "DeliveryStreet": ["AdresseLieferungStrasse"],
+  "DeliveryZip": ["AdresseLieferungPLZ"],
+  "DeliveryCity": ["AdresseLieferungOrt"],
+  "DeliveryCountry": ["AdresseLieferungLand"],
+  "DeliveryName": ["AdresseLieferungName"],
+  "DocumentType": ["BelegArt"],
+  "DocumentNumber": ["BelegNummer"],
+  "DocumentDate": ["BelegDatum"],
+  "ServiceDateFrom": ["BelegLeistungVon"],
+  "ServiceDateTo": ["BelegLeistungBis"],
+  "ServicePeriod": ["BelegLeistungszeitraum"],
+  "DocumentSubject": ["BelegBezug"],
+  "QuoteNumber": ["BelegAngebotsnummer"],
+  "OrderConfirmationNumber": ["BelegAuftragsnummer"],
+  "OriginalInvoiceNumber": ["BelegBezugsnummer"],
+  "ValidUntil": ["BelegGueltigBis"],
+  "EmployeeName": ["BelegBearbeiter"],
+  "OrderNumber": ["BestellungNummer"],
+  "OrderDate": ["BestellungDatum"],
+  "ShopName": ["BestellungShop"],
+  "OrderPaymentMethod": ["BestellungZahlart"],
+  "OrderTags": ["BestellungTags"],
+  "OrderItems": ["BestellungArtikel"],
+  "OrderItemsWithPrices": ["BestellungArtikelMitPreis"],
+  "OrderItemsWithPricesMultiLine": ["BestellungArtikelMitPreisZeilen"],
+  "OrderItemsSku": ["BestellungArtikelSku"],
+  "OrderItemCount": ["BestellungArtikelAnzahl"],
+  "ShippingCost": ["BestellungVersandkosten"],
+  "PaidDate": ["BestellungZahldatum"],
+  "ShippedDate": ["BestellungVersanddatum"],
+  "TrackingNumber": ["BestellungSendungsnummer"],
+  "TrackingLink": ["BestellungTrackingLink"],
+  "ShippingCarrier": ["BestellungVersanddienstleister"],
+  "OrderNote": ["BestellungNotiz"],
+  "OrderId": ["BestellungId"],
+  "SalesChannel": ["BestellungPlattform"],
+  "ShippingCountry": ["BestellungLand"],
+  "AmountNet": ["BetragNetto"],
+  "AmountTax": ["BetragSteuer"],
+  "AmountGross": ["BetragBrutto"],
+  "AmountDiscount": ["BetragRabatt"],
+  "AmountPaid": ["BetragBezahlt"],
+  "AmountOpen": ["BetragOffen"],
+  "AmountLaborCost35a": ["BetragLohnanteil35a"],
+  "PaymentMethod": ["ZahlungArt"],
+  "PaymentTermDays": ["ZahlungZielTage"],
+  "DueDate": ["ZahlungFaellig"],
+  "EarlyPaymentDiscountPercent": ["ZahlungSkontoProzent"],
+  "EarlyPaymentDiscountAmount": ["ZahlungSkontoBetrag"],
+  "EarlyPaymentDiscountUntil": ["ZahlungSkontoBis"],
+  "PaymentIban": ["ZahlungIBAN"],
+  "PaymentReference": ["ZahlungVerwendungszweck"],
+  "PaymentLink": ["ZahlungLink"],
+  "ItemPosition": ["PosNr"],
+  "ItemSku": ["PosArtikelNr"],
+  "ItemTitle": ["PosBezeichnung"],
+  "ItemDescription": ["PosLangtext"],
+  "ItemQuantity": ["PosMenge"],
+  "ItemUnit": ["PosEinheit"],
+  "ItemUnitPrice": ["PosEinzelpreis"],
+  "ItemDiscountPercent": ["PosRabatt"],
+  "ItemTaxRate": ["PosSteuersatz"],
+  "ItemTotal": ["PosGesamt"],
+  "ReminderLevel": ["MahnungStufe"],
+  "ReminderName": ["MahnungBezeichnung"],
+  "ReminderDeadline": ["MahnungFrist"],
+  "ReminderInterest": ["MahnungZinsen"],
+  "ReminderTotal": ["MahnungSumme"],
+  "ReminderFee": ["MahnungGebuehr"],
+  "ReminderOriginalDueDate": ["MahnungUrspruenglichFaellig"],
+  "ReminderDaysOverdue": ["MahnungTageUeberfaellig"],
+  "Today": ["Heute"],
+  "QuoteAcceptLink": ["LinkAngebotAnnehmen"],
+  "InvoiceDownloadLink": ["LinkRechnungHerunterladen"],
+  "HasDiscount": ["Rabatt"],
+  "HasEarlyPaymentDiscount": ["Skonto"],
+  "HasDownPayment": ["Abschlag"],
+  "IsSmallBusiness": ["Kleinunternehmer"],
+  "IsReverseCharge": ["ReverseCharge"],
+  "IsIntraCommunity": ["Innergemeinschaftlich"],
+  "IsPrivateCustomer": ["Privatkunde"],
+  "IsBusinessCustomer": ["Firmenkunde"],
+  "HasDifferentDeliveryAddress": ["LieferadresseAbweichend"],
+  "YYYY": ["JJJJ"],
+  "YY": ["JJ"],
+  "DD": ["TT"],
+  "Counter": ["Z\u00e4hler"],
 };
-const BILLBEE_ALLE = new Set(Object.values(BILLBEE_PLATZHALTER).flat());
-const BILLBEE_ALLE_LC = new Set([...BILLBEE_ALLE].map((x) => x.toLowerCase()));
-for (const [name, al] of Object.entries(BILLBEE_PLATZHALTER)) { const e = REGISTRY.find((x) => x.name === name); if (e) e.alias = [...e.alias, ...al]; }
+for (const [name, al] of Object.entries(FRUEHERE_NAMEN)) { const e = REGISTRY.find((x) => x.name === name); if (e) e.alias = [...e.alias, ...al]; }
+
+export const ENGLISCHE_NAMEN = {
+  "OrderNumber": ["OrderRef", "OrderNumber", "ExternalOrderNumber"],
+  "OrderDate": ["OrderDate"],
+  "ShopName": ["ShopName"],
+  "OrderPaymentMethod": ["PayBy"],
+  "OrderItems": ["SoldArticles", "SoldArticlesWithoutSku"],
+  "OrderItemsWithPrices": ["SoldArticlesWithPrices"],
+  "OrderItemsWithPricesMultiLine": ["SoldArticlesWithPricesMultiLine"],
+  "OrderItemsSku": ["SoldArticlesSkuOnly", "SoldArticlesSkuOnlyMultiline", "SoldArticlesSkuOnlyWithoutAmount"],
+  "OrderItemCount": ["OrderArticleCount"],
+  "ShippingCost": ["ShipCost"],
+  "PaidDate": ["PayDate"],
+  "ShippedDate": ["ShipDate"],
+  "TrackingNumber": ["TrackingNumber", "LatestTrackingNumber"],
+  "TrackingLink": ["TrackingLink", "LatestTrackingLink"],
+  "ShippingCarrier": ["CarrierName", "ShippingProviderName"],
+  "OrderNote": ["PrivateNote"],
+  "OrderId": ["OrderId"],
+  "SalesChannel": ["Platform"],
+  "ShippingCountry": ["DistributionCountry"],
+  "OrderTags": ["Tags"],
+  "DocumentNumber": ["InvoiceNumber"],
+  "DocumentDate": ["InvoiceDate"],
+  "DocumentType": ["DocType", "InvoiceOrCreditNote"],
+  "QuoteNumber": ["OfferNumber"],
+  "OrderConfirmationNumber": ["OrderCommitNumber"],
+  "EmployeeName": ["EmployeeName"],
+  "CustomerFirstName": ["BuyerFirstname", "InvoiceFirstname", "DeliveryFirstname"],
+  "CustomerLastName": ["BuyerLastname", "InvoiceLastname", "DeliveryLastname"],
+  "CustomerName": ["BuyerName", "UserName", "BuyerNickname"],
+  "CustomerCompany": ["BuyerCompany", "InvoiceCompany", "Company"],
+  "CustomerCompanyOrName": ["CompanyOrBuyerName"],
+  "CustomerNumber": ["CustomerNumber"],
+  "CustomerEmail": ["BuyerEmail", "BuyerMail", "Email", "DefaultEmail", "CommercialEmail", "StatusUpdatesEmail"],
+  "CustomerPhone": ["Phone1", "OrderPhone1", "OrderOrCustomerPhone1"],
+  "CustomerVatId": ["VatId", "CustomerVatId"],
+  "CustomerTitle": ["DeliveryTitle", "InvoiceTitle"],
+  "CustomerSalutation": ["InvoiceSalutation", "DeliverySalutation"],
+  "CustomerSalutationFormal": ["InvoiceFormalSalutation", "DeliveryFormalSalutation"],
+  "InvoiceAddress": ["InvoiceAddress"],
+  "InvoiceStreet": ["InvoiceFullStreet", "InvoiceStreet"],
+  "InvoiceZip": ["InvoiceZip"],
+  "InvoiceCity": ["InvoiceCity"],
+  "InvoiceCountry": ["InvoiceCountry"],
+  "DeliveryAddress": ["DeliveryAddress"],
+  "DeliveryStreet": ["DeliveryFullStreet", "DeliveryStreet"],
+  "DeliveryZip": ["DeliveryZip"],
+  "DeliveryCity": ["DeliveryCity"],
+  "DeliveryCountry": ["DeliveryCountry"],
+  "DeliveryName": ["DeliveryName"],
+  "CompanyVatId": ["MerchantVatId"],
+  "AmountGross": ["OrderTotal", "TotalCost", "TotalSum"],
+  "AmountNet": ["OrderNetAmount"],
+  "AmountTax": ["OrderVatAmount"],
+  "AmountDiscount": ["DiscountValue"],
+  "AmountPaid": ["PaidAmount", "PaidSum"],
+  "AmountOpen": ["OpenAmount", "UnpaidSum"],
+  "PaymentMethod": ["PaymentTypeName"],
+  "PaymentTermDays": ["PaymentDueDays"],
+  "DueDate": ["PaymentDueDate"],
+  "Today": ["CurrentDate"],
+  "ItemTitle": ["Title"],
+  "ItemQuantity": ["Quantity"],
+  "ItemUnitPrice": ["SinglePrice", "Price"],
+  "ItemTotal": ["TotalPrice"],
+  "ItemSku": ["SKU"],
+  "ItemPosition": ["Index"],
+  "ItemDescription": ["InvoiceText"],
+};
+const ENGLISCH_LC = new Set(Object.values(ENGLISCHE_NAMEN).flat().map((x) => x.toLowerCase()));
+for (const [name, al] of Object.entries(ENGLISCHE_NAMEN)) { const e = REGISTRY.find((x) => x.name === name); if (e) e.alias = [...e.alias, ...al]; }
 
 const BY_NAME = new Map();
-for (const e of REGISTRY) { BY_NAME.set(e.name.toLowerCase(), e); for (const a of e.alias) BY_NAME.set(a.toLowerCase(), e); }
-export const findPlaceholder = (name) => BY_NAME.get(String(name || "").toLowerCase()) || null;
+
+// Platzhalter schreiben sich in CamelCase: {BelegNummer}. Groß-/Kleinschreibung und Trenner sind beim
+// Nachschlagen egal, damit ältere Texte ({Beleg.Nummer}, {Beleg_Nummer}) weiter funktionieren.
+export const platzhalterSchluessel = (name) => String(name || "").toLowerCase().replace(/[._]/g, "");
+for (const e of REGISTRY) { const seen = new Set([platzhalterSchluessel(e.name)]); e.alias = e.alias.filter((a) => { const x = platzhalterSchluessel(a); if (seen.has(x)) return false; seen.add(x); return true; }); }
+for (const e of REGISTRY) { BY_NAME.set(platzhalterSchluessel(e.name), e); for (const a of e.alias) BY_NAME.set(platzhalterSchluessel(a), e); }
+export const findPlaceholder = (name) => BY_NAME.get(platzhalterSchluessel(name)) || null;
+
+/** Schreibt Platzhalter in älterer Schreibweise auf die heutige um:
+ *  {Beleg.Nummer} / {BelegNummer} → {DocumentNumber}, {wenn nicht X}…{sonst}…{/wenn} → {if not X}…{else}…{/if},
+ *  {Positionen} → {Items}, {Heute+14T:TT.MM.JJJJ} → {Today+14d:DD.MM.YYYY}, :ohneWährung → :noCurrency. */
+export function platzhalterMigrieren(text) {
+  if (typeof text !== "string" || !text.includes("{")) return text;
+  const datum = (f) => f.replace(/JJJJ/g, "YYYY").replace(/TT/g, "DD").replace(/JJ/g, "YY");
+  return schreibweiseVereinheitlichen(text).replace(/(?<![{$])\{([^{}\n]+)\}/g, (ganz, inner) => {
+    const t = inner.trim();
+    if (/^sonst$/i.test(t)) return `{else}`;
+    if (/^\/wenn$/i.test(t)) return `{/if}`;
+    if (/^positionen$/i.test(t)) return `{Items}`;
+    if (/^\/positionen$/i.test(t)) return `{/Items}`;
+    let kopf = "", rest = t, m;
+    if ((m = /^(?:wenn|if)\s+((?:nicht|not)\s+)?(.+)$/i.exec(t))) { kopf = "if " + (m[1] ? "not " : ""); rest = m[2].trim(); }
+    const x = EXPR.exec(rest);
+    if (!x) return ganz;
+    const e = findPlaceholder(x[1]);
+    if (!e) return ganz;
+    const einheit = { T: "d", W: "w", M: "m", J: "y" }[x[4]] || x[4];
+    let fmt = x[5] ? x[5].trim() : "";
+    if (fmt) fmt = e.typ === "betrag" ? (/^ohne/i.test(fmt) ? "noCurrency" : /^zahl$/i.test(fmt) ? "number" : fmt) : e.typ === "datum" ? datum(fmt) : fmt;
+    if (e.gruppe === "Nummernkreis") return `{${e.name}${fmt ? ":" + fmt : ""}}`;
+    return `{${kopf}${e.name}${x[3] ? x[2] + x[3] + einheit : ""}${fmt ? ":" + fmt : ""}}`;
+  });
+}
+/** Wendet platzhalterMigrieren auf alle Texte in einem Objekt an (Layouts, Vorlagen, Regeln …). Gibt null zurück, wenn sich nichts ändert. */
+export function platzhalterMigrierenTief(obj) {
+  let geaendert = false;
+  const geh = (v) => {
+    if (typeof v === "string") { const n = platzhalterMigrieren(v); if (n !== v) geaendert = true; return n; }
+    if (Array.isArray(v)) return v.map(geh);
+    if (v && typeof v === "object" && !(v instanceof Uint8Array)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, geh(x)]));
+    return v;
+  };
+  const r = geh(obj);
+  return geaendert ? r : null;
+}
 export const placeholdersFor = (kontext) => REGISTRY.filter((e) => e.erlaubt.includes(kontext));
 export const GRUPPEN = [...new Set(REGISTRY.map((e) => e.gruppe))];
 
@@ -309,17 +479,17 @@ export function shiftDate(iso, n, unit) {
 export function fmtDate(iso, format = "TT.MM.JJJJ", sprache = "de") {
   const d = toDate(iso); if (!d) return "";
   const y = d.getUTCFullYear(), m = d.getUTCMonth(), t = d.getUTCDate();
-  return String(format).replace(/KW|MMMM|JJJJ|TT|MM|JJ|WT|T|M/g, (tok) => ({
-    KW: String(isoWeek(d)), MMMM: (sprache === "en" ? MONTHS : MONATE)[m], JJJJ: String(y), TT: pad2(t), MM: pad2(m + 1),
-    JJ: pad2(y % 100), WT: WT[d.getUTCDay()], T: String(t), M: String(m + 1),
+  return String(format).replace(/KW|MMMM|YYYY|yyyy|JJJJ|DD|dd|TT|MM|YY|yy|JJ|WT|D|T|M/g, (tok) => ({
+    KW: String(isoWeek(d)), MMMM: (sprache === "en" ? MONTHS : MONATE)[m], YYYY: String(y), yyyy: String(y), JJJJ: String(y), DD: pad2(t), dd: pad2(t), TT: pad2(t), MM: pad2(m + 1),
+    YY: pad2(y % 100), yy: pad2(y % 100), JJ: pad2(y % 100), WT: WT[d.getUTCDay()], D: String(t), T: String(t), M: String(m + 1),
   }[tok]));
 }
 const locale = (ctx) => (ctx.sprache === "en" ? "en-GB" : ({ AT: "de-AT", CH: "de-CH" }[ctx.kunde?.land] || "de-DE"));
 export function fmtBetrag(cent, format = "", ctx = {}) {
   if (cent == null || cent === "") return "";
   const v = (Number(cent) || 0) / 100;
-  if (/^zahl$/i.test(format)) return v.toFixed(2);
-  const ohne = /^ohne(W(ä|ae)hrung)?$/i.test(format);
+  if (/^(zahl|number)$/i.test(format)) return v.toFixed(2);
+  const ohne = /^(ohne(W(ä|ae)hrung)?|noCurrency)$/i.test(format);
   return new Intl.NumberFormat(locale(ctx), ohne ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { style: "currency", currency: ctx.doc?.waehrung || "EUR" }).format(v).replace(/ /g, " ");
 }
 const fmtZahl = (v, ctx) => (v == null || v === "" ? "" : new Intl.NumberFormat(locale(ctx), { maximumFractionDigits: 4 }).format(Number(String(v).replace(",", ".")) || 0));
@@ -337,32 +507,26 @@ function formatValue(entry, raw, expr, ctx) {
 }
 
 // --- Parser -------------------------------------------------------------------
-const EXPR = /^([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß.]*)(?:([+-])(\d{1,4})([TWMJ]))?(?::(.+))?$/;
+const EXPR = /^([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß.]*)(?:([+-])(\d{1,4})([TWMJdwmy]))?(?::(.+))?$/;
 
 function lineCol(text, i) { const pre = text.slice(0, i).split("\n"); return { zeile: pre.length, spalte: pre[pre.length - 1].length + 1 }; }
 
-// Billbee-Schreibweisen übersetzen: Bereichsmarker, Datumsformate (dd.MM.yyyy), Versatz (+1d).
-const BILLBEE_BEREICHE = { discountavailable: "wenn Rabatt", trackingnumberavailable: "wenn Bestellung.Sendungsnummer", trackinglinkavailable: "wenn Bestellung.TrackingLink", shippingproductavailable: "wenn Bestellung.Versanddienstleister" };
-const BILLBEE_FORMAT = { totalsumnocurrency: "Betrag.Brutto:ohneWährung" };
-export function billbeeUebersetzen(text) {
-  return String(text ?? "").replace(/\{(\/?)([A-Za-z]+(?:[+-]\d+[hd])*(?::[^{}\n]+)?)\}/g, (ganz, zu, inner) => {
-    const name = inner.split(/[:+-]/)[0].toLowerCase();
-    if (name === "soldarticlesloop") return zu ? "{/Positionen}" : "{Positionen}";
-    if (BILLBEE_BEREICHE[name]) return zu ? "{/wenn}" : `{${BILLBEE_BEREICHE[name]}}`;
-    if (zu) return ganz;
-    if (BILLBEE_FORMAT[name]) return `{${BILLBEE_FORMAT[name]}}`;
-    if (!BILLBEE_ALLE_LC.has(name)) return ganz;
-    let [kopf, fmt] = inner.split(/:(.+)/);
-    const tage = [...kopf.matchAll(/([+-])(\d+)d/g)].reduce((n, m) => n + (m[1] === "-" ? -1 : 1) * Number(m[2]), 0);
-    kopf = kopf.replace(/[+-]\d+[hd]/g, "");
-    if (tage) kopf += `${tage < 0 ? "-" : "+"}${Math.abs(tage)}T`;
-    if (fmt) fmt = fmt.replace(/yyyy/g, "JJJJ").replace(/yy/g, "JJ").replace(/dd/g, "TT").replace(/\s*hh?:mm(:ss)?/gi, "");
-    return `{${kopf}${fmt ? ":" + fmt : ""}}`;
+// Kurzformen für Schleife, Bereiche und Formate: {SoldArticlesLoop}…{/SoldArticlesLoop} = {Items}…{/Items},
+// {DiscountAvailable}…{/DiscountAvailable} = {if HasDiscount}…{/if}, {TotalSumNoCurrency} = {AmountGross:noCurrency}.
+const KURZ_BEREICHE = { discountavailable: "if HasDiscount", trackingnumberavailable: "if TrackingNumber", trackinglinkavailable: "if TrackingLink", shippingproductavailable: "if ShippingCarrier" };
+const KURZ_FORMATE = { totalsumnocurrency: "AmountGross:noCurrency" };
+export function schreibweiseVereinheitlichen(text) {
+  return String(text ?? "").replace(/\{(\/?)([A-Za-z]+)\}/g, (ganz, zu, name) => {
+    const n = name.toLowerCase();
+    if (n === "soldarticlesloop") return zu ? "{/Items}" : "{Items}";
+    if (KURZ_BEREICHE[n]) return zu ? "{/if}" : `{${KURZ_BEREICHE[n]}}`;
+    if (!zu && KURZ_FORMATE[n]) return `{${KURZ_FORMATE[n]}}`;
+    return ganz;
   });
 }
 
 export function parseTemplate(text) {
-  const src = billbeeUebersetzen(text);
+  const src = schreibweiseVereinheitlichen(text);
   const root = { type: "root", children: [] };
   const stack = [root];
   const errors = [];
@@ -380,23 +544,23 @@ export function parseTemplate(text) {
     const at = i; i = end + 1;
     if (buf) { target().push({ type: "text", value: buf }); buf = ""; }
     let m;
-    if ((m = /^wenn\s+(nicht\s+)?(.+)$/i.exec(inner))) {
+    if ((m = /^(?:wenn|if)\s+((?:nicht|not)\s+)?(.+)$/i.exec(inner))) {
       const node = { type: "if", not: !!m[1], expr: parseExpr(m[2].trim()), raw: m[2].trim(), pos: at, children: [], else: [], inElse: false };
       target().push(node); stack.push(node); continue;
     }
-    if (/^sonst$/i.test(inner)) {
-      if (cur().type !== "if" || cur().inElse) errors.push({ ...lineCol(src, at), pos: at, message: "{sonst} ohne passendes {wenn …}." });
+    if (/^(sonst|else)$/i.test(inner)) {
+      if (cur().type !== "if" || cur().inElse) errors.push({ ...lineCol(src, at), pos: at, message: "{else} ohne passendes {if …}." });
       else cur().inElse = true;
       continue;
     }
-    if (/^\/wenn$/i.test(inner)) {
-      if (cur().type !== "if") errors.push({ ...lineCol(src, at), pos: at, message: "{/wenn} ohne passendes {wenn …}." });
+    if (/^\/(wenn|if)$/i.test(inner)) {
+      if (cur().type !== "if") errors.push({ ...lineCol(src, at), pos: at, message: "{/if} ohne passendes {if …}." });
       else stack.pop();
       continue;
     }
-    if (/^positionen$/i.test(inner)) { const node = { type: "loop", pos: at, children: [] }; target().push(node); stack.push(node); continue; }
-    if (/^\/positionen$/i.test(inner)) {
-      if (cur().type !== "loop") errors.push({ ...lineCol(src, at), pos: at, message: "{/Positionen} ohne passendes {Positionen}." });
+    if (/^(positionen|items)$/i.test(inner)) { const node = { type: "loop", pos: at, children: [] }; target().push(node); stack.push(node); continue; }
+    if (/^\/(positionen|items)$/i.test(inner)) {
+      if (cur().type !== "loop") errors.push({ ...lineCol(src, at), pos: at, message: "{/Items} ohne passendes {Items}." });
       else stack.pop();
       continue;
     }
@@ -407,7 +571,7 @@ export function parseTemplate(text) {
   if (buf) target().push({ type: "text", value: buf });
   while (stack.length > 1) {
     const n = stack.pop();
-    errors.push({ ...lineCol(src, n.pos), pos: n.pos, message: n.type === "if" ? `{wenn ${n.raw}} wird nicht mit {/wenn} geschlossen.` : "{Positionen} wird nicht mit {/Positionen} geschlossen." });
+    errors.push({ ...lineCol(src, n.pos), pos: n.pos, message: n.type === "if" ? `{if ${n.raw}} wird nicht mit {/if} geschlossen.` : "{Items} wird nicht mit {/Items} geschlossen." });
   }
   return { ast: root, errors };
 }
@@ -415,7 +579,8 @@ export function parseTemplate(text) {
 function parseExpr(s) {
   const m = EXPR.exec(s);
   if (!m) return null;
-  return { name: m[1], shift: m[3] ? { n: (m[2] === "-" ? -1 : 1) * Number(m[3]), unit: m[4] } : null, format: m[5] ? m[5].trim() : "" };
+  const einheit = { d: "T", w: "W", m: "M", y: "J" }[m[4]] || m[4];
+  return { name: m[1], shift: m[3] ? { n: (m[2] === "-" ? -1 : 1) * Number(m[3]), unit: einheit } : null, format: m[5] ? m[5].trim() : "" };
 }
 
 // --- Prüfen (beim Speichern) ----------------------------------------------------
@@ -443,17 +608,17 @@ export function validateTemplate(text, kontext = D) {
     const e = findPlaceholder(expr.name);
     if (!e) { const s = suggest(expr.name, kontext); out.push({ ...lineCol(src, pos), pos, message: `Unbekannter Platzhalter „{${raw}}“.` + (s ? ` Meintest du {${s}}?` : ""), vorschlag: s }); return; }
     if (!e.erlaubt.includes(kontext)) out.push({ ...lineCol(src, pos), pos, message: `{${e.name}} ist hier nicht erlaubt (${kontext}).` });
-    if (e.gruppe === "Positionen" && !inLoop) out.push({ ...lineCol(src, pos), pos, message: `{${e.name}} geht nur innerhalb von {Positionen}…{/Positionen}.` });
+    if (e.gruppe === "Positionen" && !inLoop) out.push({ ...lineCol(src, pos), pos, message: `{${e.name}} geht nur innerhalb von {Items}…{/Items}.` });
     if (expr.shift && e.typ !== "datum") out.push({ ...lineCol(src, pos), pos, message: `Datumsversatz geht nur bei Datumsfeldern, nicht bei {${e.name}}.` });
-    if (expr.format && e.typ === "betrag" && !/^(ohne(W(ä|ae)hrung)?|zahl)$/i.test(expr.format)) out.push({ ...lineCol(src, pos), pos, message: `Unbekanntes Betragsformat „${expr.format}“ (erlaubt: ohneWährung, zahl).` });
-    if (expr.format && e.typ === "datum" && !/^(KW|MMMM|JJJJ|TT|MM|JJ|WT|T|M|[\s.,/\-:]|\w*?)+$/.test(expr.format)) out.push({ ...lineCol(src, pos), pos, message: `Unbekanntes Datumsformat „${expr.format}“.` });
-    if (asCondition && expr.format) out.push({ ...lineCol(src, pos), pos, message: "In {wenn …} ist kein Format erlaubt." });
+    if (expr.format && e.typ === "betrag" && !/^(ohne(W(ä|ae)hrung)?|zahl|noCurrency|number)$/i.test(expr.format)) out.push({ ...lineCol(src, pos), pos, message: `Unbekanntes Betragsformat „${expr.format}“ (erlaubt: noCurrency, number).` });
+    if (expr.format && e.typ === "datum" && !/^(KW|MMMM|YYYY|yyyy|JJJJ|DD|dd|TT|MM|YY|yy|JJ|WT|D|T|M|[\s.,/\-:]|\w*?)+$/.test(expr.format)) out.push({ ...lineCol(src, pos), pos, message: `Unbekanntes Datumsformat „${expr.format}“.` });
+    if (asCondition && expr.format) out.push({ ...lineCol(src, pos), pos, message: "In {if …} ist kein Format erlaubt." });
   };
   const walk = (nodes, inLoop) => {
     for (const n of nodes) {
       if (n.type === "ph") check(n.expr, n.pos, inLoop, n.raw);
-      else if (n.type === "if") { if (!n.expr) out.push({ ...lineCol(src, n.pos), pos: n.pos, message: `„{wenn ${n.raw}}“ ist keine gültige Bedingung.` }); else check(n.expr, n.pos, inLoop, n.raw, true); walk(n.children, inLoop); walk(n.else, inLoop); }
-      else if (n.type === "loop") { if (kontext === F) out.push({ ...lineCol(src, n.pos), pos: n.pos, message: "{Positionen} ist im Dateinamen nicht erlaubt." }); if (inLoop) out.push({ ...lineCol(src, n.pos), pos: n.pos, message: "{Positionen} kann nicht verschachtelt werden." }); walk(n.children, true); }
+      else if (n.type === "if") { if (!n.expr) out.push({ ...lineCol(src, n.pos), pos: n.pos, message: `„{if ${n.raw}}“ ist keine gültige Bedingung.` }); else check(n.expr, n.pos, inLoop, n.raw, true); walk(n.children, inLoop); walk(n.else, inLoop); }
+      else if (n.type === "loop") { if (kontext === F) out.push({ ...lineCol(src, n.pos), pos: n.pos, message: "{Items} ist im Dateinamen nicht erlaubt." }); if (inLoop) out.push({ ...lineCol(src, n.pos), pos: n.pos, message: "{Items} kann nicht verschachtelt werden." }); walk(n.children, true); }
     }
   };
   walk(ast.children, false);
@@ -541,22 +706,15 @@ export function beispielKontext() {
   return { firma, kunde, doc, heute: "2026-11-29", sprache: "de", links: { angebotAnnehmen: "https://iou.fm/a/beispiel", rechnung: "https://iou.fm/r/beispiel" }, mahnung: { stufe: 1, name: "1. Mahnung", frist: "2026-12-16", gebuehrCent: 500, zinsenCent: 340, summeCent: 112551, tageUeberfaellig: 12 } };
 }
 
-// Abschnitt für Bedienungsanleitung/Hilfe – generiert aus der Registry.
+// Glossar für Bedienungsanleitung/Hilfe – generiert aus der Registry, je Kategorie alphabetisch.
 export function placeholderDocsMarkdown() {
   const out = [];
   for (const g of GRUPPEN) {
-    out.push(`#### ${g}`, "", "| Platzhalter | Bedeutung | Beispiel |", "|---|---|---|");
-    for (const e of REGISTRY.filter((x) => x.gruppe === g)) {
-      const eigene = e.alias.filter((a) => !BILLBEE_ALLE.has(a));
-      const alias = eigene.length ? ` (auch ${eigene.map((a) => `\`{${a}}\``).join(", ")})` : "";
-      out.push(`| \`{${e.name}}\`${alias} | ${e.beschreibung} | ${String(e.beispiel).replace(/\n/g, " / ")} |`);
+    out.push(`#### ${g}`, "", "| Platzhalter | Was eingesetzt wird | Beispiel |", "|---|---|---|");
+    for (const e of REGISTRY.filter((x) => x.gruppe === g).sort((x, y) => x.name.localeCompare(y.name))) {
+      out.push(`| \`{${e.name}}\` | ${e.beschreibung} | ${String(e.beispiel).replace(/\n/g, " / ")} |`);
     }
     out.push("");
   }
   return out.join("\n");
-}
-
-/** Tabelle der Billbee-Platzhalter, die iou.fm versteht (für die Anleitung). */
-export function billbeeDocsMarkdown() {
-  return ["| Billbee | iou.fm |", "|---|---|", ...Object.entries(BILLBEE_PLATZHALTER).flatMap(([n, al]) => al.map((a) => `| \`{${a}}\` | \`{${n}}\` |`))].join("\n");
 }

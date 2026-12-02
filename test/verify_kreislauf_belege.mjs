@@ -78,12 +78,12 @@ ok(pruefePflichtangaben({ ...st, nummer: "RE-2026-00002" }).ok, "Storno erfüllt
 throws(() => stornieren(basis()), /festgeschriebene/, "Entwurf kann nicht storniert werden");
 
 // --- Nummernkreise ---
-ok(formatNumber("RE-{JJJJ}-{Zähler:5}", 42, "2026-03-07") === "RE-2026-00042", "Muster RE-{JJJJ}-{Zähler:5}");
-ok(formatNumber("{JJ}{MM}-{Zaehler}", 7, "2026-03-07") === "2603-7", "Muster {JJ}{MM}-{Zaehler}");
+ok(formatNumber("RE-{YYYY}-{Counter:5}", 42, "2026-03-07") === "RE-2026-00042", "Muster RE-{YYYY}-{Counter:5}");
+ok(formatNumber("{YY}{MM}-{Zaehler}", 7, "2026-03-07") === "2603-7", "Muster {YY}{MM}-{Zaehler}");
 ok(counterScope({ reset: "jaehrlich" }, "2026-03-07") === "2026" && counterScope({}, "2026-03-07") === "all" && counterScope({ reset: "monatlich" }, "2026-03-07") === "202603", "Zählbereich");
-ok(validateMuster("RE-{Zähler}", "jaehrlich").length === 1, "Jahres-Reset ohne Jahr wird abgelehnt");
-ok(validateMuster("RE-{JJJJ}-{Zähler:5}", "jaehrlich").length === 0, "gültiges Muster");
-ok(validateMuster("RE-{Kunde}-{Zähler}", "").length === 1, "unbekannter Platzhalter im Muster");
+ok(validateMuster("RE-{Counter}", "jaehrlich").length === 1, "Jahres-Reset ohne Jahr wird abgelehnt");
+ok(validateMuster("RE-{YYYY}-{Counter:5}", "jaehrlich").length === 0, "gültiges Muster");
+ok(validateMuster("RE-{Kunde}-{Counter}", "").length === 1, "unbekannter Platzhalter im Muster");
 
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

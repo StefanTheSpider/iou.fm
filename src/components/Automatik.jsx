@@ -5,7 +5,7 @@ import { validateTemplate } from "../lib/kreislauf/placeholders.js";
 import * as A from "../lib/kreislauf/automatik.js";
 import { RegelnErklaert, Tipp, PlatzhalterHilfe } from "./AutomatikHilfe.jsx";
 
-// Automatik: Wenn-Dann-Regeln wie bei Billbee, aber als EIN Ablauf pro Regel, in ganzen Sätzen,
+// Automatik: Wenn-Dann-Regeln als EIN Ablauf pro Regel, in ganzen Sätzen,
 // mit fertigen Rezepten, Probelauf, Protokoll und Test-E-Mail. Die Regeln laufen auf dem Server
 // (server/automatik.mjs), damit Rechnungen auch rausgehen, wenn die App zu ist.
 
@@ -71,7 +71,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
 
   const speichereRegel = (r) => aendernUndSenden((d) => ({ ...d, automatikRegeln: [...(d.automatikRegeln || []).filter((x) => x.id !== r.id), { ...r, updatedAt: Date.now() }] }));
   const loescheRegel = (r) => { if (window.confirm(`Regel „${r.name}“ löschen?`)) aendernUndSenden((d) => ({ ...d, automatikRegeln: (d.automatikRegeln || []).map((x) => (x.id === r.id ? { ...x, deleted: true, updatedAt: Date.now() } : x)) })); };
-  // Reihenfolge wie bei Billbee: Regeln laufen von oben nach unten.
+  // Reihenfolge: Regeln laufen von oben nach unten.
   const verschiebe = (i, d) => aendernUndSenden((x) => {
     const liste = sortiereRegeln((x.automatikRegeln || []).filter((r) => !r.deleted));
     const [r] = liste.splice(i, 1); liste.splice(i + d, 0, r);
@@ -423,7 +423,7 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
       </div>
       <label className="field"><span>Betreff{sprache === "en" ? " (Englisch)" : ""}</span><input ref={betreffRef} onFocus={() => { zuletzt.current = "betreff"; }} value={v["betreff" + sfx] || ""} onChange={(e) => setV({ ...v, ["betreff" + sfx]: e.target.value })} /></label>
       <label className="field"><span>Text{sprache === "en" ? " (Englisch)" : ""}</span><textarea ref={textRef} onFocus={() => { zuletzt.current = "text"; }} rows={10} value={v["text" + sfx] || ""} onChange={(e) => setV({ ...v, ["text" + sfx]: e.target.value })} /></label>
-      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!v.istHtml} onChange={(e) => setV({ ...v, istHtml: e.target.checked })} />Text ist HTML (für gestaltete Mails, wie „Ist HTML Code“ in Billbee)</label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!v.istHtml} onChange={(e) => setV({ ...v, istHtml: e.target.checked })} />Text ist HTML (für gestaltete Mails)</label>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={v.anhang === "beleg"} onChange={(e) => setV({ ...v, anhang: e.target.checked ? "beleg" : "" })} />Rechnung bzw. Gutschrift als Anhang mitschicken</label>
       {pruef.length > 0 && <ul style={{ color: "var(--red)" }}>{pruef.map((f, i) => <li key={i}>{fehlerText(f)}</li>)}</ul>}
       <PlatzhalterHilfe onEinfuegen={einfuegen} />

@@ -1,4 +1,4 @@
-// Automatischer Zahlungsabgleich (wie Billbee): Bankumsätze → offene Posten.
+// Automatischer Zahlungsabgleich: Bankumsätze → offene Posten.
 //
 // Reihenfolge der Regeln (jeder Treffer mit Sicherheitswert 0–1):
 //   1. eigene EndToEndId (iou.fm setzt sie bei eigenen Überweisungen)        1,00

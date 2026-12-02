@@ -1,7 +1,10 @@
 // Hilfe-Bausteine für die Automatik: verständliche Erklärungen direkt dort, wo man sie braucht.
 // Inhalt passt zur Bedienungsanleitung (Abschnitte „Regeln verstehen“ und „Platzhalter richtig einsetzen“).
 import { useState } from "react";
-import { placeholdersFor, GRUPPEN, BILLBEE_PLATZHALTER } from "../lib/kreislauf/placeholders.js";
+import { placeholdersFor, GRUPPEN } from "../lib/kreislauf/placeholders.js";
+import { openExternal } from "../lib/openExternal.js";
+
+const GLOSSAR_URL = "https://stefanthespider.github.io/iou.fm/anleitung.html#glossar";
 
 const box = { background: "var(--raised)", borderRadius: 8, padding: "10px 12px", marginTop: 8 };
 const tab = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
@@ -72,28 +75,27 @@ export function RegelnErklaert() {
 }
 
 const ANWENDUNGEN = [
-  ["den Kunden anreden", "{Kunde.AnredeFoermlich},", "Sehr geehrte Frau Dr. Müller,"],
-  ["locker anreden, Firmen förmlich", "{wenn Kunde.Firma}Sehr geehrte Damen und Herren,{sonst}Hallo {Kunde.Vorname},{/wenn}", "je nach Kunde der eine oder andere Gruß"],
-  ["die Rechnung nennen", "Rechnung {Beleg.Nummer} vom {Beleg.Datum}", "Rechnung RE-2026-00042 vom 02.12.2026"],
-  ["die Bestellung nennen", "Ihre Bestellung {Bestellung.Nummer}", "Ihre Bestellung 1001"],
-  ["aufzählen, was gekauft wurde", "{Bestellung.Artikel}", "2 × Ticket Konzert, 1 × Hotel"],
-  ["Betrag und Frist", "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.", "Bitte überweisen Sie 54,89 € bis 16.12.2026."],
-  ["eine Frist ab heute", "bis {Heute+7T}", "bis 09.12.2026"],
-  ["nur bei offenem Betrag zur Zahlung auffordern", "{wenn Betrag.Offen}Bitte zahlen Sie bis {Zahlung.Faellig}.{sonst}Vielen Dank, schon bezahlt.{/wenn}", "je nach Zahlungsstand"],
-  ["Datum anders schreiben", "{Beleg.Datum:TT. MMMM JJJJ}", "2. Dezember 2026"],
-  ["Betrag ohne €-Zeichen", "{Betrag.Brutto:ohneWährung}", "54,89"],
+  ["den Kunden anreden", "{CustomerSalutationFormal},", "Sehr geehrte Frau Dr. Müller,"],
+  ["locker anreden, Firmen förmlich", "{if CustomerCompany}Sehr geehrte Damen und Herren,{else}Hallo {CustomerFirstName},{/if}", "je nach Kunde der eine oder andere Gruß"],
+  ["die Rechnung nennen", "Rechnung {DocumentNumber} vom {DocumentDate}", "Rechnung RE-2026-00042 vom 02.12.2026"],
+  ["die Bestellung nennen", "Ihre Bestellung {OrderNumber}", "Ihre Bestellung 1001"],
+  ["aufzählen, was gekauft wurde", "{OrderItems}", "2 × Ticket Konzert, 1 × Hotel"],
+  ["Betrag und Frist", "Bitte überweisen Sie {AmountOpen} bis {DueDate}.", "Bitte überweisen Sie 54,89 € bis 16.12.2026."],
+  ["eine Frist ab heute", "bis {Today+7d}", "bis 09.12.2026"],
+  ["nur bei offenem Betrag zur Zahlung auffordern", "{if AmountOpen}Bitte zahlen Sie bis {DueDate}.{else}Vielen Dank, schon bezahlt.{/if}", "je nach Zahlungsstand"],
+  ["Datum anders schreiben", "{DocumentDate:DD. MMMM YYYY}", "2. Dezember 2026"],
+  ["Betrag ohne €-Zeichen", "{AmountGross:noCurrency}", "54,89"],
 ];
 
-// Platzhalter-Hilfe im Vorlagen-Editor: Anwendungsfälle zum Einfügen, alle Platzhalter, Billbee-Namen.
+// Platzhalter-Hilfe im Vorlagen-Editor: Anwendungsfälle zum Einfügen und das Glossar aller Platzhalter.
 export function PlatzhalterHilfe({ onEinfuegen, kontext = "email", anwendungen = ANWENDUNGEN }) {
   const [reiter, setReiter] = useState("faelle");
-  const alle = placeholdersFor(kontext);
   const knopf = (x) => <button key={x[0]} className={`btn small ${reiter === x[0] ? "" : "ghost"}`} onClick={() => setReiter(x[0])}>{x[1]}</button>;
   return (
     <details style={{ marginTop: 8, minWidth: 0, maxWidth: "100%" }} open>
       <summary className="note" style={{ cursor: "pointer" }}><b>Platzhalter: so setzt du sie ein</b></summary>
-      <p className="note" style={{ margin: "4px 0" }}>Ein Platzhalter ist ein Wort in geschweiften Klammern. Beim Senden wird er durch den echten Wert ersetzt: aus <code>{"{Beleg.Nummer}"}</code> wird „RE-2026-00042“. Klick auf „Einfügen“ setzt ihn an die Stelle, an der dein Cursor im Text steht. Groß- und Kleinschreibung ist egal, Tippfehler werden rot angezeigt.</p>
-      <div className="row" style={{ gap: 6, margin: "6px 0" }}>{[["faelle", "Was möchtest du schreiben?"], ["alle", "Alle Platzhalter"], ["billbee", "Von Billbee umsteigen"]].map(knopf)}</div>
+      <p className="note" style={{ margin: "4px 0" }}>Ein Platzhalter ist ein Wort in geschweiften Klammern. Beim Senden wird er durch den echten Wert ersetzt: aus <code>{"{DocumentNumber}"}</code> wird „RE-2026-00042“. Klick auf „Einfügen“ setzt ihn an die Stelle, an der dein Cursor im Text steht. Groß- und Kleinschreibung ist egal, Tippfehler werden rot angezeigt.</p>
+      <div className="row" style={{ gap: 6, margin: "6px 0", flexWrap: "wrap" }}>{[["faelle", "Was möchtest du schreiben?"], ["glossar", "Glossar: alle Platzhalter"], ["syntax", "Wenn, Schleife, Datum"]].map(knopf)}</div>
       {reiter === "faelle" && (
         <div style={liste}>
           {anwendungen.map(([wozu, code, ergebnis]) => (
@@ -108,40 +110,78 @@ export function PlatzhalterHilfe({ onEinfuegen, kontext = "email", anwendungen =
           ))}
         </div>
       )}
-      {reiter === "alle" && GRUPPEN.map((g) => {
-        const xs = alle.filter((p) => p.gruppe === g);
+      {reiter === "glossar" && <PlatzhalterGlossar kontext={kontext} onEinfuegen={onEinfuegen} />}
+      {reiter === "syntax" && <SyntaxHilfe onEinfuegen={onEinfuegen} />}
+    </details>
+  );
+}
+
+const TYP_TEXT = { text: "Text", datum: "Datum", betrag: "Betrag", zahl: "Zahl", bool: "Ja/Nein (für {if …})", liste: "Liste" };
+// Suche ohne Umlaut-Sorgen: „fällig“ findet auch „Faellig“; frühere Namen zählen als Suchwörter.
+const norm = (x) => String(x).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+const suchText = (e) => norm(`${e.name} ${e.beschreibung} ${e.beispiel} ${e.gruppe} ${e.alias.join(" ")}`);
+
+// Glossar: alle Platzhalter nach Kategorie, darin alphabetisch, mit Suche und Einfügen-Knopf.
+export function PlatzhalterGlossar({ kontext = "email", onEinfuegen }) {
+  const [q, setQ] = useState("");
+  const alle = placeholdersFor(kontext);
+  const teile = norm(q.trim()).split(/\s+/).filter(Boolean);
+  const treffer = alle.filter((e) => teile.every((t) => suchText(e).includes(t)));
+  return (
+    <div style={{ minWidth: 0 }}>
+      <input type="search" placeholder="Suchen, z. B. Bestellnummer, Fällig, Anrede, IBAN …" value={q} onChange={(e) => setQ(e.target.value)}
+        style={{ width: "100%", boxSizing: "border-box", marginTop: 8, fontSize: 14 }} aria-label="Platzhalter suchen" />
+      <p className="note" style={{ margin: "6px 0 0" }}>{treffer.length} von {alle.length} Platzhaltern{q ? ` für „${q}“` : ""}. Datumsangaben kannst du verschieben (<code>{"{DueDate+7d}"}</code>) und formatieren (<code>{"{DocumentDate:DD.MM.YYYY}"}</code>).</p>
+      <button type="button" className="btn ghost small" style={{ marginTop: 6 }} onClick={() => openExternal(GLOSSAR_URL)}>Glossar in der Anleitung öffnen</button>
+      {GRUPPEN.map((g) => {
+        const xs = treffer.filter((e) => e.gruppe === g).sort((a, b) => a.name.localeCompare(b.name));
         if (!xs.length) return null;
         return (
-          <div key={g} style={{ marginTop: 12 }}>
-            <b style={{ fontSize: 14 }}>{g}</b>
+          <section key={g} style={{ marginTop: 14 }}>
+            <h4 style={{ margin: "0 0 4px", fontSize: 15 }}>{g} <span className="note" style={{ fontWeight: 400 }}>({xs.length})</span></h4>
             <div style={liste}>
-              {xs.map((p) => (
-                <div key={p.name} style={karte}>
+              {xs.map((e) => (
+                <div key={e.name} style={karte}>
                   <div style={kopf}>
-                    <code style={{ ...codeBox, margin: 0, flex: 1 }}>{`{${p.name}}`}</code>
-                    {onEinfuegen && <button className="btn small" style={{ flexShrink: 0 }} onClick={() => onEinfuegen(`{${p.name}}`)}>Einfügen</button>}
+                    <code style={{ ...codeBox, margin: 0, flex: 1, fontWeight: 600 }}>{`{${e.name}}`}</code>
+                    {onEinfuegen && <button className="btn small" style={{ flexShrink: 0 }} onClick={() => onEinfuegen(`{${e.name}}`)}>Einfügen</button>}
                   </div>
-                  <div style={ergebnisZeile}>{p.beschreibung}{p.beispiel ? ` (z. B. ${p.beispiel})` : ""}</div>
+                  <div style={{ ...ergebnisZeile, opacity: 1, marginTop: 6 }}>{e.beschreibung}</div>
+                  <div style={{ ...ergebnisZeile, marginTop: 4 }}>Wird zu: <b>{String(e.beispiel || "–")}</b> <span className="note">· {TYP_TEXT[e.typ] || e.typ}</span></div>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         );
       })}
-      {reiter === "billbee" && (
-        <>
-          <p className="note">Du kannst deine Billbee-Texte einfach hineinkopieren. Diese Billbee-Platzhalter versteht iou.fm automatisch:</p>
-          <div style={liste}>
-            {Object.entries(BILLBEE_PLATZHALTER).flatMap(([iou, bb]) => bb.map((b) => (
-              <div key={b} style={{ ...karte, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                <code style={{ ...codeBox, margin: 0 }}>{`{${b}}`}</code>
-                <span style={{ color: "var(--muted)", fontSize: 13 }}>wird zu</span>
-                <code style={{ ...codeBox, margin: 0 }}>{`{${iou}}`}</code>
-              </div>
-            )))}
+      {!treffer.length && <p className="note" style={{ marginTop: 10 }}>Nichts gefunden. Versuche ein anderes Wort, z. B. „Kunde“ oder „Datum“.</p>}
+    </div>
+  );
+}
+
+const SYNTAX = [
+  ["Nur wenn etwas zutrifft", "{if HasDiscount}Sie erhalten einen Rabatt.{/if}", "Der Satz erscheint nur, wenn es einen Rabatt gibt."],
+  ["Sonst etwas anderes", "{if AmountOpen}Bitte zahlen Sie bis {DueDate}.{else}Bereits bezahlt, danke!{/if}", "Je nach Zahlungsstand der eine oder andere Satz."],
+  ["Wenn etwas nicht zutrifft", "{if not CustomerCompany}Hallo {CustomerFirstName},{/if}", "Nur bei Privatkunden."],
+  ["Jede Position aufzählen", "{Items}{ItemQuantity} × {ItemTitle}: {ItemTotal}\n{/Items}", "Eine Zeile je Position."],
+  ["Datum verschieben", "{DocumentDate+14d}", "14 Tage nach dem Rechnungsdatum. d = Tage, w = Wochen, m = Monate, y = Jahre."],
+  ["Datum formatieren", "{DocumentDate:DD. MMMM YYYY}", "2. Dezember 2026. DD Tag, MM Monat, MMMM Monatsname, YYYY Jahr, KW Kalenderwoche."],
+  ["Betrag ohne €", "{AmountGross:noCurrency}", "1.117,11 (oder :number für 1117.11)"],
+  ["Eine echte Klammer", "{{", "ergibt „{“"],
+];
+function SyntaxHilfe({ onEinfuegen }) {
+  return (
+    <div style={liste}>
+      {SYNTAX.map(([wozu, code, erkl]) => (
+        <div key={wozu} style={karte}>
+          <div style={kopf}>
+            <b style={{ fontSize: 14 }}>{wozu}</b>
+            {onEinfuegen && <button className="btn small" style={{ flexShrink: 0 }} onClick={() => onEinfuegen(code)}>Einfügen</button>}
           </div>
-        </>
-      )}
-    </details>
+          <code style={codeBox}>{code}</code>
+          <div style={ergebnisZeile}>{erkl}</div>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
 
 const c = beispielKontext();
-const base = { ...c.doc, firma: c.firma, kunde: c.kunde, texte: { vor: "{Kunde.AnredeFoermlich},", nach: "Bitte zahlen Sie {Betrag.Offen} bis {Zahlung.Faellig}." } };
+const base = { ...c.doc, firma: c.firma, kunde: c.kunde, texte: { vor: "{CustomerSalutationFormal},", nach: "Bitte zahlen Sie {AmountOpen} bis {DueDate}." } };
 base.positionen = [...base.positionen, { id: "zs", typ: "zwischensumme" }, { id: "alt", bezeichnung: "Silikonfuge", menge: 1, einheit: "LS", einzelpreisCent: 8000, alternativ: true }];
 const doc = festschreiben(base, { nummer: "RE-2026-00042" });
 const m = belegZuPdfDaten(doc, { heute: "2026-11-29" });

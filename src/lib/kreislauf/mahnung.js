@@ -22,14 +22,14 @@ export const STANDARD_MAHNWESEN = {
   aktiv: true,
   stufen: [
     { stufe: 0, name: "Zahlungserinnerung", tageNachFaelligkeit: 7, fristTage: 7, gebuehrCent: 0,
-      betreff: "Zahlungserinnerung zu Rechnung {Beleg.Nummer}",
-      text: "{Kunde.AnredeFoermlich},\n\nsicher ist es Ihrer Aufmerksamkeit entgangen: Unsere Rechnung {Beleg.Nummer} vom {Beleg.Datum} über {Betrag.Brutto} ist seit dem {Zahlung.Faellig} fällig. Bitte überweisen Sie den offenen Betrag bis zum {Mahnung.Frist} auf {Firma.IBAN}.\n\nSollten Sie bereits gezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos." },
+      betreff: "Zahlungserinnerung zu Rechnung {DocumentNumber}",
+      text: "{CustomerSalutationFormal},\n\nsicher ist es Ihrer Aufmerksamkeit entgangen: Unsere Rechnung {DocumentNumber} vom {DocumentDate} über {AmountGross} ist seit dem {DueDate} fällig. Bitte überweisen Sie den offenen Betrag bis zum {ReminderDeadline} auf {CompanyIban}.\n\nSollten Sie bereits gezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos." },
     { stufe: 1, name: "1. Mahnung", tageNachFaelligkeit: 21, fristTage: 7, gebuehrCent: 500,
-      betreff: "1. Mahnung zu Rechnung {Beleg.Nummer}",
-      text: "{Kunde.AnredeFoermlich},\n\nauf unsere Zahlungserinnerung haben wir leider noch keinen Zahlungseingang festgestellt. Bitte überweisen Sie den offenen Betrag einschließlich Mahngebühr bis zum {Mahnung.Frist}." },
+      betreff: "1. Mahnung zu Rechnung {DocumentNumber}",
+      text: "{CustomerSalutationFormal},\n\nauf unsere Zahlungserinnerung haben wir leider noch keinen Zahlungseingang festgestellt. Bitte überweisen Sie den offenen Betrag einschließlich Mahngebühr bis zum {ReminderDeadline}." },
     { stufe: 2, name: "2. Mahnung", tageNachFaelligkeit: 35, fristTage: 7, gebuehrCent: 1000,
-      betreff: "2. Mahnung zu Rechnung {Beleg.Nummer}",
-      text: "{Kunde.AnredeFoermlich},\n\ntrotz Zahlungserinnerung und Mahnung ist die Rechnung weiterhin offen. Bitte begleichen Sie den Gesamtbetrag bis zum {Mahnung.Frist}. Danach müssen wir die Forderung ohne weitere Ankündigung an ein Inkassounternehmen bzw. das gerichtliche Mahnverfahren abgeben." },
+      betreff: "2. Mahnung zu Rechnung {DocumentNumber}",
+      text: "{CustomerSalutationFormal},\n\ntrotz Zahlungserinnerung und Mahnung ist die Rechnung weiterhin offen. Bitte begleichen Sie den Gesamtbetrag bis zum {ReminderDeadline}. Danach müssen wir die Forderung ohne weitere Ankündigung an ein Inkassounternehmen bzw. das gerichtliche Mahnverfahren abgeben." },
   ],
   verzugszinsen: false,
   basiszinssatz: "",          // in Prozent, z. B. "1,27" – vom Nutzer einzutragen
@@ -117,7 +117,7 @@ export function mahnungErstellen(eintrag, company = {}, { heute = new Date().toI
   };
 }
 
-// Kontext für Platzhalter in Mahntexten ({Mahnung.Stufe}, {Mahnung.Frist} …).
+// Kontext für Platzhalter in Mahntexten ({ReminderLevel}, {ReminderDeadline} …).
 export const mahnKontext = (m) => ({ stufe: m.stufe, name: m.name, frist: m.frist, gebuehrCent: m.gebuehrCent, zinsenCent: m.zinsenCent, summeCent: m.summeCent, tageUeberfaellig: m.tageUeberfaellig });
 
 
@@ -151,7 +151,7 @@ export function mahnungZuPdfDaten(doc, m, { company, layout = {}, heute } = {}) 
     titel: m.name,
     nummer: "",
     info: [["Datum", d(m.datum)], ...(doc.kunde?.nr ? [["Kundennummer", doc.kunde.nr]] : []), ["Rechnung", doc.nummer], ["Rechnungsdatum", d(doc.datum)], ["Fällig seit", d(faellig)], ["Neue Frist", d(m.frist)]],
-    betreff: renderTemplate(st.betreff || `${m.name} zu Rechnung {Beleg.Nummer}`, ctx),
+    betreff: renderTemplate(st.betreff || `${m.name} zu Rechnung {DocumentNumber}`, ctx),
     textVor: renderTemplate(st.text || "", ctx),
     positionen: pos,
     summen: [["Gesamtforderung", eur(m.summeCent), true]],

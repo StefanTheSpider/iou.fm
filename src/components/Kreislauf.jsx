@@ -113,7 +113,7 @@ function Firma({ data, updateData, canPay }) {
       </div>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Nummernkreise</h2>
-        <p className="note">Nummern werden beim Festschreiben zentral vergeben – lückenlos und fortlaufend, auch wenn mehrere Geräte oder Mitarbeiter gleichzeitig arbeiten. Platzhalter: {"{JJJJ}"} Jahr, {"{JJ}"}, {"{MM}"}, {"{TT}"}, {"{Zähler:5}"} Zähler mit 5 Stellen.</p>
+        <p className="note">Nummern werden beim Festschreiben zentral vergeben – lückenlos und fortlaufend, auch wenn mehrere Geräte oder Mitarbeiter gleichzeitig arbeiten. Platzhalter: {"{YYYY}"} Jahr, {"{YY}"}, {"{MM}"}, {"{DD}"}, {"{Counter:5}"} Zähler mit 5 Stellen.</p>
         {series.map((s) => {
           const errs = validateMuster(s.muster, s.reset);
           return (
@@ -134,7 +134,7 @@ function Firma({ data, updateData, canPay }) {
         {canPay && <button className="btn ghost small" onClick={() => updateData((d) => {
           const cur = d.numberSeries?.length ? d.numberSeries : DEFAULT_SERIES;
           const n = cur.filter((x) => x.zusatz).length + 2;
-          return { ...d, numberSeries: [...cur, { id: `rechnung-${Date.now().toString(36)}`, art: "rechnung", zusatz: true, name: `Rechnungen ${n}`, muster: `R${n}-{JJJJ}-{Zähler:5}`, reset: "jaehrlich", updatedAt: Date.now() }] };
+          return { ...d, numberSeries: [...cur, { id: `rechnung-${Date.now().toString(36)}`, art: "rechnung", zusatz: true, name: `Rechnungen ${n}`, muster: `R${n}-{YYYY}-{Counter:5}`, reset: "jaehrlich", updatedAt: Date.now() }] };
         })}>+ Weiteren Rechnungs-Nummernkreis anlegen</button>}
         {series.some((x) => x.zusatz) && <p className="note">Weitere Nummernkreise wählst du in der Automatik im Schritt „Beleg erstellen“, z. B. eigene Nummern für Reisen und für Tickets. Die Muster müssen sich unterscheiden, damit jede Nummer eindeutig bleibt.</p>}
       </div>
@@ -246,7 +246,7 @@ function neuerBeleg(art, data) {
   const vorlage = (k, std) => (lt[k] != null ? lt[k] : std);
   return { id: uid(), art, status: "entwurf", nummer: "", datum: today(), leistungVon: today(), leistungBis: "", kundeId: "", kunde: null,
     positionen: [], rabattProzent: "", zahlungszielTage: 14, skonto: { tage: "", prozent: "" }, bezug: "",
-    texte: { vor: vorlage("vor", art === "angebot" ? "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:" : "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:"), nach: vorlage("nach", art === "angebot" ? "Dieses Angebot gilt bis {Beleg.Datum+30T}." : "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig} auf {Firma.IBAN}.") },
+    texte: { vor: vorlage("vor", art === "angebot" ? "{CustomerSalutationFormal},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:" : "{CustomerSalutationFormal},\nfür unsere Leistungen erlauben wir uns zu berechnen:"), nach: vorlage("nach", art === "angebot" ? "Dieses Angebot gilt bis {DocumentDate+30d}." : "Bitte überweisen Sie {AmountOpen} bis {DueDate} auf {CompanyIban}.") },
     firma: data.company || {}, createdAt: Date.now(), updatedAt: Date.now() };
 }
 
@@ -482,7 +482,7 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
       <div className="row">
         <label className="field"><span>Bezug / Bauvorhaben</span><input value={d.bezug || ""} onChange={(e) => set({ bezug: e.target.value })} disabled={locked} /></label>
         {(data.layouts || []).filter((l) => !l.deleted).length > 1 && <label className="field"><span>Layout</span><select value={d.layoutId || ""} disabled={locked} onChange={(e) => {
-          // Wie in Billbee: das Layout bringt seine Texte mit. Eigene Texte des Belegs werden ersetzt, wenn das Layout welche hat.
+          // Das Layout bringt seine Texte mit. Eigene Texte des Belegs werden ersetzt, wenn das Layout welche hat.
           const lay = (data.layouts || []).find((l) => l.id === e.target.value) || layoutFuerBeleg({ ...d, layoutId: "" }, data.layouts);
           const lt = layoutTexte(lay, d.art, d.sprache === "en" ? "en" : "de");
           set({ layoutId: e.target.value, texte: { vor: lt.vor ?? d.texte?.vor ?? "", nach: lt.nach ?? d.texte?.nach ?? "" } });

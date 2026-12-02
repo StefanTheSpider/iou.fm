@@ -233,8 +233,8 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
     bereitsGezahltCent: b.zahlstatus === "paid" || b.zahlstatus === "partially_refunded" || b.zahlstatus === "refunded" ? b.summeCent - Math.max(0, b.offenCent) : 0,
     bezug: `${en ? "Order" : "Bestellung"} ${b.nummer}`, sprache: en ? "en" : "de", layoutId,
     texte: texte && (texte.vor != null || texte.nach != null) ? { vor: texte.vor ?? "", nach: texte.nach ?? "" } : en
-      ? { vor: "Dear customer,\nthank you for your order {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Please transfer {Betrag.Offen} by {Zahlung.Faellig}.{sonst}The amount has already been paid via {Bestellung.Zahlart}.{/wenn}" }
-      : { vor: "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Bestellung {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.{sonst}Der Betrag wurde bereits über {Bestellung.Zahlart} bezahlt.{/wenn}" },
+      ? { vor: "Dear customer,\nthank you for your order {OrderNumber}.", nach: "{if AmountOpen}Please transfer {AmountOpen} by {DueDate}.{else}The amount has already been paid via {OrderPaymentMethod}.{/if}" }
+      : { vor: "{CustomerSalutationFormal},\nvielen Dank für Ihre Bestellung {OrderNumber}.", nach: "{if AmountOpen}Bitte überweisen Sie {AmountOpen} bis {DueDate}.{else}Der Betrag wurde bereits über {OrderPaymentMethod} bezahlt.{/if}" },
     bestellung: { quelle: "shopify", shop: b.shop, id: b.id, nummer: b.nummer, datum: b.erstelltAm, zahlart: zahlartText(b.zahlarten), tags: b.tags, notiz: b.notiz || "", bezahltAm: b.bezahltAm || null, versendetAm: b.versendetAm || null, tracking: b.tracking || [] },
     createdAt: now, updatedAt: now,
   };

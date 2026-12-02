@@ -1,4 +1,4 @@
-// camt-Buchungen vollständig lesen + automatischer Zahlungsabgleich (Billbee-Prinzip).
+// camt-Buchungen vollständig lesen + automatischer Zahlungsabgleich.
 import { readFileSync } from "node:fs";
 import { parseCamtEntries, parseCamtBalance } from "../src/lib/ebics/camt.js";
 import { matchAll, matchTransaction, postenAusBelegen, statusNachZahlung, nameAehnlich, nummerImZweck, AUTO } from "../src/lib/matching.js";

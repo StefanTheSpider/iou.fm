@@ -88,7 +88,7 @@ ok(gs.art === "gutschrift" && gs.bezugNummer === "RE-2026-00001", "Gutschrift ve
 ok(Math.abs(sg.bruttoCent + 2994) <= 1, `Gutschrift-Summe = erstatteter Betrag (${sg.bruttoCent})`);
 
 // --- Platzhalter für Bestellungen ------------------------------------------------
-const txt = renderTemplate("Bestellung {Bestellung.Nummer} vom {Bestellung.Datum} über {Bestellung.Zahlart} ({Bestellung.Shop})", { doc: fest, kunde, firma });
+const txt = renderTemplate("Bestellung {OrderNumber} vom {OrderDate} über {OrderPaymentMethod} ({ShopName})", { doc: fest, kunde, firma });
 ok(txt === "Bestellung 1001 vom 30.11.2026 über PayPal (beispiel.myshopify.com)", "Bestell-Platzhalter: " + txt);
 for (const v of STANDARD_VORLAGEN) {
   const f = [...validateTemplate(v.betreff, "email").errors || [], ...validateTemplate(v.text, "email").errors || []];
@@ -148,7 +148,7 @@ ok(zeitplanFaellig({ rhythmus: "woechentlich", wochentag: 1, uhrzeit: "08:00" },
 ok(zeitplanFaellig({ rhythmus: "monatlich", tag: 31, uhrzeit: "06:00" }, null, new Date(2026, 10, 30, 7, 0)), "monatlich am 31. → im November am 30.");
 
 
-// --- Billbee-Extras ---
+// --- Weitere Funktionen ---
 {
   const R = await import("../src/lib/kreislauf/regeln.js");
   const A = await import("../src/lib/kreislauf/automatik.js");
@@ -168,7 +168,7 @@ ok(zeitplanFaellig({ rhythmus: "monatlich", tag: 31, uhrzeit: "06:00" }, null, n
   const rw = { name: "W", ausloeser: { typ: "bestellung.neu" }, bedingungen: { liste: [] }, schritte: [{ typ: "webhook", url: "http://x.de" }] };
   ok(R.validiereRegel(rw).some((f) => /https/.test(f)), "Webhook ohne https wird abgelehnt");
   ok(/Danach keine weiteren Regeln/.test(R.regelSatz({ ...rw, stopp: true, schritte: [] })), "Regel-Stopp steht im Satz");
-  ok(P.renderTemplate("{BuyerLastname} {OrderRef} {InvoiceNumber}", { kunde: { nachname: "Muster" }, doc: { nummer: "RE-1", bestellung: { nummer: "1001" } } }) === "Muster 1001 RE-1", "Billbee-Platzhalter funktionieren");
+  ok(P.renderTemplate("{BuyerLastname} {OrderRef} {InvoiceNumber}", { kunde: { nachname: "Muster" }, doc: { nummer: "RE-1", bestellung: { nummer: "1001" } } }) === "Muster 1001 RE-1", "englische Zweitnamen funktionieren");
   ok(T.steuerfall("R25").hinweis === "Sonderregelung für Reisebüros." && T.steuerfall("D25A").vatex === "VATEX-EU-F", "Steuerfälle § 25 und § 25a mit Pflichthinweis");
   {
     const SB = await import("../src/lib/kreislauf/shopifyBeleg.js");

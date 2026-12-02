@@ -1,8 +1,8 @@
 // Layout-Texte je Belegart und Sprache, Zahlart-Hinweise, eigene USt-Hinweise, Fußspalten,
-// Infozeilen, Dateiname, Billbee-Schreibweisen und Texte in der E-Rechnung.
+// Infozeilen, Dateiname, Kurzformen, alte Schreibweisen und Texte in der E-Rechnung.
 import { layoutTexte, belegTexte, belegZuPdfDaten, pdfDateiname } from "../src/lib/kreislauf/pdfModel.js";
 import { festschreiben } from "../src/lib/kreislauf/documents.js";
-import { beispielKontext, renderTemplate, billbeeUebersetzen } from "../src/lib/kreislauf/placeholders.js";
+import { beispielKontext, renderTemplate, schreibweiseVereinheitlichen, platzhalterMigrieren, platzhalterMigrierenTief } from "../src/lib/kreislauf/placeholders.js";
 import { buildEInvoice, belegNotizen } from "../src/lib/einvoice/index.js";
 import { formatFuerKunde } from "../src/lib/kreislauf/regeln.js";
 import { beispielBestellung, kundeAusBestellung, rechnungAusBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
@@ -11,17 +11,17 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
 
 const layout = { texte: {
-  alle: { vor: "Hallo {Kunde.Name}", nach: "Danke!", nachEn: "Thanks!", fuss1: "{Firma.Name}\n{Firma.Strasse}", fuss3: "IBAN {Firma.IBAN}", dateiname: "Beleg_{Beleg.Nummer}" },
-  rechnung: { vor: "Rechnung für Bestellung #{Bestellung.Nummer}", titel: "Ihre Rechnung", infoZeilen: "Bestellung: {Bestellung.Nummer}\nLeer: ",
+  alle: { vor: "Hallo {CustomerName}", nach: "Danke!", nachEn: "Thanks!", fuss1: "{CompanyName}\n{CompanyStreet}", fuss3: "IBAN {CompanyIban}", dateiname: "Beleg_{DocumentNumber}" },
+  rechnung: { vor: "Rechnung für Bestellung #{OrderNumber}", titel: "Ihre Rechnung", infoZeilen: "Bestellung: {OrderNumber}\nLeer: ",
     zahlartTexte: [{ wenn: "paypal", text: "Bereits per PayPal bezahlt." }, { wenn: "vorkasse", text: "Bitte vorab überweisen." }],
     ustHinweise: { KU: "Kein Steuerausweis (§ 19 UStG) – eigener Text" } },
 } };
 
 // --- Rückfall-Reihenfolge -------------------------------------------------------------
 const lt = layoutTexte(layout, "rechnung", "de");
-ok(lt.vor === "Rechnung für Bestellung #{Bestellung.Nummer}", "Belegart-Text vor „alle“");
+ok(lt.vor === "Rechnung für Bestellung #{OrderNumber}", "Belegart-Text vor „alle“");
 ok(lt.nach === "Danke!", "leeres Feld fällt auf „alle“ zurück");
-ok(layoutTexte(layout, "angebot", "de").vor === "Hallo {Kunde.Name}", "andere Belegart nutzt „alle“");
+ok(layoutTexte(layout, "angebot", "de").vor === "Hallo {CustomerName}", "andere Belegart nutzt „alle“");
 ok(layoutTexte(layout, "rechnung", "en").nach === "Thanks!" && layoutTexte(layout, "rechnung", "en").vor === undefined, "englische Variante getrennt");
 ok(lt.fussSpalten[0] && !lt.fussSpalten[1] && lt.fussSpalten[2], "Fußspalten 1 und 3 gesetzt");
 ok(lt.zahlartTexte.length === 2 && lt.ustHinweise.KU, "Zahlart-Texte und USt-Hinweise gelesen");
@@ -72,19 +72,22 @@ ok(/<cac:OrderReference>\s*<cbc:ID>1042</.test(ubl), "BT-13 auch in UBL");
 ok(formatFuerKunde({}) === "zugferd-en16931", "Standard: ZUGFeRD (E-Rechnung)");
 ok(formatFuerKunde({ leitwegId: "991-12345-67" }).startsWith("xrechnung"), "Behörde mit Leitweg-ID: XRechnung");
 
-// --- Billbee-Schreibweisen -------------------------------------------------------------
-ok(billbeeUebersetzen("{SoldArticlesLoop}x{/SoldArticlesLoop}") === "{Positionen}x{/Positionen}", "Artikelschleife");
-ok(billbeeUebersetzen("{DiscountAvailable}R{/DiscountAvailable}") === "{wenn Rabatt}R{/wenn}", "Bereich Rabatt");
-ok(billbeeUebersetzen("{TotalSumNoCurrency}") === "{Betrag.Brutto:ohneWährung}", "Summe ohne Währung");
-const dt = billbeeUebersetzen("{InvoiceDate+14d:dd.MM.yyyy}");
-ok(/\+14T:TT\.MM\.JJJJ\}$/.test(dt), `Datum mit Versatz und Format (${dt})`);
-ok(!/\{/.test(renderTemplate("Bestellung {OrderNumber} vom {OrderDate:dd.MM.yyyy}", ctx)), "Billbee-Platzhalter werden ersetzt");
+// --- Kurzformen und alte Schreibweisen -------------------------------------------------
+ok(schreibweiseVereinheitlichen("{SoldArticlesLoop}x{/SoldArticlesLoop}") === "{Items}x{/Items}", "Kurzform Artikelschleife");
+ok(schreibweiseVereinheitlichen("{DiscountAvailable}R{/DiscountAvailable}") === "{if HasDiscount}R{/if}", "Kurzform Bereich Rabatt");
+ok(schreibweiseVereinheitlichen("{TotalSumNoCurrency}") === "{AmountGross:noCurrency}", "Kurzform Summe ohne Währung");
+ok(renderTemplate("{DocumentDate+14d:DD.MM.YYYY}", ctx) === renderTemplate("{Beleg.Datum+14T:TT.MM.JJJJ}", ctx) && /^\d\d\.\d\d\.\d{4}$/.test(renderTemplate("{DocumentDate+14d:DD.MM.YYYY}", ctx)), "englisches Datumsformat und Versatz");
+ok(!/\{/.test(renderTemplate("Bestellung {OrderNumber} vom {OrderDate:DD.MM.YYYY}", ctx)), "englische Namen werden ersetzt");
+ok(platzhalterMigrieren("{Kunde.AnredeFoermlich} {wenn nicht Rabatt}a{sonst}b{/wenn} {Positionen}{Pos.Bezeichnung}{/Positionen} {Heute+14T:TT.MM.JJJJ} {Betrag_Brutto:ohneWährung} {BelegNummer}") === "{CustomerSalutationFormal} {if not HasDiscount}a{else}b{/if} {Items}{ItemTitle}{/Items} {Today+14d:DD.MM.YYYY} {AmountGross:noCurrency} {DocumentNumber}", "alte Vorlagen werden auf englische Namen umgeschrieben");
+ok(platzhalterMigrieren("Preis {{ ${x.y} {Unbekannt.Feld}") === "Preis {{ ${x.y} {Unbekannt.Feld}", "fremde Klammern bleiben unberührt");
+const tief = platzhalterMigrierenTief({ texte: { rechnung: { vor: "{Beleg.Nummer}" } }, n: 3 });
+ok(tief && tief.texte.rechnung.vor === "{DocumentNumber}" && tief.n === 3 && platzhalterMigrierenTief({ a: "{DocumentNumber}" }) === null, "Layout-Objekt wird umgeschrieben, unverändertes bleibt null");
 
 // --- Shopify-Rechnung mit Layout-Texten ------------------------------------------------
 const b = beispielBestellung();
 const { kunde } = kundeAusBestellung(b, []);
-const r = rechnungAusBestellung(b, { firma: c.firma, kunde, datum: "2026-11-30", texte: { vor: "Bestellung #{Bestellung.Nummer}", nach: "" } });
-ok(r.doc.texte.vor === "Bestellung #{Bestellung.Nummer}" && r.doc.texte.nach === "", "Shopify-Rechnung übernimmt Layout-Texte");
+const r = rechnungAusBestellung(b, { firma: c.firma, kunde, datum: "2026-11-30", texte: { vor: "Bestellung #{OrderNumber}", nach: "" } });
+ok(r.doc.texte.vor === "Bestellung #{OrderNumber}" && r.doc.texte.nach === "", "Shopify-Rechnung übernimmt Layout-Texte");
 
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

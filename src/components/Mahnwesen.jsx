@@ -62,7 +62,7 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
     const cfg = mahnwesenConfig(data.company || {});
     const st = cfg.stufen[m.stufe] || {};
     const ctx = mahnTextKontext(doc, m, heute);
-    const betreff = renderTemplate(st.betreff || `${m.name} zu Rechnung {Beleg.Nummer}`, ctx);
+    const betreff = renderTemplate(st.betreff || `${m.name} zu Rechnung {DocumentNumber}`, ctx);
     const text = renderTemplate(st.text || "", ctx) + `\n\nGesamtforderung: ${formatEur(m.summeCent)}, zahlbar bis ${de(m.frist)}.\n\nMit freundlichen Grüßen\n${data.company?.name || ""}`;
     if (!window.confirm(`${m.name} an ${an} senden?\n\nBetreff: ${betreff}`)) return;
     setBusy(doc.id);
@@ -151,7 +151,7 @@ function Einstellungen({ data, updateData }) {
             </div>
             <label className="field"><span>Betreff</span><input value={s.betreff || ""} onChange={(e) => setStufe(i, { betreff: e.target.value })} /></label>
             {!v1.ok && <p className="note" style={{ color: "var(--red)" }}>{v1.errors[0].message}</p>}
-            <label className="field"><span>Text (Platzhalter wie {"{Kunde.AnredeFoermlich}"}, {"{Mahnung.Frist}"} möglich)</span><textarea rows={5} value={s.text || ""} onChange={(e) => setStufe(i, { text: e.target.value })} /></label>
+            <label className="field"><span>Text (Platzhalter wie {"{CustomerSalutationFormal}"}, {"{ReminderDeadline}"} möglich)</span><textarea rows={5} value={s.text || ""} onChange={(e) => setStufe(i, { text: e.target.value })} /></label>
             {!v2.ok && <p className="note" style={{ color: "var(--red)" }}>{v2.errors[0].message}</p>}
             {v2.ok && <p className="note">Vorschau: {renderTemplate(s.text || "", { doc: { nummer: "RE-2026-00042", datum: "2026-11-01", zahlungszielTage: 14, summen: { bruttoCent: 111711, offenCent: 111711 } }, firma: data.company || {}, kunde: { anrede: "Frau", nachname: "Müller" }, mahnung: { stufe: i, name: s.name, frist: "2026-12-16", gebuehrCent: s.gebuehrCent }, heute: "2026-12-09" }).slice(0, 300)}</p>}
           </div>

@@ -1,7 +1,7 @@
 // Wenn-Dann-Regeln („Automatik“) – gemeinsames Modul für App (Editor, Probelauf) und Hub
 // (echte Ausführung). Reines JavaScript, keine Abhängigkeiten, keine Browser-APIs.
 //
-// Eine Regel ist EIN Ablauf (anders als bei Billbee, wo Rechnung erzeugen und Rechnung mailen
+// Eine Regel ist EIN Ablauf (statt getrennter Regeln, bei denen Rechnung erzeugen und Rechnung mailen
 // zwei verkettete Regeln sind):
 //   { id, name, aktiv, ausloeser: { typ, …Parameter },
 //     bedingungen: { modus: "alle"|"eine", liste: [ { feld, op, wert } | Gruppe ] },
@@ -328,13 +328,13 @@ export function probelauf(r, faelle = [], opts = {}) {
 // --------------------------------------------------------------- Rezepte ---
 // Fertige Regeln zum Einschalten. vorlageId verweist auf STANDARD_VORLAGEN.
 export const STANDARD_VORLAGEN = [
-  { id: "v-rechnung", name: "Rechnung an Kunden", betreff: "Ihre Rechnung {Beleg.Nummer} zu Bestellung {Bestellung.Nummer}",
-    text: "{Kunde.AnredeFoermlich},\n\nvielen Dank für Ihre Bestellung {Bestellung.Nummer} bei {Firma.Name}. Im Anhang finden Sie Ihre Rechnung {Beleg.Nummer}.\n\n{wenn Betrag.Offen}Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.{sonst}Der Betrag ist bereits bezahlt.{/wenn}\n\nViele Grüße\n{Firma.Name}", anhang: "beleg" },
-  { id: "v-gutschrift", name: "Gutschrift an Kunden", betreff: "Ihre Gutschrift {Beleg.Nummer}",
-    text: "{Kunde.AnredeFoermlich},\n\nwir haben Ihnen {Betrag.Brutto} erstattet. Die Gutschrift {Beleg.Nummer} zu Rechnung {Beleg.Bezugsnummer} finden Sie im Anhang.\n\nViele Grüße\n{Firma.Name}", anhang: "beleg" },
-  { id: "v-erinnerung", name: "Zahlungserinnerung", betreff: "Zahlungserinnerung zu Rechnung {Beleg.Nummer}",
-    text: "{Kunde.AnredeFoermlich},\n\nsicher ist es Ihnen entgangen: Die Rechnung {Beleg.Nummer} vom {Beleg.Datum} über {Betrag.Offen} ist seit {Zahlung.Faellig} fällig. Bitte überweisen Sie den Betrag bis {Heute+7T}.\n\nFalls Sie bereits gezahlt haben, betrachten Sie diese E-Mail bitte als gegenstandslos.\n\nViele Grüße\n{Firma.Name}", anhang: "beleg" },
-  { id: "v-buchhaltung", name: "Kopie an Buchhaltung", betreff: "{Beleg.Art} {Beleg.Nummer} – {Kunde.FirmaOderName}", text: "Automatisch erstellt von iou.fm.", anhang: "beleg" },
+  { id: "v-rechnung", name: "Rechnung an Kunden", betreff: "Ihre Rechnung {DocumentNumber} zu Bestellung {OrderNumber}",
+    text: "{CustomerSalutationFormal},\n\nvielen Dank für Ihre Bestellung {OrderNumber} bei {CompanyName}. Im Anhang finden Sie Ihre Rechnung {DocumentNumber}.\n\n{if AmountOpen}Bitte überweisen Sie {AmountOpen} bis {DueDate}.{else}Der Betrag ist bereits bezahlt.{/if}\n\nViele Grüße\n{CompanyName}", anhang: "beleg" },
+  { id: "v-gutschrift", name: "Gutschrift an Kunden", betreff: "Ihre Gutschrift {DocumentNumber}",
+    text: "{CustomerSalutationFormal},\n\nwir haben Ihnen {AmountGross} erstattet. Die Gutschrift {DocumentNumber} zu Rechnung {OriginalInvoiceNumber} finden Sie im Anhang.\n\nViele Grüße\n{CompanyName}", anhang: "beleg" },
+  { id: "v-erinnerung", name: "Zahlungserinnerung", betreff: "Zahlungserinnerung zu Rechnung {DocumentNumber}",
+    text: "{CustomerSalutationFormal},\n\nsicher ist es Ihnen entgangen: Die Rechnung {DocumentNumber} vom {DocumentDate} über {AmountOpen} ist seit {DueDate} fällig. Bitte überweisen Sie den Betrag bis {Today+7d}.\n\nFalls Sie bereits gezahlt haben, betrachten Sie diese E-Mail bitte als gegenstandslos.\n\nViele Grüße\n{CompanyName}", anhang: "beleg" },
+  { id: "v-buchhaltung", name: "Kopie an Buchhaltung", betreff: "{DocumentType} {DocumentNumber} – {CustomerCompanyOrName}", text: "Automatisch erstellt von iou.fm.", anhang: "beleg" },
 ];
 
 export const REZEPTE = [

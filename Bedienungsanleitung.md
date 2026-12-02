@@ -100,7 +100,7 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 
 **Einmal einrichten (Bereich „Firma, Steuer & Nummern")**
 1. Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".
-2. Nummernkreise prüfen. Vorgabe: `AN-{JJJJ}-{Zähler:4}` für Angebote, `RE-{JJJJ}-{Zähler:5}` für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.
+2. Nummernkreise prüfen. Vorgabe: `AN-{YYYY}-{Counter:4}` für Angebote, `RE-{YYYY}-{Counter:5}` für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.
 3. Brauchst du getrennte Rechnungsnummern, z. B. für Reisen und für Tickets → klicke **+ Weiteren Rechnungs-Nummernkreis anlegen** und gib ihm einen Namen und ein eigenes Muster. Welche Rechnung welchen Kreis nutzt, legst du in der **Automatik** im Schritt **Beleg erstellen** fest.
 
 **Kunden und Leistungen anlegen**
@@ -111,7 +111,7 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 1. **+ Angebot** (oder direkt **+ Rechnung**), Kunden wählen.
 2. Positionen über **+ Leistung aus Liste …**, **+ Freie Position** oder **+ Titel** (Zwischenüberschrift) hinzufügen. Positionen lassen sich als **Alternativ** oder **Bedarf** markieren, sie zählen dann nicht zur Summe.
 3. Rabatt je Position oder für den ganzen Beleg, Zahlungsziel und Skonto eintragen. Die Summen rechnet die App je Steuersatz.
-4. Texte vor und nach den Positionen schreiben. Über **{ } Platzhalter** fügst du Felder wie `{Kunde.Anrede}` oder `{Beleg.Fälligkeit}` ein. Tippfehler zeigt die App sofort an („Meintest du …").
+4. Texte vor und nach den Positionen schreiben. Über **{ } Platzhalter** fügst du Felder wie `{CustomerSalutation}` oder `{DueDate}` ein. Tippfehler zeigt die App sofort an („Meintest du …").
 5. Angebot als **Angenommen** oder **Abgelehnt** markieren. **In Rechnung umwandeln** übernimmt Kunde und Positionen (nur die gewählten Alternativ-/Bedarfspositionen).
 
 **Festschreiben und E-Rechnung**
@@ -139,14 +139,14 @@ Ich möchte eigene Texte auf meinen Rechnungen, z. B. mit der Shopify-Bestellnum
 1. Wähle bei **Texte für** die Belegart: **Alle Belege** gilt als Grundlage, **Rechnung**, **Angebot**, **Auftragsbestätigung**, **Gutschrift** oder **Stornorechnung** nur für diese Art. Ein leeres Feld nimmt den Text von „Alle Belege“, ist auch der leer, den Standardtext. Den siehst du grau im leeren Feld.
 2. Wähle **Sprache**: Deutsch oder Englisch. Englische Rechnungen (Kunde oder Regel auf Englisch) nehmen die englischen Texte.
 3. Fülle die Felder, alle mit Platzhaltern. Ein Klick auf einen Platzhalter oder ein Beispiel in der Hilfe darunter setzt ihn an die Stelle, an der der Cursor steht. Tippfehler zeigt die App sofort an.
-   - **Überschrift** (statt „Rechnung“) und **Betreffzeile**, z. B. `Ihre Bestellung #{Bestellung.Nummer}`.
-   - **Text über der Positionstabelle** und **Text unter der Tabelle**, z. B. `vielen Dank für Ihre Bestellung {Bestellung.Nummer} vom {Bestellung.Datum}.`
-   - **Zusätzliche Zeilen im Infoblock** rechts oben, je Zeile `Bezeichnung: Wert`, z. B. `Bestellung: {Bestellung.Nummer}`. Leere Werte lässt die App weg.
+   - **Überschrift** (statt „Rechnung“) und **Betreffzeile**, z. B. `Ihre Bestellung #{OrderNumber}`.
+   - **Text über der Positionstabelle** und **Text unter der Tabelle**, z. B. `vielen Dank für Ihre Bestellung {OrderNumber} vom {OrderDate}.`
+   - **Zusätzliche Zeilen im Infoblock** rechts oben, je Zeile `Bezeichnung: Wert`, z. B. `Bestellung: {OrderNumber}`. Leere Werte lässt die App weg.
    - **Fußbereich Spalte 1 bis 4**: deine eigene Fußzeile in bis zu vier Spalten. Sobald eine Spalte gefüllt ist, ersetzt sie die automatische Fußzeile.
-   - **Dateiname des PDFs**, z. B. `Rechnung_{Beleg.Nummer}_{Kunde.Name}`. Er gilt für das PDF und den Mail-Anhang.
+   - **Dateiname des PDFs**, z. B. `Rechnung_{DocumentNumber}_{CustomerName}`. Er gilt für das PDF und den Mail-Anhang.
 4. **Hinweistexte je Zahlart**: Klicke **+ Hinweistext für eine Zahlart**, trage bei **Zahlart enthält …** z. B. `PayPal` ein und als Text `Der Betrag wurde bereits per PayPal bezahlt.` Leer lassen heißt: immer drucken.
 5. **Steuerhinweise anpassen**: Hier ersetzt du den Pflichthinweis je Steuerfall, z. B. für Kleinunternehmer, innergemeinschaftliche Lieferung oder Reverse Charge, durch deinen eigenen Wortlaut.
-6. **Zahlarten umbenennen**: Aus `paypal` oder `manual` wird z. B. „PayPal“ oder „Vorkasse“. Dieser Name erscheint überall, wo `{Zahlung.Art}` steht.
+6. **Zahlarten umbenennen**: Aus `paypal` oder `manual` wird z. B. „PayPal“ oder „Vorkasse“. Dieser Name erscheint überall, wo `{PaymentMethod}` steht.
 7. Die Vorschau rechts zeigt sofort eine Beispielrechnung mit deinen Texten.
 
 Beim **Festschreiben** werden alle Texte fertig ausgefüllt mit der Rechnung gespeichert. Änderst du später das Layout, bleiben alte Rechnungen genau so, wie sie verschickt wurden.
@@ -193,7 +193,7 @@ Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt
 9. **Andere Adresse benachrichtigen**: Meldet Bestellnummer, Rechnungsnummer und Beträge an eine Internetadresse, z. B. an Zapier oder dein eigenes System. Erlaubt sind nur https-Adressen.
 10. **Exportieren und Importieren**: Unter **Meine Regeln** speicherst du alle Regeln samt eigenen Vorlagen als Datei. Importierte Regeln sind zuerst ausgeschaltet.
 11. **Rechnungsformat**: Bei **E-Rechnung passend zum Kunden** bekommen Behörden mit Leitweg-ID eine XRechnung, alle anderen eine ZUGFeRD-Rechnung (PDF mit eingebetteter E-Rechnung). Ein reines PDF ohne E-Rechnung gibt es nur, wenn du **nur PDF (keine E-Rechnung)** wählst. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.
-12. **E-Mail-Vorlagen**: Unter **E-Mail-Vorlagen → Bearbeiten & testen** änderst du Betreff und Text mit Platzhaltern wie `{Bestellung.Nummer}`. Mit **Deutsch / Englisch** schreibst du eine englische Fassung derselben Vorlage; Kunden mit Sprache Englisch bekommen automatisch die englische. Hakst du **Text ist HTML** an, geht die Mail als HTML (mit einer Textfassung für einfache Mailprogramme). Unter **Bemerkung** notierst du, wofür die Vorlage ist. **Test-E-Mail senden** schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.
+12. **E-Mail-Vorlagen**: Unter **E-Mail-Vorlagen → Bearbeiten & testen** änderst du Betreff und Text mit Platzhaltern wie `{OrderNumber}`. Mit **Deutsch / Englisch** schreibst du eine englische Fassung derselben Vorlage; Kunden mit Sprache Englisch bekommen automatisch die englische. Hakst du **Text ist HTML** an, geht die Mail als HTML (mit einer Textfassung für einfache Mailprogramme). Unter **Bemerkung** notierst du, wofür die Vorlage ist. **Test-E-Mail senden** schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.
 13. Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.
 14. **Was ist passiert?** zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".
 15. Erstellte Rechnungen und Mahnungen holt die App automatisch ab, sobald sie geöffnet ist, egal in welchem Bereich du bist. Sie erscheinen festgeschrieben in **Angebote & Rechnungen** und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.
@@ -283,340 +283,228 @@ Wann: Rechnung erstellt · Dann: E-Mail „Kopie an Buchhaltung“ an deine DATE
 - **Bestellungen von vor dem Einschalten** bleiben unberührt. Mit **Jetzt echt ausführen** startest du eine Regel bei Bedarf gezielt für einzelne Bestell- oder Rechnungsnummern.
 - **Mahnungen** gehen nur zwischen 8 und 20 Uhr raus und nur, wenn die App in den letzten 3 Tagen den Zahlungsstand geschickt hat. Eine sehr alte Rechnung, deren Stichtag mehr als 7 Tage zurückliegt, mahnt die Automatik nicht plötzlich nach dem Einschalten.
 - **Testen ohne Risiko**: **Probelauf** ändert nichts. **Test-E-Mail** geht nur an deine eigene Adresse, mit [TEST] im Betreff und der Nummer TEST-0001.
-- **Umzug von Billbee**: Billbee-Platzhalter wie `{OrderRef}` funktionieren auch hier (Tabelle unten). Kopiere deine Vorlagentexte einfach in **E-Mail-Vorlagen**.
+- **Ältere Texte**: Vorlagen mit früheren Platzhalternamen (z. B. `{Beleg.Nummer}`) funktionieren weiter. Die App schreibt sie beim nächsten Öffnen automatisch auf die heutigen Namen um, z. B. `{DocumentNumber}`.
 
 ### Platzhalter richtig einsetzen
 
-Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den echten Wert ersetzt wird. Aus `Ihre Rechnung {Beleg.Nummer}` wird „Ihre Rechnung RE-2026-00042“.
+Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den echten Wert ersetzt wird. Aus `Ihre Rechnung {DocumentNumber}` wird „Ihre Rechnung RE-2026-00042“.
 
-**Am schnellsten in der App:** Im Editor einer E-Mail-Vorlage steht unter dem Text **Platzhalter: so setzt du sie ein**. Klick in den Betreff oder Text an die Stelle, wo der Wert hin soll, und dann bei einem Beispiel auf **Einfügen**. Der Reiter **Alle Platzhalter** zeigt jeden Platzhalter mit Beispielwert, der Reiter **Von Billbee umsteigen** die Billbee-Namen, die iou.fm versteht.
+**Am schnellsten in der App:** Im Editor einer E-Mail-Vorlage steht unter dem Text **Platzhalter: so setzt du sie ein**. Klick in den Betreff oder Text an die Stelle, wo der Wert hin soll, und dann bei einem Beispiel auf **Einfügen**. Der Reiter **Glossar: alle Platzhalter** zeigt jeden Platzhalter nach Kategorie sortiert, mit Suchfeld, Erklärung und Beispielwert. Der Reiter **Wenn, Schleife, Datum** erklärt Bedingungen, die Positionsschleife und Datumsformate.
 
 | Ich möchte … | So schreibst du es | Ergebnis |
 |---|---|---|
-| den Kunden anreden | `{Kunde.AnredeFoermlich},` | Sehr geehrte Frau Dr. Müller, |
-| die Rechnungsnummer nennen | `Rechnung {Beleg.Nummer} vom {Beleg.Datum}` | Rechnung RE-2026-00042 vom 02.12.2026 |
-| die Bestellung nennen | `Ihre Bestellung {Bestellung.Nummer}` | Ihre Bestellung 1001 |
-| aufzählen, was gekauft wurde | `{Bestellung.Artikel}` | 2 × Ticket Konzert, 1 × Hotel |
-| den offenen Betrag und die Frist | `Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.` | Bitte überweisen Sie 54,89 € bis 16.12.2026. |
-| eine Frist ab heute | `bis {Heute+7T}` | bis 09.12.2026 |
-| etwas nur bei offenen Rechnungen sagen | `{wenn Betrag.Offen}Bitte zahlen Sie bis {Zahlung.Faellig}.{sonst}Vielen Dank, schon bezahlt.{/wenn}` | je nach Fall der eine oder andere Satz |
-| Firmen anders ansprechen als Privatleute | `{wenn Kunde.Firma}Sehr geehrte Damen und Herren,{sonst}Hallo {Kunde.Vorname},{/wenn}` | je nach Kunde |
-| einen Dateinamen bauen | `Rechnung {Beleg.Nummer} {Kunde.Nachname}` | Rechnung RE-2026-00042 Müller.pdf |
+| den Kunden anreden | `{CustomerSalutationFormal},` | Sehr geehrte Frau Dr. Müller, |
+| die Rechnungsnummer nennen | `Rechnung {DocumentNumber} vom {DocumentDate}` | Rechnung RE-2026-00042 vom 02.12.2026 |
+| die Bestellung nennen | `Ihre Bestellung {OrderNumber}` | Ihre Bestellung 1001 |
+| aufzählen, was gekauft wurde | `{OrderItems}` | 2 × Ticket Konzert, 1 × Hotel |
+| den offenen Betrag und die Frist | `Bitte überweisen Sie {AmountOpen} bis {DueDate}.` | Bitte überweisen Sie 54,89 € bis 16.12.2026. |
+| eine Frist ab heute | `bis {Today+7d}` | bis 09.12.2026 |
+| etwas nur bei offenen Rechnungen sagen | `{if AmountOpen}Bitte zahlen Sie bis {DueDate}.{else}Vielen Dank, schon bezahlt.{/if}` | je nach Fall der eine oder andere Satz |
+| Firmen anders ansprechen als Privatleute | `{if CustomerCompany}Sehr geehrte Damen und Herren,{else}Hallo {CustomerFirstName},{/if}` | je nach Kunde |
+| einen Dateinamen bauen | `Rechnung {DocumentNumber} {CustomerLastName}` | Rechnung RE-2026-00042 Müller.pdf |
 
-**Wo welcher Platzhalter geht**: In **E-Mail-Vorlagen** und **Texten auf dem Beleg** gehen alle. In **Dateinamen** nur kurze Werte wie Nummer, Datum, Name. In **Mahn-Texten** zusätzlich `{Mahnung.…}`, z. B. `{Mahnung.Frist}`. In **Nummernkreisen** nur `{JJJJ}`, `{MM}`, `{Zähler:5}` und Ähnliche.
+**Wo welcher Platzhalter geht**: In **E-Mail-Vorlagen** und **Texten auf dem Beleg** gehen alle. In **Dateinamen** nur kurze Werte wie Nummer, Datum, Name. In **Mahn-Texten** zusätzlich die Mahnungs-Platzhalter, z. B. `{ReminderDeadline}`. In **Nummernkreisen** nur `{YYYY}`, `{MM}`, `{Counter:5}` und Ähnliche.
 
 **Tippfehler?** Der Editor unterstreicht unbekannte Platzhalter und schlägt den richtigen vor. Groß- und Kleinschreibung ist egal.
 
-#### Billbee-Platzhalter, die iou.fm versteht
+### Glossar: alle Platzhalter
 
-Du kannst Texte aus Billbee 1:1 hineinkopieren. Auch Billbee-Bereiche wie `{DiscountAvailable}…{/DiscountAvailable}`, `{TrackingNumberAvailable}…{/TrackingNumberAvailable}` und die Schleife `{SoldArticlesLoop}…{/SoldArticlesLoop}` (mit `{Title}`, `{Quantity}`, `{TotalPrice}`) funktionieren, ebenso Datumsformate wie `{OrderDate:dd.MM.yyyy}` und `{InvoiceDate+14d}` sowie `{TotalSumNoCurrency}`.
+Hier stehen alle Platzhalter, nach Kategorie geordnet und darin alphabetisch. In der App findest du dasselbe Glossar mit Suchfeld unter **Platzhalter: so setzt du sie ein → Glossar: alle Platzhalter**, mit einem Knopf zum Einfügen. Platzhalter heißen überall gleich, auf Englisch in CamelCase, z. B. `{DocumentNumber}`. Groß- und Kleinschreibung ist egal.
 
-| Billbee | iou.fm |
-|---|---|
-| `{OrderRef}` | `{Bestellung.Nummer}` |
-| `{OrderNumber}` | `{Bestellung.Nummer}` |
-| `{ExternalOrderNumber}` | `{Bestellung.Nummer}` |
-| `{OrderDate}` | `{Bestellung.Datum}` |
-| `{ShopName}` | `{Bestellung.Shop}` |
-| `{PaymentMethod}` | `{Bestellung.Zahlart}` |
-| `{PayBy}` | `{Bestellung.Zahlart}` |
-| `{SoldArticles}` | `{Bestellung.Artikel}` |
-| `{SoldArticlesWithoutSku}` | `{Bestellung.Artikel}` |
-| `{SoldArticlesWithPrices}` | `{Bestellung.ArtikelMitPreis}` |
-| `{SoldArticlesWithPricesMultiLine}` | `{Bestellung.ArtikelMitPreisZeilen}` |
-| `{SoldArticlesSkuOnly}` | `{Bestellung.ArtikelSku}` |
-| `{SoldArticlesSkuOnlyMultiline}` | `{Bestellung.ArtikelSku}` |
-| `{SoldArticlesSkuOnlyWithoutAmount}` | `{Bestellung.ArtikelSku}` |
-| `{OrderArticleCount}` | `{Bestellung.ArtikelAnzahl}` |
-| `{ShipCost}` | `{Bestellung.Versandkosten}` |
-| `{PayDate}` | `{Bestellung.Zahldatum}` |
-| `{ShipDate}` | `{Bestellung.Versanddatum}` |
-| `{TrackingNumber}` | `{Bestellung.Sendungsnummer}` |
-| `{LatestTrackingNumber}` | `{Bestellung.Sendungsnummer}` |
-| `{TrackingLink}` | `{Bestellung.TrackingLink}` |
-| `{LatestTrackingLink}` | `{Bestellung.TrackingLink}` |
-| `{CarrierName}` | `{Bestellung.Versanddienstleister}` |
-| `{ShippingProviderName}` | `{Bestellung.Versanddienstleister}` |
-| `{PrivateNote}` | `{Bestellung.Notiz}` |
-| `{OrderId}` | `{Bestellung.Id}` |
-| `{Platform}` | `{Bestellung.Plattform}` |
-| `{DistributionCountry}` | `{Bestellung.Land}` |
-| `{Tags}` | `{Bestellung.Tags}` |
-| `{InvoiceNumber}` | `{Beleg.Nummer}` |
-| `{InvoiceDate}` | `{Beleg.Datum}` |
-| `{DocType}` | `{Beleg.Art}` |
-| `{InvoiceOrCreditNote}` | `{Beleg.Art}` |
-| `{OfferNumber}` | `{Beleg.Angebotsnummer}` |
-| `{OrderCommitNumber}` | `{Beleg.Auftragsnummer}` |
-| `{EmployeeName}` | `{Beleg.Bearbeiter}` |
-| `{BuyerFirstname}` | `{Kunde.Vorname}` |
-| `{InvoiceFirstname}` | `{Kunde.Vorname}` |
-| `{DeliveryFirstname}` | `{Kunde.Vorname}` |
-| `{BuyerLastname}` | `{Kunde.Nachname}` |
-| `{InvoiceLastname}` | `{Kunde.Nachname}` |
-| `{DeliveryLastname}` | `{Kunde.Nachname}` |
-| `{BuyerName}` | `{Kunde.Name}` |
-| `{UserName}` | `{Kunde.Name}` |
-| `{BuyerNickname}` | `{Kunde.Name}` |
-| `{BuyerCompany}` | `{Kunde.Firma}` |
-| `{InvoiceCompany}` | `{Kunde.Firma}` |
-| `{Company}` | `{Kunde.Firma}` |
-| `{CompanyOrBuyerName}` | `{Kunde.FirmaOderName}` |
-| `{CustomerNumber}` | `{Kunde.Nummer}` |
-| `{BuyerEmail}` | `{Kunde.EMail}` |
-| `{BuyerMail}` | `{Kunde.EMail}` |
-| `{Email}` | `{Kunde.EMail}` |
-| `{DefaultEmail}` | `{Kunde.EMail}` |
-| `{CommercialEmail}` | `{Kunde.EMail}` |
-| `{StatusUpdatesEmail}` | `{Kunde.EMail}` |
-| `{Phone1}` | `{Kunde.Telefon}` |
-| `{OrderPhone1}` | `{Kunde.Telefon}` |
-| `{OrderOrCustomerPhone1}` | `{Kunde.Telefon}` |
-| `{VatId}` | `{Kunde.UStId}` |
-| `{CustomerVatId}` | `{Kunde.UStId}` |
-| `{DeliveryTitle}` | `{Kunde.Titel}` |
-| `{InvoiceTitle}` | `{Kunde.Titel}` |
-| `{InvoiceSalutation}` | `{Kunde.Anrede}` |
-| `{DeliverySalutation}` | `{Kunde.Anrede}` |
-| `{InvoiceFormalSalutation}` | `{Kunde.AnredeFoermlich}` |
-| `{DeliveryFormalSalutation}` | `{Kunde.AnredeFoermlich}` |
-| `{InvoiceAddress}` | `{Adresse.Rechnung}` |
-| `{InvoiceFullStreet}` | `{Adresse.Rechnung.Strasse}` |
-| `{InvoiceStreet}` | `{Adresse.Rechnung.Strasse}` |
-| `{InvoiceZip}` | `{Adresse.Rechnung.PLZ}` |
-| `{InvoiceCity}` | `{Adresse.Rechnung.Ort}` |
-| `{InvoiceCountry}` | `{Adresse.Rechnung.Land}` |
-| `{DeliveryAddress}` | `{Adresse.Lieferung}` |
-| `{DeliveryFullStreet}` | `{Adresse.Lieferung.Strasse}` |
-| `{DeliveryStreet}` | `{Adresse.Lieferung.Strasse}` |
-| `{DeliveryZip}` | `{Adresse.Lieferung.PLZ}` |
-| `{DeliveryCity}` | `{Adresse.Lieferung.Ort}` |
-| `{DeliveryCountry}` | `{Adresse.Lieferung.Land}` |
-| `{DeliveryName}` | `{Adresse.Lieferung.Name}` |
-| `{MerchantVatId}` | `{Firma.UStId}` |
-| `{OrderTotal}` | `{Betrag.Brutto}` |
-| `{TotalCost}` | `{Betrag.Brutto}` |
-| `{TotalSum}` | `{Betrag.Brutto}` |
-| `{OrderNetAmount}` | `{Betrag.Netto}` |
-| `{OrderVatAmount}` | `{Betrag.Steuer}` |
-| `{DiscountValue}` | `{Betrag.Rabatt}` |
-| `{PaidAmount}` | `{Betrag.Bezahlt}` |
-| `{PaidSum}` | `{Betrag.Bezahlt}` |
-| `{OpenAmount}` | `{Betrag.Offen}` |
-| `{UnpaidSum}` | `{Betrag.Offen}` |
-| `{PaymentTypeName}` | `{Zahlung.Art}` |
-| `{PaymentDueDays}` | `{Zahlung.ZielTage}` |
-| `{PaymentDueDate}` | `{Zahlung.Faellig}` |
-| `{CurrentDate}` | `{Heute}` |
-| `{Title}` | `{Pos.Bezeichnung}` |
-| `{Quantity}` | `{Pos.Menge}` |
-| `{SinglePrice}` | `{Pos.Einzelpreis}` |
-| `{Price}` | `{Pos.Einzelpreis}` |
-| `{TotalPrice}` | `{Pos.Gesamt}` |
-| `{SKU}` | `{Pos.ArtikelNr}` |
-| `{Index}` | `{Pos.Nr}` |
-| `{InvoiceText}` | `{Pos.Langtext}` |
-
-Nicht übernommen werden Billbee-Platzhalter für Sendungsnummern, Lager und Lieferscheine, weil iou.fm diese Bereiche nicht hat.
-
-### Alle Platzhalter zum Nachschlagen
-
-Platzhalter stehen in geschweiften Klammern. Du kannst sie in Texten, E-Mail-Vorlagen und Dateinamen verwenden.
-
-- **Format:** `{Beleg.Datum:TT.MM.JJJJ}`, `{Beleg.Datum:MMMM JJJJ}`. Kürzel: TT, T, MM, M, MMMM, JJJJ, JJ, KW, WT.
-- **Datum verschieben:** `{Beleg.Datum+14T}`, `{Heute-1M}`. T = Tage, W = Wochen, M = Monate, J = Jahre.
-- **Beträge:** `{Betrag.Brutto}` ergibt „1.117,11 €", `{Betrag.Brutto:ohneWährung}` „1.117,11", `{Betrag.Brutto:zahl}` „1117.11".
-- **Bedingung:** `{wenn Skonto}…{sonst}…{/wenn}`, auch `{wenn nicht Kunde.Firma}`.
-- **Schleife:** `{Positionen}{Pos.Bezeichnung} {Pos.Gesamt}{/Positionen}`.
+- **Format:** `{DocumentDate:DD.MM.YYYY}`, `{DocumentDate:MMMM YYYY}`. Kürzel: DD (Tag zweistellig), D, MM, M, MMMM (Monatsname), YYYY, YY, KW (Kalenderwoche), WT (Wochentag).
+- **Datum verschieben:** `{DocumentDate+14d}`, `{Today-1m}`. d = Tage, w = Wochen, m = Monate, y = Jahre.
+- **Beträge:** `{AmountGross}` ergibt „1.117,11 €", `{AmountGross:noCurrency}` „1.117,11", `{AmountGross:number}` „1117.11".
+- **Bedingung:** `{if HasEarlyPaymentDiscount}…{else}…{/if}`, auch `{if not CustomerCompany}`.
+- **Schleife:** `{Items}{ItemTitle} {ItemTotal}{/Items}`.
 - **Echte geschweifte Klammer:** `{{`.
 - Leere Werte verschwinden, ebenso Zeilen, die dadurch leer würden.
 
 #### Firma
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Firma.Name}` | Name deiner Firma | Muster Bau GmbH |
-| `{Firma.Strasse}` | Straße und Hausnummer deiner Firma | Hauptstr. 1 |
-| `{Firma.PLZ}` | Postleitzahl deiner Firma | 10115 |
-| `{Firma.Ort}` | Ort deiner Firma | Berlin |
-| `{Firma.Adresse}` | Komplette Anschrift deiner Firma in einer Zeile | Muster Bau GmbH, Hauptstr. 1, 10115 Berlin |
-| `{Firma.Telefon}` | Telefonnummer deiner Firma | 030 123456 |
-| `{Firma.EMail}` | E-Mail-Adresse deiner Firma | info@musterbau.de |
-| `{Firma.Web}` | Internetseite deiner Firma | www.musterbau.de |
-| `{Firma.UStId}` | Umsatzsteuer-Identifikationsnummer deiner Firma | DE123456789 |
-| `{Firma.Steuernummer}` | Steuernummer deiner Firma | 12/345/67890 |
-| `{Firma.Register}` | Registergericht und Handelsregisternummer | Amtsgericht Berlin HRB 12345 |
-| `{Firma.Geschaeftsfuehrer}` | Geschäftsführer bzw. Inhaber | Max Muster |
-| `{Firma.Bank}` | Name deiner Bank | Berliner Sparkasse |
-| `{Firma.IBAN}` | IBAN deines Geschäftskontos | DE02 1005 0000 0123 4567 89 |
-| `{Firma.BIC}` | BIC deines Geschäftskontos | BELADEBEXXX |
+| `{CompanyAddress}` | Komplette Anschrift deiner Firma in einer Zeile | Muster Bau GmbH, Hauptstr. 1, 10115 Berlin |
+| `{CompanyBank}` | Name deiner Bank | Berliner Sparkasse |
+| `{CompanyBic}` | BIC deines Geschäftskontos | BELADEBEXXX |
+| `{CompanyCity}` | Ort deiner Firma | Berlin |
+| `{CompanyEmail}` | E-Mail-Adresse deiner Firma | info@musterbau.de |
+| `{CompanyIban}` | IBAN deines Geschäftskontos | DE02 1005 0000 0123 4567 89 |
+| `{CompanyManagingDirector}` | Geschäftsführer bzw. Inhaber | Max Muster |
+| `{CompanyName}` | Name deiner Firma | Muster Bau GmbH |
+| `{CompanyPhone}` | Telefonnummer deiner Firma | 030 123456 |
+| `{CompanyRegister}` | Registergericht und Handelsregisternummer | Amtsgericht Berlin HRB 12345 |
+| `{CompanyStreet}` | Straße und Hausnummer deiner Firma | Hauptstr. 1 |
+| `{CompanyTaxNumber}` | Steuernummer deiner Firma | 12/345/67890 |
+| `{CompanyVatId}` | Umsatzsteuer-Identifikationsnummer deiner Firma | DE123456789 |
+| `{CompanyWebsite}` | Internetseite deiner Firma | www.musterbau.de |
+| `{CompanyZip}` | Postleitzahl deiner Firma | 10115 |
 
 #### Kunde
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Kunde.Nummer}` | Kundennummer | K-1001 |
-| `{Kunde.Firma}` | Firmenname des Kunden (leer bei Privatkunden) | Kunde AG |
-| `{Kunde.Anrede}` | Anrede: Frau oder Herr | Frau |
-| `{Kunde.AnredeFoermlich}` | Fertige Briefanrede, z. B. „Sehr geehrte Frau Dr. Müller“, sonst „Sehr geehrte Damen und Herren“ | Sehr geehrte Frau Dr. Müller |
-| `{Kunde.Titel}` | Titel, z. B. Dr. | Dr. |
-| `{Kunde.Vorname}` | Vorname des Kunden bzw. Ansprechpartners | Anna |
-| `{Kunde.Nachname}` | Nachname des Kunden bzw. Ansprechpartners | Müller |
-| `{Kunde.Name}` | Vor- und Nachname | Anna Müller |
-| `{Kunde.FirmaOderName}` | Firmenname, sonst Vor- und Nachname | Kunde AG |
-| `{Kunde.EMail}` | E-Mail-Adresse des Kunden | anna@kunde.de |
-| `{Kunde.Telefon}` | Telefonnummer des Kunden | 040 987654 |
-| `{Kunde.UStId}` | USt-IdNr. des Kunden | DE987654321 |
-| `{Kunde.LeitwegId}` | Leitweg-ID (nur bei Behörden) | 991-12345-67 |
+| `{CustomerCompany}` | Firmenname des Kunden (leer bei Privatkunden) | Kunde AG |
+| `{CustomerCompanyOrName}` | Firmenname, sonst Vor- und Nachname | Kunde AG |
+| `{CustomerEmail}` | E-Mail-Adresse des Kunden | anna@kunde.de |
+| `{CustomerFirstName}` | Vorname des Kunden bzw. Ansprechpartners | Anna |
+| `{CustomerLastName}` | Nachname des Kunden bzw. Ansprechpartners | Müller |
+| `{CustomerLeitwegId}` | Leitweg-ID (nur bei Behörden) | 991-12345-67 |
+| `{CustomerName}` | Vor- und Nachname des Kunden bzw. Ansprechpartners | Anna Müller |
+| `{CustomerNumber}` | Die Kundennummer aus deinen Kundendaten | K-1001 |
+| `{CustomerPhone}` | Telefonnummer des Kunden | 040 987654 |
+| `{CustomerSalutation}` | Nur das Wort „Frau“ oder „Herr“ (leer, wenn nichts hinterlegt ist) | Frau |
+| `{CustomerSalutationFormal}` | Fertige Briefanrede, z. B. „Sehr geehrte Frau Dr. Müller“, sonst „Sehr geehrte Damen und Herren“ | Sehr geehrte Frau Dr. Müller |
+| `{CustomerTitle}` | Akademischer Titel des Kunden, z. B. „Dr.“ (leer, wenn keiner hinterlegt ist) | Dr. |
+| `{CustomerVatId}` | USt-IdNr. des Kunden | DE987654321 |
 
 #### Adressen
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Adresse.Rechnung}` | Komplette Rechnungsadresse (mehrzeilig) | Kunde AG / Weg 2 / 20095 Hamburg |
-| `{Adresse.Rechnung.Strasse}` | Straße der Rechnungsadresse | Weg 2 |
-| `{Adresse.Rechnung.PLZ}` | PLZ der Rechnungsadresse | 20095 |
-| `{Adresse.Rechnung.Ort}` | Ort der Rechnungsadresse | Hamburg |
-| `{Adresse.Rechnung.Land}` | Land der Rechnungsadresse (Kürzel) | DE |
-| `{Adresse.Lieferung}` (auch `{Adresse.Baustelle}`) | Komplette Liefer- bzw. Baustellenadresse (mehrzeilig) | Baustelle Neubau / Gartenweg 5 / 20095 Hamburg |
-| `{Adresse.Lieferung.Strasse}` | Straße der Liefer-/Baustellenadresse | Gartenweg 5 |
-| `{Adresse.Lieferung.PLZ}` | PLZ der Liefer-/Baustellenadresse | 20095 |
-| `{Adresse.Lieferung.Ort}` | Ort der Liefer-/Baustellenadresse | Hamburg |
-| `{Adresse.Lieferung.Land}` | Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse | DE |
-| `{Adresse.Lieferung.Name}` | Name in der Lieferadresse, sonst Kundenname | Anna Müller |
+| `{DeliveryAddress}` | Komplette Liefer- bzw. Baustellenadresse (mehrzeilig) | Baustelle Neubau / Gartenweg 5 / 20095 Hamburg |
+| `{DeliveryCity}` | Ort der Liefer-/Baustellenadresse | Hamburg |
+| `{DeliveryCountry}` | Land der Lieferadresse (Kürzel), sonst der Rechnungsadresse | DE |
+| `{DeliveryName}` | Name in der Lieferadresse, sonst Kundenname | Anna Müller |
+| `{DeliveryStreet}` | Straße der Liefer-/Baustellenadresse | Gartenweg 5 |
+| `{DeliveryZip}` | PLZ der Liefer-/Baustellenadresse | 20095 |
+| `{InvoiceAddress}` | Komplette Rechnungsadresse (mehrzeilig) | Kunde AG / Weg 2 / 20095 Hamburg |
+| `{InvoiceCity}` | Ort der Rechnungsadresse | Hamburg |
+| `{InvoiceCountry}` | Land der Rechnungsadresse (Kürzel) | DE |
+| `{InvoiceStreet}` | Straße der Rechnungsadresse | Weg 2 |
+| `{InvoiceZip}` | PLZ der Rechnungsadresse | 20095 |
 
-#### Beleg
+#### Rechnung & Beleg
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Beleg.Art}` | Art des Belegs, z. B. Rechnung oder Angebot | Rechnung |
-| `{Beleg.Nummer}` (auch `{Rechnung.Nummer}`, `{Angebot.Nummer}`, `{Gutschrift.Nummer}`) | Nummer des Belegs | RE-2026-00042 |
-| `{Beleg.Datum}` (auch `{Rechnung.Datum}`, `{Angebot.Datum}`) | Belegdatum (Rechnungs- bzw. Angebotsdatum) | 29.11.2026 |
-| `{Beleg.LeistungVon}` | Leistungsdatum bzw. Beginn des Leistungszeitraums | 20.11.2026 |
-| `{Beleg.LeistungBis}` | Ende des Leistungszeitraums | 27.11.2026 |
-| `{Beleg.Leistungszeitraum}` | Leistungsdatum oder Zeitraum „20.11.2026 – 27.11.2026“ | 20.11.2026 – 27.11.2026 |
-| `{Beleg.Bezug}` (auch `{Beleg.Bauvorhaben}`) | Bezug bzw. Bauvorhaben | Neubau EFH Gartenweg 5 |
-| `{Beleg.Angebotsnummer}` | Nummer des zugehörigen Angebots | AN-2026-0007 |
-| `{Beleg.Auftragsnummer}` | Nummer der zugehörigen Auftragsbestätigung | AB-2026-0005 |
-| `{Beleg.Bezugsnummer}` | Nummer der ursprünglichen Rechnung (bei Storno/Gutschrift) | RE-2026-00041 |
-| `{Beleg.GueltigBis}` (auch `{Angebot.GueltigBis}`) | Angebot gültig bis | 13.12.2026 |
-| `{Beleg.Bearbeiter}` | Wer den Beleg bearbeitet hat | Max Muster |
+| `{DocumentDate}` | Belegdatum (Rechnungs- bzw. Angebotsdatum) | 29.11.2026 |
+| `{DocumentNumber}` | Die vergebene Nummer der Rechnung bzw. des Angebots oder der Gutschrift | RE-2026-00042 |
+| `{DocumentSubject}` | Der Betreff bzw. das Bauvorhaben, das am Beleg eingetragen ist | Neubau EFH Gartenweg 5 |
+| `{DocumentType}` | Art des Belegs, z. B. Rechnung oder Angebot | Rechnung |
+| `{EmployeeName}` | Name der Person, die den Beleg erstellt bzw. bearbeitet hat | Max Muster |
+| `{OrderConfirmationNumber}` | Nummer der zugehörigen Auftragsbestätigung | AB-2026-0005 |
+| `{OriginalInvoiceNumber}` | Nummer der ursprünglichen Rechnung (bei Storno/Gutschrift) | RE-2026-00041 |
+| `{QuoteNumber}` | Nummer des zugehörigen Angebots | AN-2026-0007 |
+| `{ServiceDateFrom}` | Leistungsdatum bzw. Beginn des Leistungszeitraums | 20.11.2026 |
+| `{ServiceDateTo}` | Letzter Tag des Leistungszeitraums | 27.11.2026 |
+| `{ServicePeriod}` | Leistungsdatum oder Zeitraum „20.11.2026 – 27.11.2026“ | 20.11.2026 – 27.11.2026 |
+| `{ValidUntil}` | Datum, bis zu dem das Angebot gilt | 13.12.2026 |
 
-#### Bestellung
+#### Bestellung & Shop
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Bestellung.Nummer}` | Shopify-Bestellnummer (ohne #) | 1001 |
-| `{Bestellung.Datum}` | Datum der Bestellung | 30.11.2026 |
-| `{Bestellung.Shop}` | Shop, aus dem die Bestellung kommt | falcon-merch.myshopify.com |
-| `{Bestellung.Zahlart}` | Zahlart der Bestellung, z. B. PayPal | PayPal |
-| `{Bestellung.Tags}` | Tags der Bestellung, mit Komma getrennt | Merch, VIP |
-| `{Bestellung.Artikel}` | Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand) | 2 × Ticket Konzert, 1 × Hotel |
-| `{Bestellung.ArtikelMitPreis}` | Gekaufte Artikel mit Menge und Preis in einer Zeile | 2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €) |
-| `{Bestellung.ArtikelMitPreisZeilen}` | Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile | 2 × Ticket Konzert – 49,90 € |
-| `{Bestellung.ArtikelSku}` | Gekaufte Artikel nur mit Artikelnummer und Menge | 2 × TK-01, 1 × HO-02 |
-| `{Bestellung.ArtikelAnzahl}` | Anzahl der Positionen der Bestellung (ohne Versand) | 2 |
-| `{Bestellung.Versandkosten}` | Versandkosten der Bestellung (brutto) | 4,90 € |
-| `{Bestellung.Zahldatum}` | Datum, an dem die Bestellung bezahlt wurde | 30.11.2026 |
-| `{Bestellung.Versanddatum}` | Datum des Versands (sobald versendet) | 01.12.2026 |
-| `{Bestellung.Sendungsnummer}` | Sendungsnummer(n) des Versands | 00340434161234567890 |
-| `{Bestellung.TrackingLink}` | Link(s) zur Sendungsverfolgung | https://… |
-| `{Bestellung.Versanddienstleister}` | Versanddienstleister, z. B. DHL | DHL |
-| `{Bestellung.Notiz}` | Notiz zur Bestellung aus Shopify | Bitte als Geschenk verpacken |
-| `{Bestellung.Id}` | Interne Shopify-ID der Bestellung | 5550123456789 |
-| `{Bestellung.Plattform}` | Verkaufsplattform, z. B. Shopify | Shopify |
-| `{Bestellung.Land}` | Versandland der Bestellung (Kürzel) | DE |
+| `{OrderDate}` | Datum, an dem der Kunde im Shop bestellt hat | 30.11.2026 |
+| `{OrderId}` | Interne Shopify-ID der Bestellung | 5550123456789 |
+| `{OrderItemCount}` | Anzahl der Positionen der Bestellung (ohne Versand) | 2 |
+| `{OrderItems}` | Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand) | 2 × Ticket Konzert, 1 × Hotel |
+| `{OrderItemsSku}` | Gekaufte Artikel nur mit Artikelnummer und Menge | 2 × TK-01, 1 × HO-02 |
+| `{OrderItemsWithPrices}` | Gekaufte Artikel mit Menge und Preis in einer Zeile | 2 × Ticket Konzert (49,90 €), 1 × Hotel (120,00 €) |
+| `{OrderItemsWithPricesMultiLine}` | Gekaufte Artikel mit Menge und Preis, jeder in einer eigenen Zeile | 2 × Ticket Konzert – 49,90 € |
+| `{OrderNote}` | Notiz zur Bestellung aus Shopify | Bitte als Geschenk verpacken |
+| `{OrderNumber}` | Die Bestellnummer aus dem Shop, ohne #-Zeichen | 1001 |
+| `{OrderPaymentMethod}` | Zahlart der Bestellung, z. B. PayPal | PayPal |
+| `{OrderTags}` | Tags der Bestellung, mit Komma getrennt | Merch, VIP |
+| `{PaidDate}` | Datum, an dem die Bestellung bezahlt wurde | 30.11.2026 |
+| `{SalesChannel}` | Verkaufsplattform, z. B. Shopify | Shopify |
+| `{ShippedDate}` | Datum des Versands (sobald versendet) | 01.12.2026 |
+| `{ShippingCarrier}` | Versanddienstleister, z. B. DHL | DHL |
+| `{ShippingCost}` | Versandkosten der Bestellung (brutto) | 4,90 € |
+| `{ShippingCountry}` | Versandland der Bestellung (Kürzel) | DE |
+| `{ShopName}` | Shop, aus dem die Bestellung kommt | falcon-merch.myshopify.com |
+| `{TrackingLink}` | Link(s) zur Sendungsverfolgung | https://… |
+| `{TrackingNumber}` | Sendungsnummer(n) des Versands | 00340434161234567890 |
 
 #### Beträge
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Betrag.Netto}` (auch `{Rechnung.Netto}`) | Nettobetrag (nach Rabatt) | 968,74 € |
-| `{Betrag.Steuer}` (auch `{Rechnung.Steuer}`) | Umsatzsteuer gesamt | 180,46 € |
-| `{Betrag.Brutto}` (auch `{Rechnung.Brutto}`, `{Rechnung.Betrag}`) | Gesamtbetrag (brutto) | 1.149,20 € |
-| `{Betrag.Rabatt}` | Rabatt auf den ganzen Beleg | 96,88 € |
-| `{Betrag.Bezahlt}` | Bereits gezahlt | 500,00 € |
-| `{Betrag.Offen}` | Noch offener Betrag | 649,20 € |
-| `{Betrag.Lohnanteil35a}` | Lohnkostenanteil inkl. USt nach § 35a EStG (für Privatkunden) | 523,60 € |
+| `{AmountDiscount}` | Höhe des Rabatts auf den ganzen Beleg | 96,88 € |
+| `{AmountGross}` | Der Gesamtbetrag inklusive Umsatzsteuer, den der Kunde zahlen muss | 1.149,20 € |
+| `{AmountLaborCost35a}` | Lohnkostenanteil inkl. USt nach § 35a EStG (für Privatkunden) | 523,60 € |
+| `{AmountNet}` | Summe aller Positionen ohne Umsatzsteuer, nach Abzug von Rabatten | 968,74 € |
+| `{AmountOpen}` | Was noch zu zahlen ist: Gesamtbetrag minus bereits Gezahltes (leer, wenn alles bezahlt ist) | 649,20 € |
+| `{AmountPaid}` | Was der Kunde bereits gezahlt hat (aus dem Zahlungsabgleich) | 500,00 € |
+| `{AmountTax}` | Die gesamte Umsatzsteuer des Belegs | 180,46 € |
 
 #### Zahlung
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Zahlung.Art}` | Zahlart, z. B. Überweisung | Überweisung |
-| `{Zahlung.ZielTage}` | Zahlungsziel in Tagen | 14 |
-| `{Zahlung.Faellig}` | Fälligkeitsdatum | 13.12.2026 |
-| `{Zahlung.SkontoProzent}` | Skonto in Prozent | 2 |
-| `{Zahlung.SkontoBetrag}` | Skontobetrag in Euro | 22,98 € |
-| `{Zahlung.SkontoBis}` | Skonto gilt bis | 06.12.2026 |
-| `{Zahlung.IBAN}` | IBAN, auf die gezahlt werden soll | DE02 1005 0000 0123 4567 89 |
-| `{Zahlung.Verwendungszweck}` | Verwendungszweck für die Überweisung (Belegnummer) | RE-2026-00042 |
-| `{Zahlung.Link}` | Zahlungslink (falls eingerichtet) | https://… |
+| `{DueDate}` | Datum, bis zu dem die Rechnung bezahlt sein muss (Belegdatum plus Zahlungsziel) | 13.12.2026 |
+| `{EarlyPaymentDiscountAmount}` | Betrag, den der Kunde bei Zahlung mit Skonto spart | 22,98 € |
+| `{EarlyPaymentDiscountPercent}` | Skonto in Prozent, z. B. 2 | 2 |
+| `{EarlyPaymentDiscountUntil}` | Letzter Tag, an dem der Kunde mit Skonto zahlen darf | 06.12.2026 |
+| `{PaymentIban}` | IBAN, auf die gezahlt werden soll | DE02 1005 0000 0123 4567 89 |
+| `{PaymentLink}` | Zahlungslink (falls eingerichtet) | https://… |
+| `{PaymentMethod}` | Zahlart des Belegs, z. B. Überweisung, PayPal oder Vorkasse (mit deinem eigenen Namen für die Zahlart) | Überweisung |
+| `{PaymentReference}` | Verwendungszweck für die Überweisung (Belegnummer) | RE-2026-00042 |
+| `{PaymentTermDays}` | Zahlungsziel als Zahl der Tage, z. B. 14 | 14 |
 
 #### Positionen
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Pos.Nr}` | Positionsnummer | 1 |
-| `{Pos.ArtikelNr}` | Artikelnummer | FL-30 |
-| `{Pos.Bezeichnung}` | Bezeichnung der Position | Fliesen 30×60 |
-| `{Pos.Langtext}` | Langtext der Position | Feinsteinzeug, anthrazit |
-| `{Pos.Menge}` | Menge | 12,5 |
-| `{Pos.Einheit}` | Einheit, z. B. Std. oder m² | m² |
-| `{Pos.Einzelpreis}` | Einzelpreis (netto) | 39,90 € |
-| `{Pos.Rabatt}` | Rabatt der Position in Prozent | 5 |
-| `{Pos.Steuersatz}` | Steuersatz in Prozent | 19 |
-| `{Pos.Gesamt}` | Gesamtpreis der Position (netto) | 498,75 € |
+| `{ItemDescription}` | Langtext bzw. Beschreibung der Position, nur innerhalb von {Items} | Feinsteinzeug, anthrazit |
+| `{ItemDiscountPercent}` | Rabatt der Position in Prozent, nur innerhalb von {Items} | 5 |
+| `{ItemPosition}` | Laufende Nummer der Position (1, 2, 3 …), nur innerhalb von {Items} | 1 |
+| `{ItemQuantity}` | Menge der Position, nur innerhalb von {Items} | 12,5 |
+| `{ItemSku}` | Artikelnummer der Position, nur innerhalb von {Items} | FL-30 |
+| `{ItemTaxRate}` | Steuersatz der Position in Prozent, nur innerhalb von {Items} | 19 |
+| `{ItemTitle}` | Bezeichnung der Position, nur innerhalb von {Items} | Fliesen 30×60 |
+| `{ItemTotal}` | Menge × Einzelpreis abzüglich Rabatt, ohne Umsatzsteuer, nur innerhalb von {Items} | 498,75 € |
+| `{ItemUnit}` | Einheit der Position, z. B. Std., Stk. oder m², nur innerhalb von {Items} | m² |
+| `{ItemUnitPrice}` | Einzelpreis ohne Umsatzsteuer, nur innerhalb von {Items} | 39,90 € |
 
 #### Mahnung
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Mahnung.Stufe}` | Mahnstufe (0 = Zahlungserinnerung, 1 = 1. Mahnung, 2 = 2. Mahnung) | 1 |
-| `{Mahnung.Bezeichnung}` | Name der Stufe, z. B. „1. Mahnung“ | 1. Mahnung |
-| `{Mahnung.Frist}` | Neue Zahlungsfrist dieser Mahnung | 16.12.2026 |
-| `{Mahnung.Zinsen}` | Verzugszinsen (falls eingeschaltet) | 3,40 € |
-| `{Mahnung.Summe}` | Gesamtforderung: offener Betrag plus Gebühren und Zinsen | 1.125,51 € |
-| `{Mahnung.Gebuehr}` | Mahngebühr | 5,00 € |
-| `{Mahnung.UrspruenglichFaellig}` | Ursprüngliches Fälligkeitsdatum | 13.12.2026 |
-| `{Mahnung.TageUeberfaellig}` | Wie viele Tage die Zahlung überfällig ist | 12 |
+| `{ReminderDaysOverdue}` | Wie viele Tage die Zahlung überfällig ist | 12 |
+| `{ReminderDeadline}` | Neue Zahlungsfrist dieser Mahnung | 16.12.2026 |
+| `{ReminderFee}` | Mahngebühr dieser Mahnstufe | 5,00 € |
+| `{ReminderInterest}` | Verzugszinsen (falls eingeschaltet) | 3,40 € |
+| `{ReminderLevel}` | Mahnstufe (0 = Zahlungserinnerung, 1 = 1. Mahnung, 2 = 2. Mahnung) | 1 |
+| `{ReminderName}` | Name der Stufe, z. B. „1. Mahnung“ | 1. Mahnung |
+| `{ReminderOriginalDueDate}` | Ursprüngliches Fälligkeitsdatum der Rechnung, bevor gemahnt wurde | 13.12.2026 |
+| `{ReminderTotal}` | Gesamtforderung: offener Betrag plus Gebühren und Zinsen | 1.125,51 € |
 
-#### Datum
+#### Daten & Fristen
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Heute}` | Heutiges Datum (auch mit Versatz, z. B. {Heute+14T}) | 29.11.2026 |
+| `{Today}` | Heutiges Datum (auch mit Versatz, z. B. {Today+14d}) | 29.11.2026 |
 
 #### Links
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Link.AngebotAnnehmen}` | Link, über den der Kunde das Angebot annimmt | https://… |
-| `{Link.RechnungHerunterladen}` | Link zum Herunterladen der Rechnung | https://… |
+| `{InvoiceDownloadLink}` | Link zum Herunterladen der Rechnung | https://… |
+| `{QuoteAcceptLink}` | Link, über den der Kunde das Angebot annimmt | https://… |
 
 #### Bedingungen
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{Rabatt}` | Wahr, wenn ein Rabatt gewährt wird | ja |
-| `{Skonto}` | Wahr, wenn Skonto angeboten wird | ja |
-| `{Abschlag}` | Wahr, wenn Abschläge abgezogen werden | nein |
-| `{Kleinunternehmer}` | Wahr, wenn du Kleinunternehmer (§ 19 UStG) bist | nein |
-| `{ReverseCharge}` | Wahr bei Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG) | nein |
-| `{Innergemeinschaftlich}` | Wahr bei innergemeinschaftlicher Lieferung | nein |
-| `{Privatkunde}` | Wahr bei Privatkunden | nein |
-| `{Firmenkunde}` | Wahr bei Firmenkunden und Behörden | ja |
-| `{Lieferadresse.Abweichend}` | Wahr, wenn die Liefer-/Baustellenadresse von der Rechnungsadresse abweicht | ja |
+| `{HasDifferentDeliveryAddress}` | Für {if …}: trifft zu, wenn Liefer- bzw. Baustellenadresse und Rechnungsadresse verschieden sind | ja |
+| `{HasDiscount}` | Für {if …}: trifft zu, wenn auf dem Beleg ein Rabatt gewährt wird | ja |
+| `{HasDownPayment}` | Für {if …}: trifft zu, wenn bereits gezahlte Abschläge abgezogen werden | nein |
+| `{HasEarlyPaymentDiscount}` | Für {if …}: trifft zu, wenn Skonto angeboten wird | ja |
+| `{IsBusinessCustomer}` | Für {if …}: trifft zu bei Firmenkunden und Behörden | ja |
+| `{IsIntraCommunity}` | Für {if …}: trifft zu bei steuerfreier Lieferung in ein anderes EU-Land | nein |
+| `{IsPrivateCustomer}` | Für {if …}: trifft zu bei Privatkunden | nein |
+| `{IsReverseCharge}` | Für {if …}: trifft zu, wenn der Kunde die Steuer schuldet (§ 13b UStG) | nein |
+| `{IsSmallBusiness}` | Für {if …}: trifft zu, wenn du Kleinunternehmer (§ 19 UStG) bist | nein |
 
 #### Nummernkreis
 
-| Platzhalter | Bedeutung | Beispiel |
+| Platzhalter | Was eingesetzt wird | Beispiel |
 |---|---|---|
-| `{JJJJ}` | Jahr vierstellig (nur im Nummernkreis) | 2026 |
-| `{JJ}` | Jahr zweistellig (nur im Nummernkreis) | 26 |
+| `{Counter}` | Fortlaufender Zähler; {Counter:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis) | 00042 |
+| `{DD}` | Tag zweistellig (nur im Nummernkreis) | 29 |
 | `{MM}` | Monat zweistellig (nur im Nummernkreis) | 11 |
-| `{TT}` | Tag zweistellig (nur im Nummernkreis) | 29 |
-| `{Zähler}` (auch `{Zaehler}`) | Fortlaufender Zähler; {Zähler:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis) | 00042 |
+| `{YY}` | Jahr zweistellig (nur im Nummernkreis) | 26 |
+| `{YYYY}` | Jahr vierstellig (nur im Nummernkreis) | 2026 |
 
 ## 6 · Online-Shop verbinden (Shopify, WooCommerce, Shopware)
 

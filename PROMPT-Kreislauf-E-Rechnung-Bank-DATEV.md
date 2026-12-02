@@ -9,7 +9,7 @@ Angebot → Auftrag → Rechnung als E-Rechnung (XRechnung/ZUGFeRD) → Versand 
 Eingangsrechnung (E-Mail-Postfach/Upload) → Prüfung nach EN 16931 → Freigabe → Bezahlung per SEPA/EBICS → als bezahlt erkannt
 Alles (Ausgangs- und Eingangsrechnungen mit Belegbild und strukturierten Daten, Zahlungen) landet automatisch in DATEV Unternehmen online beim Steuerberater.
 
-Vorbild für Bankanbindung und Zahlungsabgleich ist Billbee: Konto einmal verbinden, Abruf manuell oder automatisch in einstellbaren Intervallen, automatische Zuordnung, Rest manuell zuordnen.
+Ziel für Bankanbindung und Zahlungsabgleich: Konto einmal verbinden, Abruf manuell oder automatisch in einstellbaren Intervallen, automatische Zuordnung, Rest manuell zuordnen.
 
 ## Ist-Stand (geprüft bei v0.2.81, bitte selbst verifizieren)
 - Eingang: `src/lib/invoicePdf.js` liest ZUGFeRD/Factur-X (CII) und XRechnung (UBL), aber nur Zahlungsfelder (IBAN, Betrag, Fälligkeit, Nummer, Lieferant). Fallback Heuristik + OCR, Lieferanten-Gedächtnis, Dublettenschutz in `Rechnungen.jsx`.
@@ -37,7 +37,7 @@ Vorbild für Bankanbindung und Zahlungsabgleich ist Billbee: Konto einmal verbin
 - Branding aus der bestehenden Theme-Engine, Pflichtangaben nach §14 UStG prüfen, bevor eine Rechnung festgeschrieben wird. Festgeschriebene Rechnungen sind unveränderbar (nur Storno), ins Hash-Ketten-Archiv.
 
 ## Phase 2b: Dokument-Designer und Platzhalter (Herzstück, muss richtig stark werden)
-Der Kunde soll Angebote, Auftragsbestätigungen, Rechnungen, Abschlags-/Schlussrechnungen, Gutschriften, Stornos, Mahnungen und E-Mails so gestalten können, dass sie wie aus seiner eigenen Agentur aussehen. Vorbild für den Funktionsumfang ist der Billbee-Layouteditor, aber moderner und visueller. Nutze für die Oberfläche die vorhandenen Design-Skills (z. B. frontend-design, ui-ux, designer-critic) und lass das Ergebnis am Ende kritisch reviewen.
+Der Kunde soll Angebote, Auftragsbestätigungen, Rechnungen, Abschlags-/Schlussrechnungen, Gutschriften, Stornos, Mahnungen und E-Mails so gestalten können, dass sie wie aus seiner eigenen Agentur aussehen. Der Layouteditor soll den vollen Funktionsumfang eines professionellen Layouteditors haben, aber moderner und visueller. Nutze für die Oberfläche die vorhandenen Design-Skills (z. B. frontend-design, ui-ux, designer-critic) und lass das Ergebnis am Ende kritisch reviewen.
 
 ### Designer
 - **Live-Vorschau neben den Einstellungen** (WYSIWYG, A4, mit echten oder Beispieldaten umschaltbar), Elemente per Drag & Drop verschieben, Raster/Hilfslinien, Zoom, Seite 1 und Folgeseiten getrennt ansehen.
@@ -46,7 +46,7 @@ Der Kunde soll Angebote, Auftragsbestätigungen, Rechnungen, Abschlags-/Schlussr
 - **Marke:** Logo-Upload (PNG/JPG/SVG) mit Position, Größe, „nur Seite 1"; weitere Logos/Siegel (z. B. Innung, Meisterbetrieb, Zertifikate) frei platzierbar. Beim Logo-Upload Farbpalette automatisch vorschlagen. Primär-, Akzent- und Textfarbe (HEX/RGB/Farbwähler, an die bestehende Theme-Engine `src/lib/theme.js` anknüpfen), Kontrastprüfung mit Warnung.
 - **Briefpapier:** Hintergrund-PDF hochladen, getrennt für erste Seite und Folgeseiten; Schalter „Briefpapier bei E-Rechnung weglassen".
 - **Schrift:** mehrere gute, lizenzfreie Schriften zur Auswahl (werden ins PDF eingebettet – nötig für PDF/A-3), Größe global und pro Bereich.
-- **Bereiche wie bei Billbee, alle einstellbar:**
+- **Bereiche, alle einstellbar:**
   - Allgemein: Layoutname, Dateiname mit Platzhaltern, Falz- und Lochmarken, Seitenränder, Schrift.
   - Kopf: Titelzeile („Rechnung", „Angebot" …) und Infoblock (Nummer, Datum, Kundennummer, Leistungszeitraum, Ansprechpartner, Referenz/Bauvorhaben) frei positionierbar, Text oben rechts, Barcode/QR optional.
   - Adressen: Absenderzeile, Empfänger im Fensterbereich nach DIN 5008 (Form A/B), abweichende Liefer-/Baustellenadresse (immer/nur bei Abweichung), Telefon ein/aus.
@@ -64,8 +64,8 @@ Der Kunde soll Angebote, Auftragsbestätigungen, Rechnungen, Abschlags-/Schlussr
 ### Platzhalter-System
 - **Eine zentrale Registry** (z. B. `src/lib/placeholders.js`) als einzige Quelle der Wahrheit: Name, Gruppe, Beschreibung, Beispielwert, Datentyp, wo erlaubt (Dokument, E-Mail, Dateiname, Nummernkreis). Aus dieser Registry entstehen automatisch: Auswahlmenü im Editor, Autovervollständigung, Hilfe-Seite in der App und der Abschnitt in der Bedienungsanleitung. Ein Test prüft, dass jeder Platzhalter dokumentiert ist.
 - **Syntax:** geschweifte Klammern, deutsch lesbar für Handwerker, z. B. `{Kunde.Vorname}`, `{Rechnung.Nummer}`; englische Aliasse optional. Einfügen über einen Button „{ } Platzhalter" an der Cursorposition statt Tippen.
-- **Mindestens diese Gruppen** (Umfang orientiert an Billbee): Firma (Name, Adresse, USt-ID, Bank, Telefon, Web), Kunde (Kundennummer, Firma, Anrede, förmliche Anrede, Titel, Vor-/Nachname, „Firma oder Name", E-Mail, Telefon, USt-ID, Leitweg-ID), Adressen (Rechnungs-, Liefer-/Baustellenadresse komplett und einzeln), Beleg (Art, Nummer, Datum, Leistungszeitraum, Bezug/Bauvorhaben, Angebotsnummer, Auftragsnummer, Bearbeiter), Beträge (Netto, Steuer, Brutto, Rabatt, Abschläge, bezahlt, offen, §35a-Anteil), Zahlung (Zahlart, Zahlungsziel in Tagen, Fälligkeitsdatum, Skontobetrag und -frist, IBAN, Verwendungszweck, Zahlungslink), Positionen (nur in einer Schleife), Mahnung (Stufe, Mahngebühr, ursprüngliches Fälligkeitsdatum), Datum/Zeit, Links (Angebot annehmen, Rechnung herunterladen).
-- **Formatierung und Logik** wie bei Billbee, nur verständlicher:
+- **Mindestens diese Gruppen**: Firma (Name, Adresse, USt-ID, Bank, Telefon, Web), Kunde (Kundennummer, Firma, Anrede, förmliche Anrede, Titel, Vor-/Nachname, „Firma oder Name", E-Mail, Telefon, USt-ID, Leitweg-ID), Adressen (Rechnungs-, Liefer-/Baustellenadresse komplett und einzeln), Beleg (Art, Nummer, Datum, Leistungszeitraum, Bezug/Bauvorhaben, Angebotsnummer, Auftragsnummer, Bearbeiter), Beträge (Netto, Steuer, Brutto, Rabatt, Abschläge, bezahlt, offen, §35a-Anteil), Zahlung (Zahlart, Zahlungsziel in Tagen, Fälligkeitsdatum, Skontobetrag und -frist, IBAN, Verwendungszweck, Zahlungslink), Positionen (nur in einer Schleife), Mahnung (Stufe, Mahngebühr, ursprüngliches Fälligkeitsdatum), Datum/Zeit, Links (Angebot annehmen, Rechnung herunterladen).
+- **Formatierung und Logik**, leicht verständlich:
   - Datumsformat: `{Rechnung.Datum:TT.MM.JJJJ}`, Kalenderwoche, nur Jahr/Monat.
   - Datumsversatz: `{Heute+14T}`, `{Rechnung.Datum+30T}`, `{Heute-1M}`.
   - Beträge mit/ohne Währung, Zahlenformat nach Kundenland.
@@ -92,11 +92,11 @@ Der Kunde soll Angebote, Auftragsbestätigungen, Rechnungen, Abschlags-/Schlussr
 - Original-XML unverändert archivieren (das XML ist das steuerliche Original), GoBD-Hinweise in der Verfahrensdoku ergänzen.
 - Freigabe-Workflow (Mitarbeiter erfasst, Admin gibt frei) → bestehende SEPA-/EBICS-Auszahlung.
 
-## Phase 5: Bankanbindung und Zahlungsabgleich (wie Billbee)
+## Phase 5: Bankanbindung und Zahlungsabgleich
 - **Zwei Wege zur Bank:**
   1. EBICS (vorhanden, Bank-Tarif): camt.053/052-Buchungen vollständig parsen (Betrag, Soll/Haben, Buchungs-/Valutadatum, Verwendungszweck, EndToEndId, Gegenname, Gegen-IBAN, Mandatsreferenz).
   2. Neu: Open-Banking-Kontoabruf über einen BaFin-lizenzierten Kontoinformationsdienst (Vorschlag finAPI, Alternativen prüfen: open-banking.io, Tink, GoCardless). iou.fm selbst darf keine eigene AIS-Lizenz brauchen – die Verbindung läuft über den lizenzierten Anbieter und dessen Web-Formular, iou.fm speichert keine Bank-PIN.
-- **Einstellungen pro Konto wie bei Billbee:** Abruf manuell oder automatisch; Intervall wählbar (1×, 2× oder höchstens 4× täglich, mit Zeitfenstern), Datum des letzten Abrufs merken und als Startdatum vorbelegen, Hinweis bei Bank-Limits und wenn die Bank einen zweiten Faktor verlangt (dann manuell). Ablauf der Zustimmung (SCA/Consent) überwachen und rechtzeitig zur Erneuerung auffordern.
+- **Einstellungen pro Konto:** Abruf manuell oder automatisch; Intervall wählbar (1×, 2× oder höchstens 4× täglich, mit Zeitfenstern), Datum des letzten Abrufs merken und als Startdatum vorbelegen, Hinweis bei Bank-Limits und wenn die Bank einen zweiten Faktor verlangt (dann manuell). Ablauf der Zustimmung (SCA/Consent) überwachen und rechtzeitig zur Erneuerung auffordern.
 - **Zuordnung (Matching), in dieser Reihenfolge:** eigene EndToEndId (iou.fm setzt sie bei eigenen Überweisungen schon) → Rechnungs-/Angebotsnummer im Verwendungszweck → Betrag + Kundenname/IBAN → Teilzahlung, Überzahlung, Skonto, Sammelzahlung mehrerer Rechnungen. Jeder Treffer mit Sicherheitswert; unsichere Treffer als Vorschlag, Rest in einer Liste zum manuellen Zuordnen.
 - Ausgänge ebenso: Lastschriften/Überweisungen den Eingangsrechnungen zuordnen und als bezahlt markieren.
 - Offene-Posten-Liste (Debitoren/Kreditoren), Mahnstufen mit Vorlagen, Zahlungserinnerung per E-Mail.

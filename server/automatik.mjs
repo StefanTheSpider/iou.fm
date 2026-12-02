@@ -1,4 +1,4 @@
-// Automatik: Wenn-Dann-Regeln laufen auf dem Hub (wie bei Billbee), z. B.
+// Automatik: Wenn-Dann-Regeln laufen auf dem Hub, z. B.
 // „neue Shopify-Bestellung → Rechnung erstellen → per Mail an den Kunden“.
 //
 // WICHTIG – bewusste Ausnahme vom Ende-zu-Ende-Prinzip, nur nach ausdrücklicher Freigabe:
@@ -229,17 +229,17 @@ async function mailSchritt(st, s, ctx, deps, { an, test = false } = {}) {
   if (!v) throw new Error("E-Mail-Vorlage nicht gefunden.");
   const doc = ctx.beleg?.doc || ctx.rechnung;
   const tctx = { doc, kunde: doc?.kunde || ctx.kunde, firma: p.firma || {}, heute: (ctx.jetzt || new Date()).toISOString().slice(0, 10) };
-  // Englische Fassung der Vorlage, wenn Beleg bzw. Kunde Englisch ist (wie Billbee-Vorlagen je Sprache).
+  // Englische Fassung der Vorlage, wenn Beleg bzw. Kunde Englisch ist.
   const en = (doc?.sprache || tctx.kunde?.sprache) === "en" && (v.betreffEn || v.textEn);
   if (en) tctx.sprache = "en";
   const betreff = (test ? "[TEST] " : "") + renderTemplate((en && v.betreffEn) || v.betreff || "", tctx).replace(/[\r\n]+/g, " ");
   const quelle = (en && v.textEn) || v.text || "";
-  // „Text ist HTML“ (wie Billbee „Ist HTML Code“): HTML-Mail plus Klartext-Fassung ohne Tags.
+  // „Text ist HTML“: HTML-Mail plus Klartext-Fassung ohne Tags.
   const html = v.istHtml ? renderTemplate(quelle, tctx, { mode: "html" }) : v.html ? renderTemplate(v.html, tctx, { mode: "html" }) : undefined;
   const text = v.istHtml ? renderTemplate(quelle, tctx).replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|h\d|li|tr)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim() : renderTemplate(quelle, tctx);
   const bcc = String(s.bcc || "").split(/[,;\s]+/).filter(Boolean);
   const anhaenge = anhaengeFuer(ctx.beleg, v.anhang === "beleg");
-  // Feste Anhänge des Layouts (AGB, Sicherungsschein …) – wie bei Billbee je Layout.
+  // Feste Anhänge des Layouts (AGB, Sicherungsschein …).
   if (anhaenge.length) {
     const layout = layoutFuer(st, ctx.beleg.doc, ctx.beleg.doc.layoutId);
     for (const a of (layout.anhaenge || []).filter((x) => x.mitEmail !== false)) {
@@ -385,7 +385,7 @@ async function mahnungSchritt(st, s, ctx, deps) {
   const pdf = await deps.renderPdf({ data: mahnungZuPdfDaten({ ...doc, sprache: "de" }, m, { company: firma, layout, heute }), logo: bild(layout.logo), briefpapier: bild(layout.briefpapier?.seite1), briefpapierFolge: bild(layout.briefpapier?.folge), zeit: jetzt.toISOString().slice(0, 19) });
   const stufe = cfg.stufen[m.stufe] || {};
   const tctx = mahnTextKontext(doc, m, heute);
-  const betreff = renderTemplate(stufe.betreff || `${m.name} zu Rechnung {Beleg.Nummer}`, tctx).replace(/[\r\n]+/g, " ");
+  const betreff = renderTemplate(stufe.betreff || `${m.name} zu Rechnung {DocumentNumber}`, tctx).replace(/[\r\n]+/g, " ");
   const text = renderTemplate(stufe.text || "", tctx) + `\n\nGesamtforderung: ${euro(m.summeCent)}, zahlbar bis ${de(m.frist)}.\n\nMit freundlichen Grüßen\n${firma.name || ""}`;
   const bcc = String(s.bcc || "").split(/[,;\s]+/).filter(Boolean);
   const r = await deps.sendeMail(st.paket?.mailKonto, { an: [an], bcc, betreff, text, anhaenge: [{ dateiname: mahnDateiname(doc, m), bytes: pdf }], antwortAn: firma.email });
@@ -459,7 +459,7 @@ export async function verarbeite(st, ereignis, b, deps, { nurRegelId = null } = 
         if (x.passt && r2.stopp) break;
       }
     }
-    // „Danach keine weiteren Regeln“ (wie bei Billbee): nur wenn diese Regel gegriffen hat.
+    // „Danach keine weiteren Regeln“: nur wenn diese Regel gegriffen hat.
     if (passt && regel.stopp) break;
   }
 }
