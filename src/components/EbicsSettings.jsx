@@ -172,7 +172,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
       </p>
 
       {!allowed && (
-        <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "10px 12px", color: "#e7c982" }}>
+        <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "10px 12px", color: "var(--amber)" }}>
           🔒 Die EBICS-Bankanbindung ist im Tarif <strong>Bank</strong> enthalten. Unter „Abo &amp; Lizenz" upgraden, um sie zu nutzen.
         </p>
       )}
@@ -185,7 +185,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
         <div style={{ marginTop: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
             <span className="note" style={{ margin: 0 }}>Status:</span>
-            <strong style={{ color: status === EBICS_STATUS.ACTIVE ? "var(--ok, #3ddc97)" : "var(--text, inherit)" }}>
+            <strong style={{ color: status === EBICS_STATUS.ACTIVE ? "var(--green)" : "var(--text, inherit)" }}>
               {ebicsStatusLabel(cfg)}
             </strong>
           </div>
@@ -193,7 +193,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
           {/* Fortschritt + genau EIN nächster Schritt – damit man im mehrstufigen Ablauf nicht die Orientierung verliert. */}
           <Stepper current={currentStep} />
           <div style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: .4, color: "#e7c982" }}>👉 DEIN NÄCHSTER SCHRITT</div>
+            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: .4, color: "var(--amber)" }}>👉 DEIN NÄCHSTER SCHRITT</div>
             <div style={{ marginTop: 4, fontSize: 14, lineHeight: 1.45 }}>{NEXT_STEP[currentStep]}</div>
           </div>
 
@@ -235,7 +235,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
               </select></label>
           </div>
           {bank?.unsupported && (
-            <p className="note" style={{ color: "#e7c982" }}>⚠ {bank.warning}</p>
+            <p className="note" style={{ color: "var(--amber)" }}>⚠ {bank.warning}</p>
           )}
           {bank && !bank.unsupported && (bank.hostId || bank.url) && (
             <p className="note" style={{ marginTop: 0 }}>✓ Host-ID und URL für {bank.name} sind vorausgefüllt. Kunden-ID und Teilnehmer-ID stehen in deinem Bankbrief.</p>
@@ -259,7 +259,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
           <button className="btn" disabled={!configReady || busy === "gen"} onClick={generate}>
             {keys ? "Schlüssel neu erzeugen" : "Schlüssel erzeugen"}
           </button>
-          {keys && <p className="note" style={{ marginTop: 6, color: "#e7c982" }}>⚠ „Neu erzeugen" macht einen bereits an die Bank gesendeten INI-Brief ungültig – nur nutzen, wenn du wirklich neu initialisieren willst.</p>}
+          {keys && <p className="note" style={{ marginTop: 6, color: "var(--amber)" }}>⚠ „Neu erzeugen" macht einen bereits an die Bank gesendeten INI-Brief ungültig – nur nutzen, wenn du wirklich neu initialisieren willst.</p>}
           {!configReady && <p className="note" style={{ marginTop: 6 }}>Bitte zuerst Host-ID, Kunden-ID, Teilnehmer-ID und URL ausfüllen.</p>}
 
           <div style={{ marginTop: 14, padding: 12, border: "1px solid rgba(61,220,151,.35)", borderRadius: 8, background: "rgba(61,220,151,.06)" }}>
@@ -293,7 +293,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
             (Adresse/Fax/E-Mail stehen in deinen Bank-Unterlagen zum EBICS-Zugang). Die Bank gleicht Brief und elektronische Schlüssel ab und
             schaltet <strong>genau diese</strong> Schlüssel frei.
           </p>
-          <p className="note" style={{ marginTop: 6, color: "#e7c982" }}>
+          <p className="note" style={{ marginTop: 6, color: "var(--amber)" }}>
             ⏱ <strong>Wichtig:</strong> Der unterschriebene INI-Brief muss <strong>innerhalb von ca. 10 Tagen nach dem elektronischen Einreichen (3a)</strong> bei der Bank sein.
             Am schnellsten per E-Mail/Fax. Tipp: 3a und 3b direkt nacheinander erledigen.
           </p>
@@ -319,7 +319,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
           </label>
 
           {err && <p className="error-text" style={{ marginTop: 12 }}>{err}</p>}
-          {msg && <p className="note" style={{ color: "var(--ok, #3ddc97)", marginTop: 12 }}>{msg}</p>}
+          {msg && <p className="note" style={{ color: "var(--green)", marginTop: 12 }}>{msg}</p>}
         </div>
       )}
     </div>

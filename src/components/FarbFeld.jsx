@@ -52,7 +52,7 @@ export default function FarbFeld({ label, value, onChange, disabled = false, all
         <input type="color" value={hex || "#000000"} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={`${label}: Farbe wählen`} />
         <label className="farb-hex"><b>#</b>
           <input type="text" inputMode="text" autoCapitalize="none" spellCheck={false} maxLength={22}
-            value={hexTxt.replace(/^#/, "")} placeholder={allowEmpty ? "leer = Standard" : "3ddc97"} disabled={disabled}
+            value={hexTxt.replace(/^#/, "")} placeholder={allowEmpty ? "Standard" : "3ddc97"} disabled={disabled}
             onFocus={() => { tippt.current = "hex"; }} onChange={(e) => hexAendern(e.target.value)} onBlur={hexFertig} aria-label={`${label}: Hex-Wert`} />
         </label>
         {["R", "G", "B"].map((k, i) => (

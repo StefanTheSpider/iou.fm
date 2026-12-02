@@ -129,13 +129,13 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
       </p>
 
       {!cfg ? (err ? <p className="error-text">{err} <button className="btn ghost small" onClick={refreshCfg}>Erneut versuchen</button></p> : <p className="note">Lädt …</p>) : !cfg.available ? (
-        <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "10px 12px", color: "#e7c982" }}>
+        <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "10px 12px", color: "var(--amber)" }}>
           🔧 Der E-Mail-Empfang ist serverseitig noch nicht eingerichtet (Inbound-Dienst fehlt). Adresse wird aktiv, sobald das steht.
         </p>
       ) : (
         <>
           {DATEV_ENABLED && cfg.datevConfirmLink && (
-            <p className="note" style={{ background: "rgba(90,217,160,.12)", border: "1px solid rgba(90,217,160,.45)", borderRadius: 8, padding: "12px 14px", color: "#bdf0d6" }}>
+            <p className="note" style={{ background: "rgba(90,217,160,.12)", border: "1px solid rgba(90,217,160,.45)", borderRadius: 8, padding: "12px 14px", color: "var(--green)" }}>
               ✅ <strong>Fast fertig:</strong> einmal in DATEV freigeben – danach verschwindet dieser Hinweis automatisch.
               <br />
               <button className="btn" style={{ marginTop: 8 }} disabled={busy === "confirm"} onClick={async () => { if (onOpen) { try { await onOpen(cfg.datevConfirmLink); } catch { /* egal */ } } await confirmDone(); }}>{busy === "confirm" ? "…" : "DATEV-Absender jetzt freigeben"}</button>
@@ -208,7 +208,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
                 und den Link in der Bestätigungsmail anklicken (kommt in dein normales Postfach). Die dort angezeigte Ziel-Adresse für <em>Rechnungseingang</em> hier eintragen.
               </p>
               {cfg.datevEmail && !istDatevAdresse(cfg.datevEmail) && (
-                <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "8px 10px", color: "#e7c982", marginTop: 4 }}>
+                <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "8px 10px", color: "var(--amber)", marginTop: 4 }}>
                   Hinweis: DATEV-Upload-Adressen enden auf <code>@uploadmail.datev.de</code>. Bitte die Adresse prüfen.
                 </p>
               )}
@@ -216,7 +216,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           )}
           <p className="note" style={{ marginTop: 0 }}>Dieser Empfänger gilt für die Funktionen unten.</p>
           {cfg.belegEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(cfg.belegEmail).trim()) && (
-            <p className="note" style={{ background: "rgba(255,107,107,.12)", border: "1px solid rgba(255,107,107,.5)", borderRadius: 8, padding: "10px 12px", color: "#ffb3b3", marginTop: 4 }}>
+            <p className="note" style={{ background: "rgba(255,107,107,.12)", border: "1px solid rgba(255,107,107,.5)", borderRadius: 8, padding: "10px 12px", color: "var(--red)", marginTop: 4 }}>
               ⚠️ Die Steuerberater-Adresse ist <strong>keine vollständige E-Mail-Adresse</strong> (es fehlt z. B. <code>@…</code>).
             </p>
           )}
@@ -308,7 +308,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           {belege && belege.length === 0 && <p className="note" style={{ marginTop: 8 }}>Noch keine Belege empfangen.</p>}
 
           {err && <p className="error-text" style={{ marginTop: 10 }}>{err}</p>}
-          {msg && <p className="note" style={{ color: "var(--ok, #3ddc97)", marginTop: 10 }}>{msg}</p>}
+          {msg && <p className="note" style={{ color: "var(--green)", marginTop: 10 }}>{msg}</p>}
         </>
       )}
     </div>

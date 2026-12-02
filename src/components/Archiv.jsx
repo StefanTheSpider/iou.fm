@@ -113,7 +113,7 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
               {accountList.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>
-          <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Suche (Empfänger, Bestellnr., Verwendungszweck, Datei…)" style={{ maxWidth: 280 }} />
+          <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Suche (Empfänger, Bestellnr., Verwendungszweck, Datei…)" style={{ flex: "1 1 280px", minWidth: 220 }} />
         </div>
       </div>
 
@@ -130,7 +130,7 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
         )}
       </div>
 
-      {dl && <p className="note" style={{ color: "var(--ok, #3ddc97)", margin: "0 0 10px" }}>{dl}</p>}
+      {dl && <p className="note" style={{ color: "var(--green)", margin: "0 0 10px" }}>{dl}</p>}
 
       <div className="table-wrap">
         <table>
@@ -150,9 +150,9 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
                   <td style={{ width: 24, borderLeft: `4px solid ${c.bd}` }}>{isOpen ? "▾" : "▸"}</td>
                   <td>{deDate(b.execDate)}</td><td className="muted">{deDate(b.createdAt)}</td>
                   <td><span className="pill" style={{ background: c.bg, color: c.fg }}>{kindLabel(b.kind)}</span></td>
-                  <td>{b.accountLabel}</td><td>{b.count}</td>
+                  <td style={{ whiteSpace: "normal", minWidth: 120 }}>{b.accountLabel}</td><td>{b.count}</td>
                   <td className="amount">{formatEur(b.sumCents)}</td>
-                  <td className="muted">{highlight(b.filename, ql)}</td>
+                  <td className="muted" style={{ whiteSpace: "normal", wordBreak: "break-word", minWidth: 140 }}>{highlight(b.filename, ql)}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {canPay && b.xml && <button className="btn ghost small" onClick={(e) => { e.stopPropagation(); reDownload(b); }}>erneut laden</button>}
                     {canPay && b.kind === "rechnung" && onSendRechnungBelege && <button className="btn ghost small" style={{ marginLeft: 6 }} disabled={sendBusy === b.id} onClick={(e) => { e.stopPropagation(); resendBelege(b); }}>{sendBusy === b.id ? "Sende…" : "An Steuerberater senden"}</button>}

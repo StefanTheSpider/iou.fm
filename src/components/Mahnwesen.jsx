@@ -96,22 +96,22 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
         {!liste.length && <p>Keine offenen Rechnungen. 🎉</p>}
         {liste.length > 0 && (
           <div style={{ overflowX: "auto" }}>
-            <table>
+            <table className="stack-table">
               <thead><tr><th>Rechnung</th><th>Kunde</th><th>fällig</th><th style={{ textAlign: "right" }}>offen</th><th>Stand</th><th></th></tr></thead>
               <tbody>
                 {liste.map((e) => {
                   const m = e.letzte;
                   return (
                     <tr key={e.doc.id}>
-                      <td>{e.doc.nummer}</td>
-                      <td>{kundeName(e.doc.kunde)}</td>
-                      <td>{de(e.faellig)}{e.tageUeberfaellig > 0 && <span className="note"> · {e.tageUeberfaellig} T. überfällig</span>}</td>
-                      <td style={{ textAlign: "right" }}>{formatEur(e.offenCent)}</td>
-                      <td>
+                      <td data-label="Rechnung">{e.doc.nummer}</td>
+                      <td data-label="Kunde" style={{ whiteSpace: "normal" }}>{kundeName(e.doc.kunde)}</td>
+                      <td data-label="fällig">{de(e.faellig)}{e.tageUeberfaellig > 0 && <div className="note" style={{ margin: 0 }}>{e.tageUeberfaellig} T. überfällig</div>}</td>
+                      <td data-label="offen" style={{ textAlign: "right" }}>{formatEur(e.offenCent)}</td>
+                      <td data-label="Stand" style={{ whiteSpace: "normal", minWidth: 160 }}>
                         {m ? <>{m.name} vom {de(m.datum)}{m.versand ? <span className="note"> · {m.versand.art === "post" ? "per Post" : `gesendet an ${m.versand.an}`}</span> : <span className="note" style={{ color: "var(--amber)" }}> · noch nicht versendet</span>}</> : <span className="note">noch nicht gemahnt</span>}
-                        {e.naechste && !e.mahnbar && e.mahnbarAb && <div className="note">{e.naechste.name} ab {de(e.mahnbarAb)}</div>}
+                        {e.naechste && !e.mahnbar && e.mahnbarAb && <div className="note" style={{ margin: 0 }}>{e.naechste.name} ab {de(e.mahnbarAb)}</div>}
                       </td>
-                      <td style={{ whiteSpace: "nowrap" }}>
+                      <td className="stack-actions">
                         {canEdit && e.mahnbar && <button className="btn small" disabled={busy === e.doc.id} onClick={() => erstellen(e)}>{e.naechste.name} erstellen</button>}
                         {m && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => pdfLaden(e.doc, m)}>PDF</button>}
                         {m && !m.versand && sendeMail && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => senden(e.doc, m)}>Per E-Mail senden</button>}

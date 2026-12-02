@@ -133,9 +133,9 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
           {REZEPTE.map((z) => {
             const da = regeln.find((r) => r.rezept === z.id);
             return (
-              <div key={z.id} className="card" style={{ margin: 0 }}>
+              <div key={z.id} className="card" style={{ margin: 0, display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
                 <b>{z.titel}</b>
-                <p className="note">{z.text}</p>
+                <p className="note" style={{ flex: 1 }}>{z.text}</p>
                 {da ? <span className="note">✓ schon in deinen Regeln</span>
                   : canEdit && <button className="btn small" onClick={() => setEdit(regelAusRezept(z.id))}>Übernehmen und anpassen</button>}
               </div>
@@ -155,7 +155,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
         {!regeln.length && <p className="note">Noch keine Regeln. Übernimm oben einen fertigen Ablauf.</p>}
         {regeln.length > 1 && <p className="note">Die Regeln laufen von oben nach unten. Mit den Pfeilen änderst du die Reihenfolge.</p>}
         {regeln.map((r, i) => (
-          <div key={r.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid var(--line, #eee)" }}>
+          <div key={r.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid var(--border)" }}>
             <label title={r.aktiv ? "Regel läuft" : "Regel ist aus"} style={{ paddingTop: 2 }}>
               <input type="checkbox" checked={!!r.aktiv} disabled={!canEdit} onChange={(e) => { const f = validiereRegel({ ...r, aktiv: e.target.checked }, { vorlagen, layouts: data.layouts || [] }); if (e.target.checked && f.length) return toastError(f[0]); speichereRegel({ ...r, aktiv: e.target.checked }); }} />
             </label>
@@ -177,7 +177,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
         <h3 style={{ marginTop: 0 }}>E-Mail-Vorlagen</h3>
         <p className="note">Jede Vorlage kannst du dir vorher selbst als Test-E-Mail schicken.</p>
         {vorlagen.map((v) => (
-          <div key={v.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #eee)" }}>
+          <div key={v.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--border)" }}>
             <div style={{ flex: 1 }}><b>{v.name}</b><div className="note">{v.betreff}</div></div>
             {canEdit && <button className="btn ghost small" onClick={() => setVorlage(v)}>Bearbeiten & testen</button>}
           </div>

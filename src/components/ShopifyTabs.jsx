@@ -18,8 +18,8 @@ export function Anfragen({ feed, onRefresh, busy }) {
       {st && (
         <div className="summary-bar">
           <div className="stat"><div className="num">{st.open ?? reqs.length}</div><div className="lbl">offen</div></div>
-          <div className="stat"><div className="num" style={{ color: "var(--ok, #3ddc97)" }}>{st.won}</div><div className="lbl">gewonnen</div></div>
-          <div className="stat"><div className="num" style={{ color: "var(--danger, #ff6b6b)" }}>{st.lost}</div><div className="lbl">verloren</div></div>
+          <div className="stat"><div className="num" style={{ color: "var(--green)" }}>{st.won}</div><div className="lbl">gewonnen</div></div>
+          <div className="stat"><div className="num" style={{ color: "var(--red)" }}>{st.lost}</div><div className="lbl">verloren</div></div>
           <div className="stat"><div className="num">{st.winRate != null ? st.winRate + " %" : "—"}</div><div className="lbl">Gewinnquote</div></div>
           {(st.accepted > 0 || st.chargeRefunded > 0) && (
             <div className="stat"><div className="num">{st.accepted + st.chargeRefunded}</div><div className="lbl">akzeptiert/erstattet</div></div>
@@ -47,8 +47,8 @@ export function Anfragen({ feed, onRefresh, busy }) {
                   <tr key={y.year}>
                     <td className="mono">{y.year}</td>
                     <td className="amount">{y.decided}</td>
-                    <td className="amount" style={{ color: "var(--ok, #3ddc97)" }}>{y.won}</td>
-                    <td className="amount" style={{ color: "var(--danger, #ff6b6b)" }}>{y.lost}</td>
+                    <td className="amount" style={{ color: "var(--green)" }}>{y.won}</td>
+                    <td className="amount" style={{ color: "var(--red)" }}>{y.lost}</td>
                     <td className="amount">{y.winRate != null ? y.winRate + " %" : "—"}</td>
                     <td className="amount">{y.inquiry?.winRate != null ? y.inquiry.winRate + " %" : "—"}</td>
                     <td className="amount">{y.chargeback?.winRate != null ? y.chargeback.winRate + " %" : "—"}</td>
@@ -57,8 +57,8 @@ export function Anfragen({ feed, onRefresh, busy }) {
                 <tr style={{ fontWeight: 700, borderTop: "2px solid var(--border, #333)" }}>
                   <td>Gesamt</td>
                   <td className="amount">{st.decided}</td>
-                  <td className="amount" style={{ color: "var(--ok, #3ddc97)" }}>{st.won}</td>
-                  <td className="amount" style={{ color: "var(--danger, #ff6b6b)" }}>{st.lost}</td>
+                  <td className="amount" style={{ color: "var(--green)" }}>{st.won}</td>
+                  <td className="amount" style={{ color: "var(--red)" }}>{st.lost}</td>
                   <td className="amount">{st.winRate != null ? st.winRate + " %" : "—"}</td>
                   <td className="amount">{st.inquiry?.winRate != null ? st.inquiry.winRate + " %" : "—"}</td>
                   <td className="amount">{st.chargeback?.winRate != null ? st.chargeback.winRate + " %" : "—"}</td>

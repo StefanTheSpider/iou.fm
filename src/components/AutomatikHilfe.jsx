@@ -8,7 +8,7 @@ const GLOSSAR_URL = "https://stefanthespider.github.io/iou.fm/anleitung.html#glo
 
 const box = { background: "var(--raised)", borderRadius: 8, padding: "10px 12px", marginTop: 8 };
 const tab = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
-const td = { padding: "4px 6px", borderTop: "1px solid var(--line, #e3e6ea)", verticalAlign: "top" };
+const td = { padding: "6px 8px", borderTop: "1px solid var(--border)", verticalAlign: "top", whiteSpace: "normal" };
 // Platzhalter-Hilfe als Karten untereinander: bleibt in jeder Spaltenbreite lesbar, Code bricht um.
 const liste = { display: "grid", gap: 8, marginTop: 8, minWidth: 0, maxWidth: "100%" };
 const karte = { border: "1px solid var(--border, #242a33)", borderRadius: 8, padding: "10px 12px", background: "var(--raised, #1b1f27)", minWidth: 0, overflow: "hidden" };

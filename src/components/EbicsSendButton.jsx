@@ -42,7 +42,7 @@ export default function EbicsSendButton({ data, xml, meta = {}, style, allowed =
         {busy ? "Wird gesendet…" : "Per EBICS an Bank senden"}
       </button>
       {err && <span className="error-text" style={{ margin: 0 }}>{err}</span>}
-      {msg && <span className="note" style={{ margin: 0, color: "var(--ok, #3ddc97)" }}>{msg}</span>}
+      {msg && <span className="note" style={{ margin: 0, color: "var(--green)" }}>{msg}</span>}
     </span>
   );
 }

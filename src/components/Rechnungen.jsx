@@ -397,8 +397,8 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
         </div>
         {scan && <p className="note" style={{ color: "var(--secondary, #5b8cff)" }}>{scan}</p>}
         {error && <p className="error-text">{error}</p>}
-        {saved && <p className="note" style={{ color: "var(--ok, #3ddc97)" }}>{saved}</p>}
-        {belegMsg && <p className="note" style={{ color: belegMsg.startsWith("✓") ? "var(--ok, #3ddc97)" : "var(--muted)" }}>{belegMsg}</p>}
+        {saved && <p className="note" style={{ color: "var(--green)" }}>{saved}</p>}
+        {belegMsg && <p className="note" style={{ color: belegMsg.startsWith("✓") ? "var(--green)" : "var(--muted)" }}>{belegMsg}</p>}
       </div>
 
       <div className="summary-bar">
@@ -495,7 +495,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
                   <option value="ja">Ja – geprüft</option>
                 </select>
                 {r.checked && r.checkedBy
-                  ? <span className="note" style={{ fontSize: 11, color: "var(--ok, #3ddc97)" }}>✓ geprüft von {r.checkedBy}{r.checkedAt ? ` · ${deDate(r.checkedAt)}` : ""}</span>
+                  ? <span className="note" style={{ fontSize: 11, color: "var(--green)" }}>✓ geprüft von {r.checkedBy}{r.checkedAt ? ` · ${deDate(r.checkedAt)}` : ""}</span>
                   : <span className="note" style={{ fontSize: 11 }}>{mayReview ? "Erst bei Ja auszahlbar." : "Nur freigegebene Mitarbeiter dürfen prüfen (Stammdaten)."}</span>}
               </label>
             )}
@@ -556,7 +556,7 @@ function DuplicateModal({ row, reason = "paid", onClose, onRemove, onForwardOnly
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 80, padding: 20 }} onClick={onClose}>
       <div className="card" style={{ width: 560, maxWidth: "94vw", border: "2px solid #ff5f5f" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontSize: 40, lineHeight: 1, marginBottom: 6 }}>⚠️</div>
-        <h2 style={{ marginTop: 0, color: "#ff7b7b" }}>{reason === "noiban" ? "Keine Bankverbindung gefunden" : reason === "paid_ext" ? "Evtl. bereits bezahlt – bitte prüfen" : "Diese Rechnung wurde wahrscheinlich schon bezahlt!"}</h2>
+        <h2 style={{ marginTop: 0, color: "var(--red)" }}>{reason === "noiban" ? "Keine Bankverbindung gefunden" : reason === "paid_ext" ? "Evtl. bereits bezahlt – bitte prüfen" : "Diese Rechnung wurde wahrscheinlich schon bezahlt!"}</h2>
         {reason === "noiban"
           ? <p style={{ fontSize: 15 }}>Diese Rechnung enthält <strong>keine IBAN/Bankverbindung</strong>. Sie ist deshalb <strong>nicht per SEPA überweisbar</strong> (z. B. ein Angebot/Proforma oder eine bereits per PayPal/Karte bezahlte Rechnung). Du kannst die IBAN unten manuell ergänzen – oder die Rechnung nur an den Steuerberater geben.</p>
           : reason === "paid_ext"

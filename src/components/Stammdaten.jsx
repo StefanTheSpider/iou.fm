@@ -108,11 +108,11 @@ function Suppliers({ data, updateData }) {
       <p className="note">Wiederkehrende Empfänger – einmal anlegen, dann in der Rechnungsprüfung & Sammelüberweisung auswählen.</p>
       {suppliers.length > 0 && (
         <div className="table-wrap" style={{ marginBottom: 16 }}>
-          <table>
+          <table className="stack-table">
             <thead><tr><th>Name</th><th>IBAN</th><th>BIC</th><th></th></tr></thead>
             <tbody>{suppliers.map((s) => (
-              <tr key={s.id}><td>{s.name}</td><td>{formatIban(s.iban)}</td><td>{s.bic || <span className="muted">—</span>}</td>
-                <td><button className="btn danger small" onClick={() => remove(s.id)}>Löschen</button></td></tr>
+              <tr key={s.id}><td data-label="Name">{s.name}</td><td data-label="IBAN">{formatIban(s.iban)}</td><td data-label="BIC">{s.bic || <span className="muted">—</span>}</td>
+                <td className="stack-actions"><button className="btn danger small" onClick={() => remove(s.id)}>Löschen</button></td></tr>
             ))}</tbody>
           </table>
         </div>
@@ -163,16 +163,16 @@ function ModuleConfig({ data, updateData }) {
           <option value="sammel">Sammelüberweisung (allgemein)</option>
         </select>
       </label>
-      <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-        <input type="checkbox" checked={rechnung} onChange={(e) => toggleRechnung(e.target.checked)} />
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 8 }}>
+        <input type="checkbox" style={{ marginTop: 3 }} checked={rechnung} onChange={(e) => toggleRechnung(e.target.checked)} />
         <span><strong>Rechnungsprüfung</strong> aktivieren – Rechnungen gegen die tatsächlich angenommene Ware abgleichen, freigegebenen Betrag in die Sammelüberweisung übernehmen (z. B. Gastronomie/Lieferanten).</span>
       </label>
-      <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
-        <input type="checkbox" checked={rechnungZahlung} onChange={(e) => toggleZahlung(e.target.checked)} />
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 10 }}>
+        <input type="checkbox" style={{ marginTop: 3 }} checked={rechnungZahlung} onChange={(e) => toggleZahlung(e.target.checked)} />
         <span><strong>Rechnungen (Zahlungen)</strong> aktivieren – Rechnungs-PDFs einlesen (E-Rechnung/Mustererkennung + Lieferanten-Gedächtnis) und als SEPA-Datei auszahlen.</span>
       </label>
-      <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
-        <input type="checkbox" checked={kreislauf} onChange={(e) => toggleKreislauf(e.target.checked)} />
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 10 }}>
+        <input type="checkbox" style={{ marginTop: 3 }} checked={kreislauf} onChange={(e) => toggleKreislauf(e.target.checked)} />
         <span><strong>Angebote &amp; Rechnungen schreiben</strong> aktivieren – Kunden, Leistungen, Angebote, Rechnungen als E-Rechnung (XRechnung/ZUGFeRD), Rechnungs-Gestaltung, Mahnwesen, Zahlungsabgleich und die <strong>Automatik mit Wenn-Dann-Regeln</strong> (z. B. Shopify-Rechnungen automatisch erstellen und mailen). Danach erscheint in der Seitenleiste die Gruppe „Verkaufen“ mit „Rechnungen &amp; Angebote“ und dem grünen Knopf „Neue Rechnung“.</span>
       </label>
       {rechnungZahlung && (
@@ -223,22 +223,22 @@ function Users({ auth, data, updateData }) {
       <p className="note">Als Admin legst du Mitarbeiter-Logins an. Jeder meldet sich mit eigenem Benutzernamen + Passwort an – die Daten bleiben dabei durchgehend verschlüsselt. Änderungen hier werden sofort gespeichert.</p>
 
       <div className="table-wrap" style={{ marginBottom: 16 }}>
-        <table>
+        <table className="stack-table">
           <thead><tr><th>Benutzer</th><th>Rolle</th><th>Rechnungen prüfen &amp; weiterleiten</th><th></th></tr></thead>
           <tbody>
             {auth.users.map((u) => {
               const isSelf = u.username.toLowerCase() === auth.currentUser.username.toLowerCase();
               return (
                 <tr key={u.username}>
-                  <td>{u.username}{isSelf && <span className="muted"> · du</span>}</td>
-                  <td>{u.role === "admin" ? "Admin" : "Mitarbeiter"}</td>
-                  <td>{u.role === "admin"
+                  <td data-label="Benutzer">{u.username}{isSelf && <span className="muted"> · du</span>}</td>
+                  <td data-label="Rolle">{u.role === "admin" ? "Admin" : "Mitarbeiter"}</td>
+                  <td data-label="Prüfen">{u.role === "admin"
                     ? <span className="muted">immer (Admin)</span>
                     : <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                         <input type="checkbox" checked={mayReview(u)} onChange={(e) => toggleReviewer(u.username, e.target.checked)} />
                         <span className="muted">{mayReview(u) ? "darf prüfen" : "gesperrt"}</span>
                       </label>}</td>
-                  <td>{!isSelf && (
+                  <td className="stack-actions">{!isSelf && (
                     <button className="btn danger small" disabled={busy} onClick={async () => { setError(""); setBusy(true); try { await auth.removeUser(u.username); } catch (err) { setError(err.message || "Entfernen fehlgeschlagen."); } finally { setBusy(false); } }}>Entfernen</button>
                   )}</td>
                 </tr>
@@ -342,8 +342,8 @@ function ShopifySettings({ data, updateData, shopify }) {
       {/* Einfacher Weg: 1 Klick verbinden (OAuth) */}
       {shopify && (
         conn?.hasToken ? (
-          <div className="card" style={{ background: "rgba(61,220,151,0.08)", borderColor: "var(--ok, #3ddc97)" }}>
-            <strong style={{ color: "var(--ok, #3ddc97)" }}>✓ Mit Shopify verbunden</strong>
+          <div className="card" style={{ background: "rgba(61,220,151,0.08)", borderColor: "var(--green)" }}>
+            <strong style={{ color: "var(--green)" }}>✓ Mit Shopify verbunden</strong>
             {conn.shopifyDomain && <span className="muted"> · {conn.shopifyDomain}</span>}
             <div style={{ marginTop: 8 }}>
               <button className="btn ghost small" onClick={() => setConn(null)}>Anderen Shop verbinden</button>
@@ -395,7 +395,7 @@ function ShopifySettings({ data, updateData, shopify }) {
             ))}
           </div>
           {err && <p className="error-text">{err}</p>}
-          {msg && <p className="note" style={{ color: "var(--ok, #3ddc97)" }}>{msg}</p>}
+          {msg && <p className="note" style={{ color: "var(--green)" }}>{msg}</p>}
           <div className="toolbar" style={{ marginBottom: 0 }}>
             <span className="note">Server-Abgleich läuft täglich um 0 Uhr; hier kannst du ihn auch sofort anstoßen.</span>
             <div className="spacer" />
@@ -509,18 +509,18 @@ function Accounts({ data, updateData }) {
 
       {accounts.length > 0 && (
         <div className="table-wrap" style={{ marginBottom: 16 }}>
-          <table>
+          <table className="stack-table">
             <thead>
               <tr><th>Bezeichnung</th><th>Auftraggeber</th><th>IBAN</th><th>BIC</th><th></th></tr>
             </thead>
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id}>
-                  <td>{a.label}</td>
-                  <td>{a.name}</td>
-                  <td>{formatIban(a.iban)}</td>
-                  <td>{a.bic || <span className="muted">—</span>}</td>
-                  <td><button className="btn danger small" onClick={() => remove(a.id)}>Löschen</button></td>
+                  <td data-label="Bezeichnung">{a.label}</td>
+                  <td data-label="Auftraggeber">{a.name}</td>
+                  <td data-label="IBAN">{formatIban(a.iban)}</td>
+                  <td data-label="BIC">{a.bic || <span className="muted">—</span>}</td>
+                  <td className="stack-actions"><button className="btn danger small" onClick={() => remove(a.id)}>Löschen</button></td>
                 </tr>
               ))}
             </tbody>
@@ -642,11 +642,11 @@ function AccountantSettings({ accountant }) {
         Automatischen Monatsversand aktivieren
       </label>
       {info && info.mailReady === false && (
-        <p className="note" style={{ color: "#ffb84d" }}>Hinweis: Auf dem Server ist noch kein RESEND_API_KEY gesetzt – ohne den kann nicht gemailt werden.</p>
+        <p className="note" style={{ color: "var(--amber)" }}>Hinweis: Auf dem Server ist noch kein RESEND_API_KEY gesetzt – ohne den kann nicht gemailt werden.</p>
       )}
       {info?.lastSentAt && <p className="note">Zuletzt versendet: {info.lastSentMonth} am {new Date(info.lastSentAt).toLocaleString("de-DE")}</p>}
       {err && <p className="error-text">{err}</p>}
-      {msg && <p className="note" style={{ color: "var(--ok, #3ddc97)" }}>{msg}</p>}
+      {msg && <p className="note" style={{ color: "var(--green)" }}>{msg}</p>}
       <div className="toolbar" style={{ marginBottom: 0 }}>
         <button className="btn ghost" onClick={save} disabled={!!busy}>{busy === "save" ? "Speichere…" : "Speichern"}</button>
         <div className="spacer" />

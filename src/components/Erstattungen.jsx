@@ -270,13 +270,13 @@ export default function Erstattungen({ data, updateData, profile = "erstattung",
               <select value={defMode} onChange={(e) => setDefMode(e.target.value)}>
                 {REFUND_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
-              {defMode === "fee" && <input type="text" value={defFee} onChange={(e) => setDefFee(e.target.value)} style={{ width: 46 }} />}
+              {defMode === "fee" && <input type="text" value={defFee} onChange={(e) => setDefFee(e.target.value)} style={{ width: 64 }} />}
             </label>
           )}
         </div>
         {error && <p className="error-text" style={{ margin: "8px 0 0" }}>{error}</p>}
         {saved && (
-          <p className="note" style={{ margin: "8px 0 0", color: "var(--ok, #3ddc97)" }}>
+          <p className="note" style={{ margin: "8px 0 0", color: "var(--green)" }}>
             {saved} <button className="link-btn" onClick={() => setSaved("")}>ausblenden</button>
           </p>
         )}
@@ -349,7 +349,7 @@ export default function Erstattungen({ data, updateData, profile = "erstattung",
                 )}
                 <div className="who-wrap">
                   <BufferedInput className="who-input" value={r.customerName} placeholder={block?.field === "name" ? "Name fehlt – bitte eintragen" : (isErstattung ? "Name / Kontoinhaber" : "Empfänger")}
-                    style={block?.field === "name" ? { borderColor: "var(--bad, #ff8a8a)", boxShadow: "0 0 0 2px rgba(255,138,138,.25)" } : undefined}
+                    style={block?.field === "name" ? { borderColor: "var(--red)", boxShadow: "0 0 0 2px rgba(255,138,138,.25)" } : undefined}
                     onCommit={(v) => patchRow(r.id, { customerName: v })} />
                   {isErstattung && (
                     <div className="head-meta">
@@ -470,7 +470,7 @@ function UnpaidBlockModal({ o, onClose }) {
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 80, padding: 20 }} onClick={onClose}>
       <div className="card" style={{ width: 560, maxWidth: "94vw", border: "2px solid #ff5f5f", boxShadow: "0 20px 60px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontSize: 40, lineHeight: 1, marginBottom: 6 }}>⛔</div>
-        <h2 style={{ marginTop: 0, color: "#ff7b7b" }}>Keine Erstattung möglich – nie bezahlt</h2>
+        <h2 style={{ marginTop: 0, color: "var(--red)" }}>Keine Erstattung möglich – nie bezahlt</h2>
         <p style={{ fontSize: 15 }}>
           Bestellung <strong>{o.orderName || o.orderNumber}</strong>{o.customerName ? <> ({o.customerName})</> : ""} wurde
           <strong> per Überweisung</strong> bestellt und ist im Shop <strong>nie als bezahlt markiert</strong>
@@ -498,7 +498,7 @@ function AlreadyPaidModal({ info, onCancel, onConfirm }) {
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 80, padding: 20 }} onClick={onCancel}>
       <div className="card" style={{ width: 560, maxWidth: "94vw", border: "2px solid #ff5f5f", boxShadow: "0 20px 60px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontSize: 40, lineHeight: 1, marginBottom: 6 }}>⚠️</div>
-        <h2 style={{ marginTop: 0, color: "#ff7b7b" }}>Achtung – mögliche Doppelzahlung!</h2>
+        <h2 style={{ marginTop: 0, color: "var(--red)" }}>Achtung – mögliche Doppelzahlung!</h2>
         <p style={{ fontSize: 15 }}>
           Bestellung <strong>{o.orderNumber}</strong>{o.customerName ? <> ({o.customerName})</> : ""}
           {inList ? <> ist <strong>bereits in dieser Liste</strong></> : ""}
@@ -508,7 +508,7 @@ function AlreadyPaidModal({ info, onCancel, onConfirm }) {
           {cancelled ? <> bereits <strong>storniert</strong>{cancelled.date ? <> am {d(cancelled.date)}</> : ""}</> : ""}.
         </p>
         {dispute && (
-          <p style={{ fontSize: 14, fontWeight: 700, color: "#ff7b7b", background: "rgba(255,95,95,.12)",
+          <p style={{ fontSize: 14, fontWeight: 700, color: "var(--red)", background: "rgba(255,95,95,.12)",
             border: "1px solid #ff5f5f", borderRadius: 8, padding: "10px 12px" }}>
             {dispute.kind === "returned"
               ? <>⛔ Zu dieser Bestellung gibt es einen <strong>verlorenen Streitfall / eine Rückbuchung</strong>{dispute.status ? <> ({dispute.status})</> : ""} – das Geld ist darüber bereits an die Kund:in zurückgegangen. Eine erneute Überweisung wäre ein <strong>doppelter Verlust</strong>.</>

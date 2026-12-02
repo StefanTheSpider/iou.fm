@@ -104,7 +104,7 @@ h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin
 /* ---- Forms ---- */
 label.field { display: block; margin-bottom: 14px; }
 label.field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
-input[type="text"], input[type="date"], input[type="password"], input[type="email"], input[type="number"], input[type="search"], input[type="tel"], input[type="url"], input:not([type]), select, textarea {
+input[type="text"], input[type="date"], input[type="password"], input[type="email"], input[type="number"], input[type="search"], input[type="tel"], input[type="url"], input[type="month"], input[type="time"], input[type="datetime-local"], input:where(:not([type])), select, textarea {
   width: 100%;
   background: var(--raised);
   border: 1px solid var(--border);
@@ -116,6 +116,8 @@ input[type="text"], input[type="date"], input[type="password"], input[type="emai
   transition: border-color 0.15s, background 0.15s;
 }
 input::placeholder { color: var(--faint); }
+/* Kästchen in Zeilen mit langem Text nie zusammendrücken */
+input[type="checkbox"], input[type="radio"] { flex: none; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); background: var(--raised-2); }
 input.mono { font-family: var(--mono); font-size: 13.5px; letter-spacing: -0.01em; }
 
@@ -170,6 +172,30 @@ input.mono { font-family: var(--mono); font-size: 13.5px; letter-spacing: -0.01e
 
 .row { display: flex; gap: 14px; flex-wrap: wrap; }
 .row > * { flex: 1; min-width: 180px; }
+.row.row-dicht > * { min-width: 140px; }
+
+/* ---- Positionen im Beleg-Editor ---- */
+.pos-tabelle th, .pos-tabelle td { padding: 10px 8px; }
+.pos-tabelle td:first-child { min-width: 200px; width: 40%; }
+.pos-tabelle td[data-label="Steuer"] select { min-width: 150px; max-width: 190px; }
+.pos-tabelle td[data-label="Einheit"] select { min-width: 76px; }
+@media (max-width: 599px) {
+  /* Jede Position wird zur Karte, alle Felder gut bedienbar */
+  .card table.pos-tabelle, .card table.summen-tabelle { display: table; width: 100%; }
+  .pos-tabelle thead { display: none; }
+  .pos-tabelle tbody { display: block; }
+  .pos-tabelle tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .pos-tabelle tr.pos-titel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .pos-tabelle td { display: block; padding: 0; border: 0; min-width: 0 !important; width: auto !important; white-space: normal; }
+  .pos-tabelle td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .pos-tabelle td[data-label="Bezeichnung"] { grid-column: 1 / -1; }
+  .pos-tabelle td[data-label="Steuer"] { grid-column: span 2; }
+  .pos-tabelle td[data-label="Steuer"] select { max-width: none; }
+  .pos-tabelle td input:not([type="checkbox"]), .pos-tabelle td select { width: 100% !important; min-width: 0; }
+  .pos-tabelle td[data-label="Gesamt"] { text-align: right !important; font-weight: 600; }
+  .pos-tabelle td:last-child { display: flex; align-items: flex-end; justify-content: flex-end; }
+  .pos-tabelle td:last-child:empty { display: none; }
+}
 
 /* ---- Tables (Lohn, Batches) ---- */
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -179,12 +205,32 @@ th { background: var(--bg); color: var(--muted); font-weight: 600; font-size: 11
 tr:last-child td { border-bottom: none; }
 tbody tr { transition: background 0.12s; }
 tbody tr:hover { background: var(--raised); }
+/* Tabelle mit Aktionsspalte: Knöpfe dürfen umbrechen statt abgeschnitten zu werden */
+.stack-table td.stack-actions { white-space: normal; text-align: right; }
+.stack-table td.stack-actions .btn { margin: 2px 0 2px 6px; white-space: nowrap; }
+@media (max-width: 999px) {
+  /* Auf Handy und Tablet wird jede Zeile zur Karte: Beschriftung links, Wert rechts */
+  .card table.stack-table, .page table.stack-table { display: block; overflow: visible; }
+  .stack-table thead { display: none; }
+  .stack-table tbody, .stack-table tr, .stack-table td { display: block; width: 100%; }
+  .stack-table tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .stack-table td { border: 0; padding: 4px 0; white-space: normal !important; text-align: right !important; display: flow-root; }
+  .stack-table td[data-label]::before { content: attr(data-label); float: left; margin-right: 12px; color: var(--muted); font-size: 12px; line-height: 21px; text-transform: uppercase; letter-spacing: .06em; }
+  .stack-table td:empty { display: none; }
+  .stack-table td.stack-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; padding-top: 8px; }
+  .stack-table td.stack-actions .btn { margin: 0; }
+}
+/* Leer-Hinweise in Tabellen dürfen umbrechen statt abgeschnitten zu werden */
+td[colspan].muted { white-space: normal; }
+@media (max-width: 599px) {
+  table:has(> tbody > tr:only-child > td[colspan].muted) thead { display: none; }
+}
 td.amount, th.amount { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 tr.invalid td { background: var(--red-bg); }
 tr.held td { opacity: 0.5; }
 
 /* ---- Chips ---- */
-.pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--raised-2); color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--raised-2); color: var(--muted); }
 .pill.ok { background: var(--green-bg); color: var(--green); }
 .pill.bad { background: var(--red-bg); color: var(--red); }
 .pill.warn { background: var(--amber-bg); color: var(--amber); }
@@ -193,6 +239,10 @@ tr.held td { opacity: 0.5; }
 /* ---- Toolbar / summary ---- */
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
 .toolbar .spacer { flex: 1; }
+.card > .toolbar:first-child { margin-top: 0; }
+.toolbar > .note { margin: 0; }
+.toolbar > .spacer + * { margin-left: auto; }
+.card > .toolbar:last-child { margin-bottom: 0; }
 .summary-bar {
   display: flex; gap: 34px; flex-wrap: wrap; align-items: center;
   background: var(--surface); border: 1px solid var(--border);
@@ -312,7 +362,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 .owner-wrap.is-active .owner-fab { background: #ffc400; color: #2a1d00; }
 .owner-panel {
   position: absolute; right: 0; bottom: 48px; width: 320px;
-  background: var(--panel, #161b22); border: 1px solid var(--border-strong);
+  background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: 14px; padding: 14px; box-shadow: 0 16px 44px rgba(0,0,0,.5);
 }
 .owner-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
@@ -347,7 +397,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 }
 .modal-card {
   width: 520px; max-width: 92vw; max-height: 86vh; overflow: auto;
-  background: var(--panel, #161b22); border: 1px solid var(--border-strong);
+  background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.55);
 }
 
@@ -449,7 +499,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 .stat-big { font: 700 30px/1.1 var(--font-display); letter-spacing: -0.02em; }
 .stat-big small { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
 .stat-text { font-size: 13px; color: var(--muted); }
-.stat-act { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; background: var(--raised-2); border-radius: 9px; padding: 7px 11px; }
+.stat-act { margin-top: auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; background: var(--raised-2); border-radius: 9px; padding: 7px 11px; }
 .stat-tile.bad .stat-big { color: var(--red); }
 .stat-tile.warn .stat-big { color: var(--amber); }
 .stat-tile.ok .stat-big { color: var(--green); }
@@ -530,9 +580,9 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
   .help-btn, .sync-btn { padding: 8px 10px; }
   .save-btn { padding: 9px 11px; }
   .user-chip { display: none; }
-  .main { padding: 16px 14px calc(150px + env(safe-area-inset-bottom)); }
+  .main { padding: 16px 14px 24px; }
   .page h1 { font-size: 24px; }
-  .footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .footer { padding-bottom: calc(144px + env(safe-area-inset-bottom)); }
 
   .bottom-nav {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
@@ -552,18 +602,21 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
   .start-tiles, .start-tiles.no-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .hero-tile { padding: 16px; gap: 12px; }
   .hero-main b { font-size: 22px; }
-  .stat-tile { min-height: 0; padding: 13px; border-radius: 14px; }
-  .stat-big { font-size: 22px; }
-  .stat-big small { display: block; margin: 2px 0 0; font-size: 13px; }
+  /* Kennzahlen als kompakte Zeilen: links Zahl, rechts Aktion – nichts bricht um */
+  .start-tiles .stat-tile, .start-tiles.no-hero .stat-tile { grid-column: 1 / -1; }
+  .stat-tile { min-height: 0; padding: 12px 14px; border-radius: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; }
+  .stat-title { grid-column: 1; font-size: 13px; }
+  .stat-big { grid-column: 1; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-big small { font-size: 13px; margin-left: 4px; }
   .stat-text { display: none; }
-  .stat-act { font-size: 12.5px; padding: 6px 9px; margin-top: 8px; }
+  .stat-act { grid-column: 2; grid-row: 1 / span 2; font-size: 13px; padding: 8px 11px; margin-top: 0; }
   .area-groups { grid-template-columns: 1fr; }
   .area-group .area-grid, .page > .area-grid { grid-template-columns: 1fr 1fr; }
   .area-tile { flex-direction: column; align-items: flex-start; gap: 8px; min-height: 96px; padding: 12px; }
   .area-txt small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
   /* Ganze App handytauglich: einspaltig, große Ziele, kein seitliches Überlaufen */
-  input[type="text"], input[type="date"], input[type="password"], input[type="email"], input[type="number"], input[type="search"], input:not([type]), select, textarea { font-size: 16px !important; }
+  input[type="text"], input[type="date"], input[type="password"], input[type="email"], input[type="number"], input[type="search"], input[type="tel"], input[type="url"], input[type="month"], input:where(:not([type])), select, textarea { font-size: 16px !important; }
   .btn { min-height: 42px; }
   .btn.small { min-height: 36px; }
   .card { padding: 14px; border-radius: 12px; }
@@ -572,13 +625,21 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
   .card table, .page table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   th, td { padding: 10px 10px; }
   .toolbar { gap: 8px; }
-  .toolbar > select, .toolbar > input { max-width: 100% !important; flex: 1 1 160px; }
+  .toolbar > h2 { flex-basis: 100%; }
+  .toolbar > h2 + select { flex-basis: 100%; }
+  .toolbar > select, .toolbar > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { max-width: 100% !important; flex: 1 1 160px; }
   .summary-bar { gap: 16px 22px; padding: 14px; }
   .summary-bar .stat .num { font-size: 19px; }
   .refund-grid { grid-template-columns: 1fr !important; }
   .refund-grid .col-wide { grid-column: auto; }
   .refund-head { flex-wrap: wrap; }
   .who-input { width: 100%; max-width: 100%; }
+  .refund-head .who-wrap { flex: 1 1 calc(100% - 44px); }
+  .refund-head .spacer { display: none; }
+  .ord-input { width: 110px; }
+  .farb-hex { flex: 1 1 calc(100% - 52px); width: auto; }
+  .farb-kanal { flex: 1 1 0; width: auto; min-width: 0; }
+  .farb-kanal input { min-width: 0; }
   .tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .tab { white-space: nowrap; }
   .modal-overlay { padding: 0; align-items: stretch; }
@@ -608,5 +669,23 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 .confirm-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--red-bg); border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); font-size: 14px; }
 .btn.danger-solid { background: var(--red); color: #fff; }
 .btn.danger-solid:hover { background: var(--red); filter: brightness(1.08); }
-.beleg-zeile input[type="checkbox"], .beleg-platz { width: 18px; flex: none; }
+.beleg-zeile input[type="checkbox"], .beleg-platz { width: 18px; height: 18px; margin: 0; flex: none; }
+.beleg-zeile .note { margin: 0; white-space: nowrap; }
+.beleg-zeile strong, .beleg-zeile .refund-amount { white-space: nowrap; }
+@media (max-width: 599px) {
+  /* Belegliste auf dem Handy: Nummer + Betrag, darunter Kunde + Status, darunter Art + Datum */
+  .beleg-zeile { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center; padding-bottom: 6px; }
+  .beleg-zeile > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .beleg-zeile > :nth-child(2) { grid-column: 2; grid-row: 3; justify-self: start; }
+  .beleg-zeile > :nth-child(3) { grid-column: 2; grid-row: 1; }
+  .beleg-zeile > :nth-child(4) { grid-column: 2; grid-row: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .beleg-zeile > :nth-child(5) { grid-column: 3; grid-row: 3; justify-self: end; }
+  .beleg-zeile > .spacer { display: none; }
+  .beleg-zeile > :nth-child(7) { grid-column: 3; grid-row: 1; justify-self: end; font-size: 17px; }
+  .beleg-zeile > :nth-child(8) { grid-column: 3; grid-row: 2; justify-self: end; }
+  .beleg-zeile > :nth-child(9) { grid-column: 2 / -1; grid-row: 4; justify-self: start; }
+}
 .confirm-bar .spacer { flex: 1; }
+
+/* Standard-Logo hat weiße Buchstaben: im hellen Modus auf dunklem Schild zeigen, sonst ist „iou“ unsichtbar */
+:root[style*="color-scheme: light"] img[src$="iou-logo-gold.png"] { background: #13161c; border-radius: 8px; padding: 4px 8px; box-sizing: content-box; }

@@ -147,7 +147,7 @@ export function VendorSupport({ onOpenSession }) {
         </div>
       )}
       {err && <p className="error-text">{err}</p>}
-      {msg && <p className="note" style={{ color: "var(--ok, #3ddc97)" }}>{msg}</p>}
+      {msg && <p className="note" style={{ color: "var(--green)" }}>{msg}</p>}
     </div>
   );
 }

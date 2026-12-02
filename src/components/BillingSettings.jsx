@@ -58,7 +58,7 @@ export default function BillingSettings({ billing, license, tenantId = "" }) {
       <h2 style={{ marginTop: 0 }}>Abo &amp; Lizenz</h2>
 
       {isOwner ? (
-        <p className="note" style={{ color: "var(--ok, #3ddc97)", fontSize: 14 }}>
+        <p className="note" style={{ color: "var(--green)", fontSize: 14 }}>
           ✓ <strong>Owner-Status aktiv</strong> – dieses Konto nutzt iou.fm dauerhaft kostenfrei (keine Abo-Pflicht, kein Mitarbeiter-Limit).
         </p>
       ) : (
@@ -116,7 +116,7 @@ export default function BillingSettings({ billing, license, tenantId = "" }) {
       )}
 
       {err && <p className="error-text" style={{ marginTop: 12 }}>{err}</p>}
-      {msg && <p className="note" style={{ color: "var(--ok, #3ddc97)", marginTop: 12 }}>{msg}</p>}
+      {msg && <p className="note" style={{ color: "var(--green)", marginTop: 12 }}>{msg}</p>}
     </div>
   );
 }

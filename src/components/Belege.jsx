@@ -121,9 +121,9 @@ export default function Belege({ data, updateData, inbox, canPay = true }) {
         </div>
         {progress && <p className="note" style={{ margin: "8px 0 0" }}>{progress}</p>}
         {err && <p className="error-text" style={{ margin: "8px 0 0" }}>{err}</p>}
-        {msg && <p className="note" style={{ margin: "8px 0 0", color: "var(--ok, #3ddc97)" }}>{msg}</p>}
+        {msg && <p className="note" style={{ margin: "8px 0 0", color: "var(--green)" }}>{msg}</p>}
         {integrity && (
-          <p className="note" style={{ margin: "8px 0 0", color: integrity.broken.length ? "#ff7b7b" : "var(--ok, #3ddc97)" }}>
+          <p className="note" style={{ margin: "8px 0 0", color: integrity.broken.length ? "#ff7b7b" : "var(--green)" }}>
             {integrity.broken.length
               ? `⛔ ${integrity.broken.length} Beleg(e) verändert/fehlend, ${integrity.okCount} unverändert.`
               : `✓ Integrität bestätigt: alle ${integrity.okCount} Belege unverändert.`}

@@ -114,6 +114,7 @@ export function MehrSeite({ ctx, onGo, infos }) {
 export function EinstellungenSeite({ ctx, onGo }) {
   return (
     <div className="page">
+      <h1>Einstellungen</h1>
       <p className="sub">Einmal einrichten, dann selten wieder nötig.</p>
       <div className="area-grid">
         {einstellungen(ctx).map((it) => <BereichKachel key={it.id} it={it} onGo={onGo} />)}

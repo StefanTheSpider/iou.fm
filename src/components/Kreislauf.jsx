@@ -127,7 +127,7 @@ function Firma({ data, updateData, canPay }) {
                 </select></label>
               <label className="field"><span>Erste Nummer</span>
                 <input inputMode="numeric" value={s.start || ""} placeholder="1" onChange={(e) => setSerie(s.id, { start: e.target.value.replace(/\D/g, "") })} disabled={!canPay} /></label>
-              <div className="note" style={{ minWidth: 160 }}>{errs.length ? <span style={{ color: "var(--red)" }}>{errs[0]}</span> : <>Beispiel: <strong>{formatNumber(s.muster, Number(s.start) || 42, today())}</strong></>}</div>
+              <div className="note" style={{ minWidth: 160, margin: "0 0 25px" }}>{errs.length ? <span style={{ color: "var(--red)" }}>{errs[0]}</span> : <>Beispiel: <strong>{formatNumber(s.muster, Number(s.start) || 42, today())}</strong></>}</div>
             </div>
           );
         })}
@@ -479,7 +479,7 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
         <label className="field"><span>Leistung von *</span><input type="date" value={d.leistungVon || ""} onChange={(e) => set({ leistungVon: e.target.value })} disabled={locked} /></label>
         <label className="field"><span>bis (optional)</span><input type="date" value={d.leistungBis || ""} onChange={(e) => set({ leistungBis: e.target.value })} disabled={locked} /></label>
       </div>
-      <div className="row">
+      <div className="row row-dicht">
         <label className="field"><span>Bezug / Bauvorhaben</span><input value={d.bezug || ""} onChange={(e) => set({ bezug: e.target.value })} disabled={locked} /></label>
         {(data.layouts || []).filter((l) => !l.deleted).length > 1 && <label className="field"><span>Layout</span><select value={d.layoutId || ""} disabled={locked} onChange={(e) => {
           // Das Layout bringt seine Texte mit. Eigene Texte des Belegs werden ersetzt, wenn das Layout welche hat.
@@ -498,21 +498,21 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
 
       <h3>Positionen</h3>
       <div style={{ overflowX: "auto" }}>
-        <table className="table" style={{ width: "100%" }}>
+        <table className="table pos-tabelle" style={{ width: "100%" }}>
           <thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einheit</th><th>Einzelpreis €</th><th>Rabatt %</th><th>Steuer</th><th>Lohn</th><th style={{ textAlign: "right" }}>Gesamt</th><th /></tr></thead>
           <tbody>
             {s.positionen.map((p) => (p.typ === "titel"
-              ? <tr key={p.id}><td colSpan={8}><input placeholder="Titel, z. B. Material" value={p.bezeichnung} onChange={(e) => setPos(p.id, { bezeichnung: e.target.value })} disabled={locked} style={{ fontWeight: 700 }} /></td><td>{!locked && <button className="btn danger small" onClick={() => delPos(p.id)}>✕</button>}</td></tr>
+              ? <tr key={p.id} className="pos-titel"><td colSpan={8}><input placeholder="Titel, z. B. Material" value={p.bezeichnung} onChange={(e) => setPos(p.id, { bezeichnung: e.target.value })} disabled={locked} style={{ fontWeight: 700 }} /></td><td>{!locked && <button className="btn danger small" onClick={() => delPos(p.id)}>✕</button>}</td></tr>
               : <tr key={p.id}>
-                  <td><input value={p.bezeichnung} onChange={(e) => setPos(p.id, { bezeichnung: e.target.value })} disabled={locked} />
+                  <td data-label="Bezeichnung"><input value={p.bezeichnung} onChange={(e) => setPos(p.id, { bezeichnung: e.target.value })} disabled={locked} />
                     {d.art === "angebot" && !locked && <label className="note"><input type="checkbox" checked={!!p.alternativ} onChange={(e) => setPos(p.id, { alternativ: e.target.checked })} /> Alternativ <input type="checkbox" checked={!!p.bedarf} onChange={(e) => setPos(p.id, { bedarf: e.target.checked })} /> Bedarf</label>}</td>
-                  <td><input inputMode="decimal" style={{ width: 70 }} value={String(p.menge).replace(".", ",")} onChange={(e) => setPos(p.id, { menge: e.target.value.replace(",", ".") })} disabled={locked} /></td>
-                  <td><select value={p.einheit} onChange={(e) => setPos(p.id, { einheit: e.target.value })} disabled={locked}>{Object.entries(EINHEITEN).map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select></td>
-                  <td><input inputMode="decimal" style={{ width: 90 }} defaultValue={eurInput(p.einzelpreisCent)} onBlur={(e) => setPos(p.id, { einzelpreisCent: centsFrom(e.target.value) })} disabled={locked} /></td>
-                  <td><input inputMode="decimal" style={{ width: 50 }} value={p.rabattProzent || ""} onChange={(e) => setPos(p.id, { rabattProzent: e.target.value })} disabled={locked} /></td>
-                  <td><select value={p.steuerfall || "S19"} onChange={(e) => setPos(p.id, { steuerfall: e.target.value })} disabled={locked}>{Object.entries(STEUERFAELLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></td>
-                  <td><input type="checkbox" checked={!!p.istLohn} onChange={(e) => setPos(p.id, { istLohn: e.target.checked })} disabled={locked} /></td>
-                  <td style={{ textAlign: "right" }}>{p.alternativ || p.bedarf ? <span className="note">(nicht in Summe)</span> : formatEur(p.nettoCent)}</td>
+                  <td data-label="Menge"><input inputMode="decimal" style={{ width: 70 }} value={String(p.menge).replace(".", ",")} onChange={(e) => setPos(p.id, { menge: e.target.value.replace(",", ".") })} disabled={locked} /></td>
+                  <td data-label="Einheit"><select value={p.einheit} onChange={(e) => setPos(p.id, { einheit: e.target.value })} disabled={locked}>{Object.entries(EINHEITEN).map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select></td>
+                  <td data-label="Einzelpreis €"><input inputMode="decimal" style={{ width: 90 }} defaultValue={eurInput(p.einzelpreisCent)} onBlur={(e) => setPos(p.id, { einzelpreisCent: centsFrom(e.target.value) })} disabled={locked} /></td>
+                  <td data-label="Rabatt %"><input inputMode="decimal" style={{ width: 50 }} value={p.rabattProzent || ""} onChange={(e) => setPos(p.id, { rabattProzent: e.target.value })} disabled={locked} /></td>
+                  <td data-label="Steuer"><select value={p.steuerfall || "S19"} onChange={(e) => setPos(p.id, { steuerfall: e.target.value })} disabled={locked}>{Object.entries(STEUERFAELLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></td>
+                  <td data-label="Lohn"><input type="checkbox" checked={!!p.istLohn} onChange={(e) => setPos(p.id, { istLohn: e.target.checked })} disabled={locked} /></td>
+                  <td data-label="Gesamt" style={{ textAlign: "right" }}>{p.alternativ || p.bedarf ? <span className="note">(nicht in Summe)</span> : formatEur(p.nettoCent)}</td>
                   <td>{!locked && <button className="btn danger small" onClick={() => delPos(p.id)}>✕</button>}</td>
                 </tr>))}
           </tbody>
@@ -527,7 +527,7 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
         </div>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <table style={{ minWidth: 300 }}><tbody>
+        <table className="summen-tabelle" style={{ minWidth: 300 }}><tbody>
           <tr><td>Summe Positionen</td><td style={{ textAlign: "right" }}>{formatEur(s.summePositionenCent)}</td></tr>
           {s.rabattCent !== 0 && <tr><td>Rabatt</td><td style={{ textAlign: "right" }}>−{formatEur(s.rabattCent)}</td></tr>}
           <tr><td>Netto</td><td style={{ textAlign: "right" }}>{formatEur(s.nettoCent)}</td></tr>
