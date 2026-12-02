@@ -138,7 +138,10 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
           amount: ex.amountCents ? (ex.amountCents / 100).toFixed(2) : "",
           invoiceNumber, dueDate: ex.dueDate || "",
           purpose: `Rechnung ${invoiceNumber}${creditorName ? " " + creditorName : ""}`.trim(),
-          skontoPct: "", note: "", status: "offen", selected: true, checked: false,
+          skontoPct: ex.skontoPct || "", note: "", status: "offen", selected: true, checked: false,
+          // E-Rechnung: Prüfergebnis nach EN 16931 + Kerndaten für die lesbare Ansicht.
+          ...(ex.validation ? { eValidation: { ok: ex.validation.ok, label: ex.validation.label, errors: ex.validation.errors.slice(0, 20), warnings: ex.validation.warnings.slice(0, 20), profile: ex.validation.profile } } : {}),
+          ...(ex.einvoice ? { eInvoice: { syntax: ex.einvoice.syntax, profile: ex.einvoice.profile, typeCode: ex.einvoice.typeCode, issueDate: ex.einvoice.issueDate, currency: ex.einvoice.currency, seller: ex.einvoice.seller, buyer: ex.einvoice.buyer, lines: ex.einvoice.lines.slice(0, 500), taxes: ex.einvoice.taxes, totals: ex.einvoice.totals, period: ex.einvoice.period, payment: { ...ex.einvoice.payment } } } : {}),
           createdBy: userName || "—", createdByRole: canPay ? "admin" : "user", createdAt: today(),
         };
         if (keyMeaningful(invoiceNumber, iban)) seen.add(key);
@@ -438,6 +441,11 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
             {r.status === "offen" && <input type="checkbox" checked={r.selected !== false} onChange={(e) => patchRow(r.id, { selected: e.target.checked })} title="In die SEPA-Datei aufnehmen (nur möglich, wenn geprüft und vollständig)" />}
             <strong>{r.creditorName || "— Lieferant —"}</strong>
             <span className="pill">{r.source === "e-rechnung" ? "E-Rechnung" : "PDF"}</span>
+            {r.eValidation && (
+              <span className={`pill ${r.eValidation.ok ? "ok" : "bad"}`} title={[...(r.eValidation.errors || []), ...(r.eValidation.warnings || [])].join("\n") || "Alle geprüften Regeln erfüllt"}>
+                {r.eValidation.ok ? "EN 16931 ✓" : `EN 16931: ${r.eValidation.errors.length} Fehler`}
+              </span>
+            )}
             {r.invoiceNumber && <span className="note">Nr. {r.invoiceNumber}</span>}
             {r.createdBy && <span className="note">· erfasst von {r.createdBy}</span>}
             <div className="spacer" />

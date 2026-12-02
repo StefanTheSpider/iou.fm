@@ -104,6 +104,13 @@ export async function uploadRechnungBelege(session, batchId, files) {
   });
   return r.ok ? r.json() : { ok: false, saved: 0 };
 }
+// Abgelegte Rechnungs-Belege eines Batches holen (für den Versand über das eigene Postfach).
+export async function getRechnungBelegeFiles(session, batchId) {
+  const r = await fetch(api(`/api/tenants/${session.tenantId}/rechnung-belege/${batchId}`), { headers: auth(session) });
+  if (r.status === 404) throw new Error("Für diesen Lauf sind keine Belege gespeichert (oder der Server ist noch nicht aktualisiert).");
+  if (!r.ok) throw new Error(`Belege konnten nicht geladen werden (${r.status}).`);
+  return (await r.json()).files || [];
+}
 // Abgelegte Rechnungs-Belege eines Batches (erneut) an Steuerberater/DATEV senden.
 export async function sendRechnungBelege(session, batchId) {
   const r = await fetch(api(`/api/tenants/${session.tenantId}/rechnung-belege/${batchId}/send`), {

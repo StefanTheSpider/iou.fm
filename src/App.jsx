@@ -6,6 +6,12 @@ import Lohn from "./components/Lohn.jsx";
 import Erstattungen from "./components/Erstattungen.jsx";
 import Rechnungspruefung from "./components/Rechnungspruefung.jsx";
 import Rechnungen from "./components/Rechnungen.jsx";
+import Kreislauf from "./components/Kreislauf.jsx";
+import { vergibNummer } from "./lib/kreislauf/counters.js";
+import { putBlob, getBlob } from "./lib/blobs.js";
+import { validateWithKosit } from "./lib/einvoice/kosit.js";
+import { sendeMail } from "./lib/kreislauf/mail.js";
+import { counterScope, formatNumber, serieForArt } from "./lib/kreislauf/numbers.js";
 import Archiv from "./components/Archiv.jsx";
 import Belege from "./components/Belege.jsx";
 import Versand from "./components/Versand.jsx";
@@ -16,8 +22,9 @@ import { saveVault, restoreSession, clearSession, addUser as vaultAddUser, remov
 import * as Sync from "./lib/sync.js";
 import { checkForUpdate } from "./lib/update.js";
 import { fetchMailInvoices } from "./lib/mailInvoices.js";
-import { toast } from "./lib/toast.js";
-import { getFeed, getFulfillments, triggerSync, saveIntegration, getIntegration, shopifyOAuthStart, getAccountant, saveAccountant, sendAccountantNow, pushAppRefunds, sendInvoiceBelege, getInbox, saveInbox, getBelege, getBelegFiles, openBelegFile, fetchBelegFileBytes, uploadRechnungBelege, sendRechnungBelege } from "./lib/feed.js";
+import { toast, toastError } from "./lib/toast.js";
+import { getFeed, getFulfillments, triggerSync, saveIntegration, getIntegration, shopifyOAuthStart, getAccountant, saveAccountant, sendAccountantNow, pushAppRefunds, sendInvoiceBelege, getInbox, saveInbox, getBelege, getBelegFiles, openBelegFile, fetchBelegFileBytes, uploadRechnungBelege, sendRechnungBelege, getRechnungBelegeFiles } from "./lib/feed.js";
+import { postfachAktiv, belegeVersenden, eingangAnDatev } from "./lib/postfach.js";
 import { invoke } from "@tauri-apps/api/core";
 import { getLicense, startCheckout, openPortal, setSeatPacks, claimOwner, licenseAllowsEbics, getOwnerCustomers } from "./lib/billing.js";
 
@@ -32,6 +39,7 @@ import { customerStatus } from "./lib/support.js";
 import { DEMO_DATA } from "./lib/demoData.js";
 import BRANDING from "./branding.js";
 import { applyTheme } from "./lib/theme.js";
+import { useOpenBankingAuto } from "./components/OpenBanking.jsx";
 
 export default function App() {
   const [session, setSession] = useState(null); // { data, key, salt }
@@ -66,6 +74,7 @@ export default function App() {
     })();
   }, [session]);
   const sessionRef = useRef(null);
+  const kreislaufBlobsRef = useRef({ put: (bytes, meta) => putBlob(sessionRef.current, bytes, meta), get: (ref) => getBlob(sessionRef.current, ref) });
   const savedTimer = useRef(null);
   const dirtyRef = useRef(false); // Spiegel von `dirty` für async Callbacks (Pull darf nichts überschreiben)
 
@@ -385,6 +394,47 @@ export default function App() {
     fileBytes: (beId, name) => fetchBelegFileBytes(sessionRef.current, beId, name),
   }), []);
 
+  // Belegversand: Ist ein eigenes Postfach verbunden (Desktop-App), gehen Belege von DORT an
+  // Steuerberater UND DATEV (DATEV Upload Mail akzeptiert nur den echten Umschlag-Absender).
+  // Ohne Postfach wie bisher über den Hub (nur Steuerberater).
+  const belegEmpfaenger = useCallback(async () => {
+    const c = await getInbox(sessionRef.current);
+    return [c.belegEmail, c.datevEmail];
+  }, []);
+  const sendBelegeRouted = useCallback(async (payload) => {
+    const d = sessionRef.current?.data || {};
+    if (!postfachAktiv(d)) return sendInvoiceBelege(sessionRef.current, payload);
+    const res = await belegeVersenden({ konto: d.mailKonto, empfaenger: await belegEmpfaenger(), files: payload.files, betreff: payload.subject, text: payload.text });
+    if (res.fehler.length) toastError("Teilweise nicht gesendet: " + res.fehler.join(" · "));
+    return res;
+  }, [belegEmpfaenger]);
+  const sendRechnungBelegeRouted = useCallback(async (batchId) => {
+    const d = sessionRef.current?.data || {};
+    if (!postfachAktiv(d)) return sendRechnungBelege(sessionRef.current, batchId);
+    const files = await getRechnungBelegeFiles(sessionRef.current, batchId);
+    if (!files.length) throw new Error("Für diesen Lauf sind keine Belege gespeichert (vor diesem Update erstellt?).");
+    const res = await belegeVersenden({ konto: d.mailKonto, empfaenger: await belegEmpfaenger(), files, betreff: `Rechnungsbelege (${files.length})` });
+    if (res.fehler.length) toastError("Teilweise nicht gesendet: " + res.fehler.join(" · "));
+    return res;
+  }, [belegEmpfaenger]);
+
+  // Eingegangene Belege automatisch an DATEV (über das eigene Postfach). Läuft mit dem Mail-Abgleich.
+  const datevFwdBusy = useRef(false);
+  const forwardInboxToDatev = useCallback(async () => {
+    const s = sessionRef.current; const d = s?.data || {};
+    if (!s?.tenantId || s.currentUser?.support || datevFwdBusy.current || !postfachAktiv(d) || !d.config?.datevForwardSince) return;
+    datevFwdBusy.current = true;
+    try {
+      const c = await getInbox(s);
+      if (!c.autoForward || !c.datevEmail) return;
+      const r = await eingangAnDatev({ konto: d.mailKonto, datevEmail: c.datevEmail, since: d.config.datevForwardSince, sentIds: d.datevSentIds || [], mailbox: inbox });
+      if (r.erledigt.length) updateData((dd) => ({ ...dd, datevSentIds: Array.from(new Set([...(dd.datevSentIds || []), ...r.erledigt])).slice(-5000) }), true);
+      if (r.gesendet) toast(`📤 ${r.gesendet} Beleg${r.gesendet === 1 ? "" : "e"} an DATEV gesendet.`);
+      if (r.fehler.length) toastError("DATEV-Weiterleitung: " + r.fehler[0]);
+    } catch { /* offline → beim nächsten Mal */ }
+    finally { datevFwdBusy.current = false; }
+  }, [inbox, updateData]);
+
   // Per E-Mail weitergeleitete Rechnungen automatisch im Hintergrund einlesen – sobald sie
   // eingehen, nicht erst beim Öffnen des Rechnungen-Tabs. Idempotent (Dubletten-/Seen-Schutz).
   const mailSyncBusy = useRef(false);
@@ -412,12 +462,16 @@ export default function App() {
 
   useEffect(() => {
     if (!session?.tenantId) return;
-    const t = setTimeout(syncMailInvoices, 1500);          // kurz nach Login
-    const iv = setInterval(syncMailInvoices, 90 * 1000);   // danach laufend
-    const onFocus = () => syncMailInvoices();              // beim Zurückkommen ins Fenster
+    const tick = () => { syncMailInvoices(); forwardInboxToDatev(); };
+    const t = setTimeout(tick, 1500);          // kurz nach Login
+    const iv = setInterval(tick, 90 * 1000);   // danach laufend
+    const onFocus = () => tick();              // beim Zurückkommen ins Fenster
     window.addEventListener("focus", onFocus);
     return () => { clearTimeout(t); clearInterval(iv); window.removeEventListener("focus", onFocus); };
-  }, [session?.tenantId, syncMailInvoices]);
+  }, [session?.tenantId, syncMailInvoices, forwardInboxToDatev]);
+
+  // Open Banking: Bankumsätze im eingestellten Intervall abrufen (nur installierte App, kein Demo).
+  useOpenBankingAuto({ enabled: !!session?.tenantId && !!session?.data?.config?.modules?.kreislauf && !ownerView?.demo, data: session?.data, updateData, session });
 
   // Abo/Lizenz-Aktionen für die Stammdaten-Oberfläche.
   const billing = useMemo(() => ({
@@ -465,6 +519,8 @@ export default function App() {
   const isOwner = !!license?.isOwnerTenant && !inSupport;
   const ov = isOwner ? ownerView : { asUser: false, payout: null, rechnung: null, demo: false };
   const demoMode = !!ov.demo;
+  // Verschlüsselter Blob-Speicher für Kreislauf (Logo, Briefpapier, Beleg-PDFs); im Demo-Modus aus.
+  const kreislaufBlobs = demoMode ? null : kreislaufBlobsRef.current;
   const data = demoMode ? DEMO_DATA : session.data;
   const effUpdateData = demoMode ? () => {} : updateData; // im Demo-Modus nichts speichern
   const payoutMode = ov.payout || data.config?.payoutMode || "erstattung";
@@ -473,6 +529,16 @@ export default function App() {
   const isAdmin = (session.currentUser.role === "admin") && !ov.asUser;
   const rechnungOn = ov.rechnung != null ? ov.rechnung : !!data.config?.modules?.rechnung;
   const rechnungZahlungOn = !!data.config?.modules?.rechnungZahlung;
+  const kreislaufOn = !!data.config?.modules?.kreislauf;
+  // Belegnummer beim Festschreiben: zentral vom Hub (lückenlos über alle Geräte); im Demo-Modus lokal.
+  const nextNumber = (doc, series) => {
+    if (!demoMode && sessionRef.current?.tenantId) return vergibNummer(sessionRef.current, doc, series);
+    const s = (series || []).find((x) => x.id === serieForArt(doc.art));
+    if (!s) return Promise.reject(new Error("Kein Nummernkreis eingerichtet."));
+    const scope = counterScope(s, doc.datum);
+    const n = 1 + (data.documents || []).filter((d) => d.nummer && serieForArt(d.art) === s.id && counterScope(s, d.datum) === scope).length;
+    return Promise.resolve(formatNumber(s.muster, n, doc.datum));
+  };
   const ebicsAllowed = licenseAllowsEbics(license); // EBICS nur Bank-Tarif (zahlend) oder Sonderstatus
 
   // Lizenz-Sperre: nur wenn Durchsetzung aktiv und kein gültiges Abo/Trial (nie im Support-/Demo-Modus).
@@ -519,6 +585,7 @@ export default function App() {
             {isAdmin && <button className={`tab ${tab === "lohn" ? "active" : ""}`} onClick={() => setTab("lohn")}>Löhne</button>}
             <button className={`tab ${tab === "erstattung" ? "active" : ""}`} onClick={() => setTab("erstattung")}>{payoutLabel}</button>
             {rechnungOn && <button className={`tab ${tab === "rechnung" ? "active" : ""}`} onClick={() => setTab("rechnung")}>Rechnungsprüfung</button>}
+            {kreislaufOn && <button className={`tab ${tab === "kreislauf" ? "active" : ""}`} onClick={() => setTab("kreislauf")}>Angebote &amp; Rechnungen</button>}
             {rechnungZahlungOn && <button className={`tab ${tab === "rechnungen" ? "active" : ""}`} onClick={() => setTab("rechnungen")}>Rechnungen</button>}
             <button className={`tab ${tab === "anfragen" ? "active" : ""}`} onClick={() => setTab("anfragen")}>Rückbuchungen</button>
             <button className={`tab ${tab === "stornos" ? "active" : ""}`} onClick={() => setTab("stornos")}>Stornos</button>
@@ -605,10 +672,11 @@ export default function App() {
             {tab === "lohn" && isAdmin && <Lohn data={data} updateData={effUpdateData} canPay={isAdmin} ebicsAllowed={ebicsAllowed} />}
             {tab === "erstattung" && <Erstattungen data={data} updateData={effUpdateData} profile={payoutMode} canPay={isAdmin} feed={feed} onAppRefunds={demoMode ? null : bookAppRefunds} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} />}
             {tab === "rechnung" && rechnungOn && <Rechnungspruefung data={data} updateData={effUpdateData} />}
-            {tab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : (payload) => sendInvoiceBelege(sessionRef.current, payload)} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : (batchId) => sendRechnungBelege(sessionRef.current, batchId)} mailbox={demoMode ? null : inbox} />}
+            {tab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : sendBelegeRouted} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} />}
+            {tab === "kreislauf" && kreislaufOn && <Kreislauf data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} onNextNumber={nextNumber} blobs={kreislaufBlobs} pruefeKosit={demoMode ? null : (xml) => validateWithKosit(sessionRef.current, xml)} sendeMail={demoMode ? null : (p) => sendeMail(sessionRef.current, p)} session={demoMode ? null : session} />}
             {tab === "anfragen" && <Anfragen feed={feed} onRefresh={refreshFeed} busy={feedBusy} />}
             {tab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
-            {tab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : (batchId) => sendRechnungBelege(sessionRef.current, batchId)} />}
+            {tab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
             {tab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
             {tab === "versand" && <Versand load={demoMode ? null : () => getFulfillments(sessionRef.current)} />}
             {tab === "stammdaten" && isAdmin && (

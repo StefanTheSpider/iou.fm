@@ -30,6 +30,10 @@ import { oauthConfigured, normalizeShop, buildAuthUrl, verifyState, verifyShopif
 import { TRIAL_DAYS, PLANS, planExists, priceIdForPlan, planForPriceId, seatPriceId, licenseView, applyStripeEvent, billingEnforced } from "./billing.mjs";
 import { inboxAddress, newInboxToken, tokenFromAddress, sha256Hex, safeName } from "./inbound.mjs";
 import { parseEmail } from "./mime.mjs";
+import { handleKreislauf, zaehlerWeiter } from "./kreislauf.mjs";
+import { handleAutomatik, handleShopifyWebhook, automatikTakt } from "./automatik.mjs";
+import { handleDatev } from "./datev.mjs";
+import { handleFinapi } from "./finapi.mjs";
 import { emailToPdf } from "./emailpdf.mjs";
 const INBOUND_SECRET = process.env.INBOUND_SECRET || "";
 import { stripeConfigured, createCheckoutSession, createPortalSession, setSeatPacks, verifyWebhook, updateCustomer, listSubscriptionsForOwner } from "./stripe.mjs";
@@ -465,6 +469,30 @@ function bearer(req) {
 }
 const body = (req) => readBody(req).catch((e) => ({ __err: e.message }));
 
+// --- Automatik (Wenn-Dann-Regeln auf dem Hub, server/automatik.mjs) ---------------
+function shopifyZugang(t) {
+  const s = t?.integration?.shopify;
+  if (!s?.token || !s?.domain) return null;
+  const token = decToken(s.token);
+  return token ? { domain: s.domain, token, oauth: !!s.connectedAt } : null;
+}
+async function findTenantByShop(shop) {
+  let files = [];
+  try { files = (await fs.readdir(TENANT_DIR)).filter((f) => f.endsWith(".json")); } catch { return null; }
+  for (const f of files) {
+    const t = await readJson(path.join(TENANT_DIR, f));
+    if (t?.integration?.shopify?.domain?.toLowerCase() === shop) return t;
+  }
+  return null;
+}
+const automatikH = () => {
+  const h = { validId, readTenant, tenantKeyOk, bearer, send, body, withLock, readJson, writeJson, DATA_DIR,
+    enc: encToken, dec: decToken, shopifyZugang, findTenantByShop, publicUrl: PUBLIC_URL,
+    mail: { apiKey: RESEND_API_KEY, fromHeader: tenantFromHeader, ensureSender: async (t) => { t.senderToken = newInboxToken(); await writeTenant(t); } } };
+  h.zaehlerWeiter = (id, serie, scope, o) => zaehlerWeiter(h, id, serie, scope, o).then((r) => r.value);
+  return h;
+};
+
 // Roh-Body (für Stripe-Webhook-Signaturprüfung – darf nicht vorab JSON-geparst werden).
 function rawBody(req) {
   return new Promise((resolve, reject) => {
@@ -823,6 +851,24 @@ const server = http.createServer(async (req, res) => {
         try { await fs.writeFile(path.join(dir, safeName(f.filename)), Buffer.from(String(f.content), "base64")); saved++; } catch { /* egal */ }
       }
       return send(res, 200, { ok: true, saved });
+    }
+
+    // GET /api/tenants/:id/rechnung-belege/:batchId – abgelegte Rechnungs-PDFs eines Laufs abrufen
+    // (die Desktop-App sendet sie dann selbst über das eigene Postfach, z. B. an DATEV Upload Mail).
+    if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "rechnung-belege" && parts[4] && parts.length === 5 && req.method === "GET") {
+      const id = parts[2]; const batchId = parts[4];
+      if (!validId(id) || !validId(batchId)) return send(res, 404, { error: "not_found" });
+      const t = await readTenant(id);
+      if (!t) return send(res, 404, { error: "not_found" });
+      if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
+      const dir = path.join(DATA_DIR, "rechnungsbelege", id, batchId);
+      let names = [];
+      try { names = await fs.readdir(dir); } catch { /* keine Ablage */ }
+      const files = [];
+      for (const n of names) {
+        try { files.push({ filename: n, content: (await fs.readFile(path.join(dir, n))).toString("base64") }); } catch { /* egal */ }
+      }
+      return send(res, 200, { files });
     }
 
     // POST /api/tenants/:id/rechnung-belege/:batchId/send – abgelegte Rechnungs-Belege an Steuerberater/DATEV senden.
@@ -1279,6 +1325,16 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, deleted: id });
     }
 
+    // Shopify-Webhooks für die Automatik (öffentlich, HMAC-geprüft).
+    if (req.method === "POST" && url.pathname === "/api/shopify/webhook") return handleShopifyWebhook(req, res, automatikH());
+    if (await handleAutomatik(req, res, parts, automatikH())) return;
+
+    // Kreislauf-Fundament: verschlüsselte Blobs + zentrale Nummernkreise (server/kreislauf.mjs).
+    if (await handleDatev(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send })) return;
+    if (await handleFinapi(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send })) return;
+    if (await handleKreislauf(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send, sendRaw, body, withLock, readJson, writeJson, DATA_DIR,
+      mail: { apiKey: RESEND_API_KEY, fromHeader: tenantFromHeader, ensureSender: async (t) => { t.senderToken = newInboxToken(); await writeTenant(t); } } })) return;
+
     if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "doc") {
       const id = parts[2];
       if (!validId(id)) return send(res, 404, { error: "not_found" });
@@ -1486,6 +1542,11 @@ server.listen(PORT, () => {
   console.log(`iou.fm sync-hub on :${PORT}  (data: ${DATA_DIR}, TZ: ${process.env.TZ || "system"})`);
   scheduleNightly();
   scheduleMonthlyMail();
+  // Automatik: jede Minute Warte-Schritte/Zeitpläne, alle 5 Minuten Shopify-Abgleich.
+  if (process.env.AUTOMATIK_AUS !== "1") {
+    let n = 0;
+    setInterval(() => { automatikTakt(automatikH(), { mitAbruf: ++n % 5 === 0 }).catch((e) => console.warn("[automatik]", e.message)); }, 60 * 1000);
+  }
   // Einmalige Reparatur des Originalbetrags (paidCents) bei Alt-Erstattungen, kurz nach Start.
   setTimeout(() => { backfillPaidCents().catch((e) => console.warn("[sync] Backfill-Fehler:", e.message)); }, 60 * 1000);
   // Danach: rückwirkender Voll-Resync ab 1. Januar (Zahlungsmethode nachtragen + Versand-Archiv befüllen).

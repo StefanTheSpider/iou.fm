@@ -121,6 +121,145 @@ fn open_external(url: String) -> Result<(), String> {
     spawned.map(|_| ()).map_err(|e| e.to_string())
 }
 
+// ===== Beleg-PDF (Typst, Crate `kreislauf-pdf`) ==============================
+// Die App schickt das fertig formatierte Darstellungsmodell (JSON) plus Bilder als
+// Base64. Rückgabe des PDFs als rohe Bytes (ArrayBuffer in JS), nicht als JSON-Zahlenliste.
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct PdfArgs {
+    data: String,
+    template: Option<String>,
+    xml: Option<String>,
+    profil: Option<String>,
+    logo: Option<String>,
+    briefpapier: Option<String>,
+    briefpapier_folge: Option<String>,
+    qr: Option<String>,
+    /// "JJJJ-MM-TTThh:mm:ss" (UTC); fehlt er, gilt die aktuelle Zeit.
+    zeit: Option<String>,
+}
+
+fn b64(s: &Option<String>) -> Result<Option<Vec<u8>>, String> {
+    use base64::Engine;
+    match s {
+        None => Ok(None),
+        Some(t) if t.is_empty() => Ok(None),
+        Some(t) => {
+            // "data:image/png;base64,…" ebenfalls annehmen
+            let roh = t.split_once("base64,").map(|(_, r)| r).unwrap_or(t);
+            base64::engine::general_purpose::STANDARD.decode(roh.trim()).map(Some).map_err(|e| format!("Bild ist kein gültiges Base64: {e}"))
+        }
+    }
+}
+
+fn pdf_zeit(z: &Option<String>) -> (i32, u8, u8, u8, u8, u8) {
+    if let Some(t) = z {
+        let n: Vec<i64> = t.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect();
+        if n.len() >= 3 {
+            let g = |i: usize| *n.get(i).unwrap_or(&0);
+            return (g(0) as i32, g(1) as u8, g(2) as u8, g(3) as u8, g(4) as u8, g(5) as u8);
+        }
+    }
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    // Tage seit 1970 -> Datum (Algorithmus H. Hinnant)
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    let r = secs.rem_euclid(86_400);
+    (y as i32, m as u8, d as u8, (r / 3600) as u8, ((r % 3600) / 60) as u8, (r % 60) as u8)
+}
+
+fn beleg_aus(a: &PdfArgs) -> Result<kreislauf_pdf::Beleg, String> {
+    Ok(kreislauf_pdf::Beleg {
+        template: a.template.clone(),
+        data_json: a.data.clone(),
+        xml: a.xml.clone().filter(|x| !x.trim().is_empty()),
+        profil: a.profil.clone(),
+        logo: b64(&a.logo)?,
+        briefpapier: b64(&a.briefpapier)?,
+        briefpapier_folge: b64(&a.briefpapier_folge)?,
+        qr: b64(&a.qr)?,
+        schriften: vec![],
+        zeit: Some(pdf_zeit(&a.zeit)),
+    })
+}
+
+/// PDF erzeugen; mit `xml` als PDF/A-3b (ZUGFeRD/Factur-X).
+#[tauri::command]
+async fn pdf_render(args: PdfArgs) -> Result<tauri::ipc::Response, String> {
+    let pdf = tauri::async_runtime::spawn_blocking(move || kreislauf_pdf::render_pdf(&beleg_aus(&args)?))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(pdf))
+}
+
+#[derive(serde::Serialize)]
+struct PdfVorschau { png: String, seiten: usize }
+
+/// Vorschau einer Seite (ab 0) als PNG (Base64) für den Designer.
+#[tauri::command]
+async fn pdf_preview(args: PdfArgs, seite: usize, dpi: Option<f32>) -> Result<PdfVorschau, String> {
+    use base64::Engine;
+    let (png, seiten) = tauri::async_runtime::spawn_blocking(move || kreislauf_pdf::render_png(&beleg_aus(&args)?, seite, dpi.unwrap_or(110.0).clamp(20.0, 300.0)))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(PdfVorschau { png: base64::engine::general_purpose::STANDARD.encode(png), seiten })
+}
+
+/// Verfügbare Schriftfamilien für die Auswahl im Designer.
+#[tauri::command]
+async fn pdf_fonts() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(kreislauf_pdf::schriftfamilien).await.unwrap_or_default()
+}
+
+// ===== Belegversand über das eigene Postfach (SMTP) ==========================
+// DATEV Upload Mail akzeptiert nur Mails, deren UMSCHLAG-Absender freigegeben ist.
+// Resend/Amazon SES schreiben ihn um → DATEV lehnt ab. Deshalb sendet die App direkt
+// über das Postfach des Kunden (E-Mail + Passwort, Server wird automatisch erkannt).
+// Das Passwort bleibt lokal (Tresor, nicht im Hub) und wird nur für den Versand übergeben.
+
+#[derive(serde::Deserialize)]
+struct MailAnhang { dateiname: String, inhalt: String /* Base64 */ }
+
+/// Postfach einrichten: Server aus der Adresse ermitteln und Anmeldung prüfen.
+#[tauri::command]
+async fn mail_verbinden(email: String, passwort: String, name: Option<String>) -> Result<iou_mail::Konto, iou_mail::Fehler> {
+    tauri::async_runtime::spawn_blocking(move || iou_mail::verbinden(&email, &passwort, name))
+        .await
+        .map_err(|e| iou_mail::Fehler::Verbindung(e.to_string()))?
+}
+
+/// Gespeichertes Postfach erneut prüfen (z. B. nach Passwortänderung).
+#[tauri::command]
+async fn mail_testen(konto: iou_mail::Konto) -> Result<(), iou_mail::Fehler> {
+    tauri::async_runtime::spawn_blocking(move || iou_mail::testen(&konto))
+        .await
+        .map_err(|e| iou_mail::Fehler::Verbindung(e.to_string()))?
+}
+
+/// Eine Mail mit Anhängen über das eigene Postfach senden.
+#[tauri::command]
+async fn mail_senden(konto: iou_mail::Konto, an: Vec<String>, betreff: String, text: String, anhaenge: Vec<MailAnhang>) -> Result<String, iou_mail::Fehler> {
+    use base64::Engine;
+    let mut files = Vec::with_capacity(anhaenge.len());
+    for a in anhaenge {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(a.inhalt.as_bytes())
+            .map_err(|e| iou_mail::Fehler::Eingabe(format!("Anhang „{}“ ist beschädigt: {e}", a.dateiname)))?;
+        files.push(iou_mail::Anhang { dateiname: a.dateiname, bytes });
+    }
+    let n = iou_mail::Nachricht { an, betreff, text, anhaenge: files };
+    tauri::async_runtime::spawn_blocking(move || iou_mail::senden(&konto, &n))
+        .await
+        .map_err(|e| iou_mail::Fehler::Verbindung(e.to_string()))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[allow(unused_mut)]
@@ -135,7 +274,7 @@ pub fn run() {
     }
 
     builder
-        .invoke_handler(tauri::generate_handler![bio_available, bio_has, bio_enable, bio_unlock, bio_disable, open_external])
+        .invoke_handler(tauri::generate_handler![bio_available, bio_has, bio_enable, bio_unlock, bio_disable, open_external, pdf_render, pdf_preview, pdf_fonts, mail_verbinden, mail_testen, mail_senden])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten von iou.fm");
 }

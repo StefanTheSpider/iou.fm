@@ -25,6 +25,14 @@ erfasst, unveränderbar archiviert und – sofern aktiviert – an den Steuerber
 - Jeder Beleg trägt **SHA-256-Prüfsumme** + **Empfangszeitstempel**.
 - Lückenlose Erfassung aller eingehenden Belege (laufende Sammlung im Archiv).
 
+## 4b. Ausgangsrechnungen (Modul „Angebote & Rechnungen")
+- **Nummernvergabe:** Belegnummern werden erst beim Festschreiben vergeben, zentral vom Hub, fortlaufend und lückenlos je Nummernkreis. Jede Vergabe wird mit Zeitpunkt und Beleg-Referenz protokolliert. Entwürfe haben keine Nummer.
+- **Festschreibung:** Ein festgeschriebener Beleg ist unveränderbar. Inhalt und Summen werden eingefroren, nur Status, Zahlungen und Mahnungen werden ergänzt. Bei Konflikten zwischen Geräten gilt der zuerst festgeschriebene Stand. Festgeschriebene Belege können nicht gelöscht werden.
+- **Korrektur:** ausschließlich durch Stornorechnung (eigene Nummer, Bezug auf das Original) und neue Rechnung.
+- **E-Rechnung:** Das ausgegebene XML (XRechnung / ZUGFeRD EN 16931) ist das steuerlich maßgebliche Original und wird unverändert aufbewahrt (Ablage: __________________________).
+- **Dateninhalt beim Hub:** Belegdaten liegen Ende-zu-Ende-verschlüsselt im Hub. Nur für die optionale Prüfung mit dem KoSIT-Validator wird das XML kurz unverschlüsselt an den Prüfdienst übertragen und dort nicht gespeichert.
+- **Zahlungsabgleich:** Kontoauszüge (camt) werden eingelesen. Automatische und manuelle Zuordnungen werden mit Benutzer und Zeitpunkt gespeichert. Eine manuelle Zuordnung hat Vorrang vor einer automatischen.
+
 ## 5. Aufbewahrung
 - Aufbewahrungsfrist: **10 Jahre** (Rechnungen/Buchungsbelege, § 147 AO).
 - Speicherort: __________________________ (Hub-Volume / Backup-Konzept beschreiben).

@@ -1,0 +1,28 @@
+# Sync-Hub inkl. Automatik (Wenn-Dann-Regeln, PDF-Erzeugung auf dem Server).
+# Baukontext = Repo-Wurzel (nicht server/), weil der Hub die gemeinsamen Module aus src/lib
+# und die PDF-Engine aus src-tauri/kreislauf-pdf braucht.
+# Railway: Service → Settings → Root Directory leer lassen ("/"),
+#          Variable RAILWAY_DOCKERFILE_PATH=Dockerfile.hub setzen.
+
+# 1) PDF-Engine (Rust/Typst) – dieselbe wie in der Desktop-App.
+FROM rust:1-bookworm AS pdf
+WORKDIR /build
+COPY src-tauri/kreislauf-pdf ./kreislauf-pdf
+RUN cargo build --release --manifest-path kreislauf-pdf/Cargo.toml --bin kreislauf-pdf-cli
+
+# 2) Hub (nur Node-Standardbibliothek).
+FROM node:20-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates && rm -rf /var/lib/apt/lists/*
+ENV TZ=Europe/Berlin
+WORKDIR /app/server
+COPY server/package.json ./
+COPY server/*.mjs ./
+# Gemeinsame, abhängigkeitsfreie Module (Regeln, Belege, E-Rechnung, Platzhalter).
+COPY src/lib/kreislauf /app/src/lib/kreislauf
+COPY src/lib/einvoice /app/src/lib/einvoice
+COPY --from=pdf /build/kreislauf-pdf/target/release/kreislauf-pdf-cli /usr/local/bin/kreislauf-pdf-cli
+ENV KREISLAUF_PDF_BIN=/usr/local/bin/kreislauf-pdf-cli
+ENV NODE_ENV=production
+ENV DATA_DIR=/data
+EXPOSE 3000
+CMD ["node", "index.mjs"]

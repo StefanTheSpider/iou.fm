@@ -49,3 +49,63 @@ export function parseCamtAccountIban(xml) {
   const m = String(xml || "").match(/<(?:\w+:)?Acct>[\s\S]*?<(?:\w+:)?IBAN>([\s\S]*?)<\/(?:\w+:)?IBAN>/);
   return m ? m[1].trim() : null;
 }
+
+// ---------------------------------------------------------------------------
+// Buchungen (Umsätze) aus camt.052/053/054 vollständig lesen – Grundlage für den
+// automatischen Zahlungsabgleich. Sammelbuchungen (mehrere TxDtls in einem Ntry) werden in
+// Einzelumsätze aufgelöst. Beträge in Cent, mit Vorzeichen (+ Eingang, − Ausgang).
+import { parseXml, kid, kids, at, t, txt } from "../einvoice/xml.js";
+
+const cents = (s) => { const n = Number(String(s || "").trim()); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
+const dateOf = (n) => (t(n, "Dt") || t(n, "DtTm")).slice(0, 10);
+const partyName = (p) => t(p, "Nm") || t(p, "Pty/Nm");
+const partyIban = (a) => t(a, "Id/IBAN");
+
+async function stableId(parts) {
+  const data = new TextEncoder().encode(parts.join("|"));
+  const h = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(h)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function parseCamtEntries(xml) {
+  const root = parseXml(xml);
+  const doc = kids(root, "BkToCstmrStmt")[0] || kids(root, "BkToCstmrAcctRpt")[0] || kids(root, "BkToCstmrDbtCdtNtfctn")[0];
+  if (!doc) throw new Error("Keine camt.052/053/054-Datei.");
+  const blocks = [...kids(doc, "Stmt"), ...kids(doc, "Rpt"), ...kids(doc, "Ntfctn")];
+  const out = [];
+  for (const st of blocks) {
+    const konto = t(st, "Acct/Id/IBAN");
+    for (const e of kids(st, "Ntry")) {
+      const cd = t(e, "CdtDbtInd").toUpperCase();
+      const sign = cd === "DBIT" ? -1 : 1;
+      const status = (t(e, "Sts/Cd") || t(e, "Sts")).toUpperCase() || "BOOK";
+      const buchung = dateOf(kid(e, "BookgDt")), valuta = dateOf(kid(e, "ValDt"));
+      const bankRef = t(e, "AcctSvcrRef");
+      const ccy = at(e, "Amt")?.attrs.Ccy || "EUR";
+      const txs = kids(e, "NtryDtls").flatMap((d) => kids(d, "TxDtls"));
+      const total = cents(t(e, "Amt"));
+      const list = txs.length ? txs : [null];
+      for (let i = 0; i < list.length; i++) {
+        const x = list[i];
+        const amtTx = x ? (t(x, "AmtDtls/TxAmt/Amt") || t(x, "Amt")) : "";
+        const betrag = sign * (x && amtTx && list.length > 1 ? cents(amtTx) : total);
+        const rp = kid(x, "RltdPties");
+        const gegen = sign > 0 ? { name: partyName(kid(rp, "Dbtr")) || partyName(kid(rp, "UltmtDbtr")), iban: partyIban(kid(rp, "DbtrAcct")) }
+          : { name: partyName(kid(rp, "Cdtr")) || partyName(kid(rp, "UltmtCdtr")), iban: partyIban(kid(rp, "CdtrAcct")) };
+        const rmt = kid(x, "RmtInf");
+        const zweck = [...kids(rmt, "Ustrd").map(txt), ...kids(rmt, "Strd").map((s) => t(s, "CdtrRefInf/Ref"))].filter(Boolean).join(" ").replace(/\s+/g, " ").trim()
+          || t(e, "AddtlNtryInf");
+        const e2eId = t(x, "Refs/EndToEndId");
+        const rec = {
+          konto, buchung, valuta, betragCent: betrag, waehrung: ccy, status, bankRef,
+          zweck, e2eId: e2eId === "NOTPROVIDED" ? "" : e2eId, mandatsRef: t(x, "Refs/MndtId"), glaeubigerId: t(rp, "Cdtr/Id/PrvtId/Othr/Id"),
+          gegenName: gegen.name, gegenIban: (gegen.iban || "").replace(/\s+/g, ""),
+          buchungstext: t(e, "AddtlNtryInf"), quelle: "camt",
+        };
+        rec.id = await stableId([konto, buchung, betrag, bankRef, e2eId, zweck, i]);
+        out.push(rec);
+      }
+    }
+  }
+  return out;
+}

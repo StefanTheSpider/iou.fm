@@ -1,0 +1,592 @@
+import { useMemo, useRef, useState } from "react";
+import { formatEur, parseAmount } from "../lib/money.js";
+import { toast, toastError } from "../lib/toast.js";
+import { ARTEN, berechne, pruefePflichtangaben, festschreiben, aendern, umwandeln, stornieren, faelligAm } from "../lib/kreislauf/documents.js";
+import { STEUERFAELLE } from "../lib/kreislauf/tax.js";
+import { EINHEITEN } from "../lib/kreislauf/units.js";
+import { DEFAULT_SERIES, validateMuster, formatNumber } from "../lib/kreislauf/numbers.js";
+import { placeholdersFor, validateTemplate, renderTemplate, GRUPPEN } from "../lib/kreislauf/placeholders.js";
+import { buildEInvoice, pruefeEInvoice, FORMATE } from "../lib/einvoice/index.js";
+import { parseCamtEntries } from "../lib/ebics/camt.js";
+import { matchAll, postenAusBelegen, postenAusEingang, statusNachZahlung, AUTO } from "../lib/matching.js";
+import { belegPdf, bilderFuerLayout, layoutFuerBeleg, isTauri } from "../lib/kreislauf/pdf.js";
+import { pdfDateiname } from "../lib/kreislauf/pdfModel.js";
+import Designer from "./Designer.jsx";
+import Mahnwesen from "./Mahnwesen.jsx";
+import DatevOnline from "./DatevOnline.jsx";
+import OpenBanking from "./OpenBanking.jsx";
+import Automatik from "./Automatik.jsx";
+
+// Angebote & Rechnungen: Stammdaten (Firma, Kunden, Artikel, Nummernkreise), Belege mit
+// Festschreiben + E-Rechnung, Zahlungsabgleich per Kontoauszug (camt).
+// Gestaltung (Designer) und PDF über Typst in der Tauri-App (src-tauri/kreislauf-pdf).
+
+const uid = () => crypto.randomUUID();
+const today = () => new Date().toISOString().slice(0, 10);
+const de = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
+const centsFrom = (v) => parseAmount(String(v ?? "")).cents || 0;
+const eurInput = (cents) => (cents ? (cents / 100).toFixed(2).replace(".", ",") : "");
+const kundeName = (k = {}) => k.firma || [k.vorname, k.nachname].filter(Boolean).join(" ") || "—";
+
+function download(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast(`„${filename}" heruntergeladen · Ordner „Downloads"`);
+}
+
+export default function Kreislauf({ data, updateData, canPay, userName, onNextNumber, blobs, pruefeKosit, sendeMail, session }) {
+  const [sub, setSub] = useState("belege");
+  return (
+    <div>
+      <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
+        {[["belege", "Angebote & Rechnungen"], ["automatik", "Automatik"], ["abgleich", "Zahlungsabgleich"], ["mahnwesen", "Mahnwesen"], ["datev", "DATEV"], ["kunden", "Kunden"], ["artikel", "Leistungen & Artikel"], ["gestaltung", "Gestaltung"], ["firma", "Firma & Nummernkreise"]].map(([k, l]) => (
+          <button key={k} className={`tab ${sub === k ? "active" : ""}`} onClick={() => setSub(k)}>{l}</button>
+        ))}
+      </div>
+      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} />}
+      {sub === "automatik" && <Automatik data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
+      {sub === "mahnwesen" && <Mahnwesen data={data} updateData={updateData} canEdit={canPay} blobs={blobs} sendeMail={sendeMail} userName={userName} />}
+      {sub === "datev" && <DatevOnline data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
+      {sub === "gestaltung" && <Designer data={data} updateData={updateData} blobs={blobs} canEdit={canPay} />}
+      {sub === "abgleich" && <Abgleich data={data} updateData={updateData} canPay={canPay} userName={userName} session={session} />}
+      {sub === "kunden" && <Kunden data={data} updateData={updateData} />}
+      {sub === "artikel" && <Artikel data={data} updateData={updateData} />}
+      {sub === "firma" && <Firma data={data} updateData={updateData} canPay={canPay} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Firma ---
+function Firma({ data, updateData, canPay }) {
+  const f = data.company || {};
+  const accounts = data.accounts || [];
+  const series = data.numberSeries?.length ? data.numberSeries : DEFAULT_SERIES;
+  const set = (patch) => updateData((d) => ({ ...d, company: { ...(d.company || {}), ...patch, updatedAt: Date.now() } }));
+  const setBank = (accId) => {
+    const a = accounts.find((x) => x.id === accId);
+    set({ bankAccountId: accId, bank: a ? { name: a.bank || "", iban: a.iban, bic: a.bic || "", inhaber: a.name || f.name || "" } : {} });
+  };
+  const setSerie = (id, patch) => updateData((d) => {
+    const cur = d.numberSeries?.length ? d.numberSeries : DEFAULT_SERIES;
+    return { ...d, numberSeries: cur.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: Date.now() } : s)) };
+  });
+  const F = (k, label, props = {}) => (
+    <label className="field"><span>{label}</span><input value={f[k] || ""} onChange={(e) => set({ [k]: e.target.value })} {...props} /></label>
+  );
+  return (
+    <>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Deine Firma</h2>
+        <p className="note">Diese Angaben stehen auf jedem Angebot und jeder Rechnung. Pflichtangaben nach § 14 UStG sind mit * markiert.</p>
+        <div className="row">{F("name", "Firmenname *")}{F("geschaeftsfuehrer", "Inhaber / Geschäftsführer")}</div>
+        <div className="row">{F("strasse", "Straße und Hausnummer *")}{F("plz", "PLZ *")}{F("ort", "Ort *")}</div>
+        <div className="row">{F("telefon", "Telefon (Pflicht für XRechnung)")}{F("email", "E-Mail (Pflicht für XRechnung)")}{F("web", "Internetseite")}</div>
+        <div className="row">{F("ustId", "USt-IdNr. *")}{F("steuernummer", "Steuernummer *")}</div>
+        <p className="note" style={{ marginTop: 0 }}>* USt-IdNr. oder Steuernummer genügt.</p>
+        <div className="row">{F("registergericht", "Registergericht")}{F("hrb", "Handelsregister-Nr.")}{F("ansprechpartner", "Ansprechpartner für Rechnungen")}</div>
+        <label className="field" style={{ maxWidth: 420 }}><span>Bankverbindung auf Rechnungen</span>
+          <select value={f.bankAccountId || ""} onChange={(e) => setBank(e.target.value)} disabled={!canPay}>
+            <option value="">— Konto wählen —</option>
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.label || a.name} · {a.iban}</option>)}
+          </select>
+        </label>
+        {!accounts.length && <p className="note">Lege zuerst unter Stammdaten ein Auftraggeberkonto an.</p>}
+        <label style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 10 }}>
+          <input type="checkbox" checked={!!f.kleinunternehmer} onChange={(e) => set({ kleinunternehmer: e.target.checked })} />
+          <span><strong>Kleinunternehmer (§ 19 UStG)</strong> – auf Rechnungen wird keine Umsatzsteuer ausgewiesen.</span>
+        </label>
+      </div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Nummernkreise</h2>
+        <p className="note">Nummern werden beim Festschreiben zentral vergeben – lückenlos und fortlaufend, auch wenn mehrere Geräte oder Mitarbeiter gleichzeitig arbeiten. Platzhalter: {"{JJJJ}"} Jahr, {"{JJ}"}, {"{MM}"}, {"{TT}"}, {"{Zähler:5}"} Zähler mit 5 Stellen.</p>
+        {series.map((s) => {
+          const errs = validateMuster(s.muster, s.reset);
+          return (
+            <div key={s.id} className="row" style={{ alignItems: "flex-end" }}>
+              <label className="field"><span>{ARTEN[s.art]?.label || s.art}{s.id === "rechnung" ? " (auch Storno)" : ""}</span>
+                <input value={s.muster} onChange={(e) => setSerie(s.id, { muster: e.target.value })} disabled={!canPay} /></label>
+              <label className="field"><span>Neu beginnen</span>
+                <select value={s.reset || ""} onChange={(e) => setSerie(s.id, { reset: e.target.value })} disabled={!canPay}>
+                  <option value="jaehrlich">jedes Jahr</option><option value="monatlich">jeden Monat</option><option value="">nie</option>
+                </select></label>
+              <label className="field"><span>Erste Nummer</span>
+                <input inputMode="numeric" value={s.start || ""} placeholder="1" onChange={(e) => setSerie(s.id, { start: e.target.value.replace(/\D/g, "") })} disabled={!canPay} /></label>
+              <div className="note" style={{ minWidth: 160 }}>{errs.length ? <span style={{ color: "var(--red)" }}>{errs[0]}</span> : <>Beispiel: <strong>{formatNumber(s.muster, Number(s.start) || 42, today())}</strong></>}</div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Kunden ---
+const LEER_KUNDE = { typ: "B2B", anrede: "", titel: "", vorname: "", nachname: "", firma: "", strasse: "", plz: "", ort: "", land: "DE", email: "", eRechnungEmail: "", format: "xrechnung-cii", leitwegId: "", ustId: "", iban: "", zahlungszielTage: 14 };
+function Kunden({ data, updateData }) {
+  const list = data.customers || [];
+  const [edit, setEdit] = useState(null);
+  const [q, setQ] = useState("");
+  const save = () => {
+    if (!kundeName(edit) || kundeName(edit) === "—") return toastError("Bitte Firma oder Namen eintragen.");
+    const nr = edit.nr || `K-${1000 + list.length + 1}`;
+    const rec = { ...edit, nr, id: edit.id || uid(), updatedAt: Date.now() };
+    updateData((d) => ({ ...d, customers: [...(d.customers || []).filter((x) => x.id !== rec.id), rec] }));
+    setEdit(null); toast("Kunde gespeichert");
+  };
+  const shown = list.filter((k) => !q || JSON.stringify(k).toLowerCase().includes(q.toLowerCase())).sort((a, b) => kundeName(a).localeCompare(kundeName(b)));
+  const K = (k, label, props = {}) => <label className="field"><span>{label}</span><input value={edit[k] ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} {...props} /></label>;
+  return (
+    <div className="card">
+      <div className="toolbar" style={{ marginTop: 0 }}>
+        <h2 style={{ margin: 0 }}>Kunden ({list.length})</h2><div className="spacer" />
+        <input placeholder="Suchen …" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 220 }} />
+        <button className="btn small" onClick={() => setEdit({ ...LEER_KUNDE })}>+ Kunde</button>
+      </div>
+      {edit && (
+        <div className="card" style={{ background: "var(--raised)" }}>
+          <div className="row">
+            <label className="field"><span>Art</span><select value={edit.typ} onChange={(e) => setEdit({ ...edit, typ: e.target.value })}>
+              <option value="B2B">Firmenkunde</option><option value="B2C">Privatkunde</option><option value="Behoerde">Behörde (Leitweg-ID)</option></select></label>
+            {K("firma", "Firma")}{K("nr", "Kundennummer (leer = automatisch)")}
+          </div>
+          <div className="row">
+            <label className="field"><span>Anrede</span><select value={edit.anrede} onChange={(e) => setEdit({ ...edit, anrede: e.target.value })}><option value="">—</option><option>Frau</option><option>Herr</option></select></label>
+            {K("titel", "Titel")}{K("vorname", "Vorname")}{K("nachname", "Nachname")}
+          </div>
+          <div className="row">{K("strasse", "Straße und Hausnummer")}{K("plz", "PLZ")}{K("ort", "Ort")}{K("land", "Land (DE, AT …)")}</div>
+          <div className="row">{K("email", "E-Mail")}{K("eRechnungEmail", "E-Mail für E-Rechnungen (falls anders)")}{K("telefon", "Telefon")}</div>
+          <div className="row">
+            <label className="field"><span>Bevorzugtes Rechnungsformat</span><select value={edit.format} onChange={(e) => setEdit({ ...edit, format: e.target.value })}>
+              {Object.entries(FORMATE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
+            {K("ustId", "USt-IdNr.")}{edit.typ === "Behoerde" && K("leitwegId", "Leitweg-ID *")}
+          </div>
+          <div className="row">{K("iban", "IBAN des Kunden (hilft beim Zahlungsabgleich)")}{K("zahlungszielTage", "Zahlungsziel (Tage)", { inputMode: "numeric" })}</div>
+          <div className="toolbar"><button className="btn" onClick={save}>Speichern</button><button className="btn ghost" onClick={() => setEdit(null)}>Abbrechen</button></div>
+        </div>
+      )}
+      {shown.map((k) => (
+        <div key={k.id} className="toolbar" style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+          <strong>{kundeName(k)}</strong><span className="note">{k.nr} · {k.ort}</span>
+          <span className="pill">{k.typ === "B2C" ? "privat" : k.typ === "Behoerde" ? "Behörde" : "Firma"}</span>
+          <div className="spacer" /><button className="btn ghost small" onClick={() => setEdit({ ...LEER_KUNDE, ...k })}>Bearbeiten</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Artikel ---
+function Artikel({ data, updateData }) {
+  const list = data.articles || [];
+  const [edit, setEdit] = useState(null);
+  const save = () => {
+    if (!edit.bezeichnung?.trim()) return toastError("Bitte eine Bezeichnung eintragen.");
+    const rec = { ...edit, id: edit.id || uid(), preisCent: centsFrom(edit.preis), updatedAt: Date.now() };
+    delete rec.preis;
+    updateData((d) => ({ ...d, articles: [...(d.articles || []).filter((x) => x.id !== rec.id), rec] }));
+    setEdit(null); toast("Leistung gespeichert");
+  };
+  return (
+    <div className="card">
+      <div className="toolbar" style={{ marginTop: 0 }}><h2 style={{ margin: 0 }}>Leistungen & Artikel ({list.length})</h2><div className="spacer" />
+        <button className="btn small" onClick={() => setEdit({ einheit: "H87", steuerfall: "S19", preis: "" })}>+ Leistung</button></div>
+      {edit && (
+        <div className="card" style={{ background: "var(--raised)" }}>
+          <div className="row">
+            <label className="field"><span>Art.-Nr.</span><input value={edit.nr || ""} onChange={(e) => setEdit({ ...edit, nr: e.target.value })} /></label>
+            <label className="field" style={{ flex: 3 }}><span>Bezeichnung</span><input value={edit.bezeichnung || ""} onChange={(e) => setEdit({ ...edit, bezeichnung: e.target.value })} /></label>
+          </div>
+          <label className="field"><span>Langtext</span><textarea rows={2} value={edit.langtext || ""} onChange={(e) => setEdit({ ...edit, langtext: e.target.value })} /></label>
+          <div className="row">
+            <label className="field"><span>Einheit</span><select value={edit.einheit} onChange={(e) => setEdit({ ...edit, einheit: e.target.value })}>{Object.entries(EINHEITEN).map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select></label>
+            <label className="field"><span>Preis netto (€)</span><input inputMode="decimal" value={edit.preis ?? eurInput(edit.preisCent)} onChange={(e) => setEdit({ ...edit, preis: e.target.value })} /></label>
+            <label className="field"><span>Steuer</span><select value={edit.steuerfall} onChange={(e) => setEdit({ ...edit, steuerfall: e.target.value })}>{Object.entries(STEUERFAELLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
+          </div>
+          <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!edit.istLohn} onChange={(e) => setEdit({ ...edit, istLohn: e.target.checked })} /><span>Arbeitslohn (zählt zum § 35a-Anteil für Privatkunden)</span></label>
+          <div className="toolbar"><button className="btn" onClick={save}>Speichern</button><button className="btn ghost" onClick={() => setEdit(null)}>Abbrechen</button></div>
+        </div>
+      )}
+      {list.slice().sort((a, b) => String(a.bezeichnung).localeCompare(String(b.bezeichnung))).map((a) => (
+        <div key={a.id} className="toolbar" style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+          <strong>{a.bezeichnung}</strong><span className="note">{a.nr} · {EINHEITEN[a.einheit] || a.einheit}</span><div className="spacer" />
+          <span>{formatEur(a.preisCent)}</span>
+          <button className="btn ghost small" onClick={() => setEdit({ ...a, preis: eurInput(a.preisCent) })}>Bearbeiten</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Belege ---
+function neuerBeleg(art, data) {
+  return { id: uid(), art, status: "entwurf", nummer: "", datum: today(), leistungVon: today(), leistungBis: "", kundeId: "", kunde: null,
+    positionen: [], rabattProzent: "", zahlungszielTage: 14, skonto: { tage: "", prozent: "" }, bezug: "",
+    texte: { vor: art === "angebot" ? "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:" : "{Kunde.AnredeFoermlich},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: art === "angebot" ? "Dieses Angebot gilt bis {Beleg.Datum+30T}." : "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig} auf {Firma.IBAN}." },
+    firma: data.company || {}, createdAt: Date.now(), updatedAt: Date.now() };
+}
+
+function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit }) {
+  const docs = data.documents || [];
+  const [editId, setEditId] = useState(null);
+  const [filter, setFilter] = useState("alle");
+  const saveDoc = (doc) => updateData((d) => ({ ...d, documents: [...(d.documents || []).filter((x) => x.id !== doc.id), { ...doc, updatedAt: Date.now() }] }));
+  const editing = docs.find((d) => d.id === editId);
+  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} />;
+  const create = (art) => { const d = neuerBeleg(art, data); saveDoc(d); setEditId(d.id); };
+  const shown = docs.filter((d) => filter === "alle" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
+    .sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || (b.createdAt || 0) - (a.createdAt || 0));
+  return (
+    <div className="card">
+      <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0 }}>Belege</h2>
+        <select value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 200 }}>
+          <option value="alle">Alle</option><option value="angebot">Angebote</option><option value="rechnung">Rechnungen</option><option value="offen">Offene Posten</option><option value="storno">Stornos</option></select>
+        <div className="spacer" />
+        <button className="btn ghost small" onClick={() => create("angebot")}>+ Angebot</button>
+        <button className="btn small" onClick={() => create("rechnung")}>+ Rechnung</button>
+      </div>
+      {!data.company?.name && <p className="note">Tipp: Trage zuerst unter „Firma & Nummernkreise“ deine Firmendaten ein.</p>}
+      {!shown.length && <p className="note">Noch keine Belege.</p>}
+      {shown.map((d) => {
+        const s = d.summen || berechne(d);
+        return (
+          <div key={d.id} className="toolbar" style={{ borderTop: "1px solid var(--border)", paddingTop: 8, cursor: "pointer" }} onClick={() => setEditId(d.id)}>
+            <span className="pill">{ARTEN[d.art]?.label}</span>
+            <strong>{d.nummer || "Entwurf"}</strong>
+            <span>{kundeName(d.kunde || {})}</span><span className="note">{de(d.datum)}</span>
+            <div className="spacer" />
+            <span className="refund-amount ok">{formatEur(s.bruttoCent)}</span>
+            <span className={`pill ${d.status === "bezahlt" || d.status === "angenommen" ? "ok" : d.status === "entwurf" ? "" : d.status === "storniert" || d.status === "abgelehnt" ? "bad" : "warn"}`}>{d.status}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Platzhalter-Knopf: fügt an der Cursorposition ein.
+function PlatzhalterFeld({ label, value, onChange, disabled, ctx }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const v = validateTemplate(value || "", "dokument");
+  const insert = (name) => {
+    const el = ref.current; const pos = el ? el.selectionStart : (value || "").length;
+    const next = (value || "").slice(0, pos) + `{${name}}` + (value || "").slice(el ? el.selectionEnd : pos);
+    onChange(next); setOpen(false);
+    setTimeout(() => { if (el) { el.focus(); const c = pos + name.length + 2; el.setSelectionRange(c, c); } }, 0);
+  };
+  return (
+    <div className="field" style={{ position: "relative" }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>{label}
+        {!disabled && <button type="button" className="btn ghost small" onClick={() => setOpen(!open)}>{"{ } Platzhalter"}</button>}</span>
+      <textarea ref={ref} rows={3} value={value || ""} onChange={(e) => onChange(e.target.value)} disabled={disabled} />
+      {open && (
+        <div className="card" style={{ position: "absolute", zIndex: 20, right: 0, top: 34, maxHeight: 320, overflow: "auto", width: 360, boxShadow: "var(--shadow)" }}>
+          {GRUPPEN.filter((g) => g !== "Nummernkreis").map((g) => (
+            <div key={g}><div className="note" style={{ fontWeight: 700, margin: "6px 0 2px" }}>{g}</div>
+              {placeholdersFor("dokument").filter((p) => p.gruppe === g).map((p) => (
+                <button key={p.name} type="button" className="btn ghost small" style={{ margin: 2 }} title={`${p.beschreibung} – z. B. ${p.beispiel}`} onClick={() => insert(g === "Bedingungen" ? `wenn ${p.name}}…{/wenn` : p.name)}>{p.name}</button>
+              ))}</div>
+          ))}
+        </div>
+      )}
+      {!v.ok && <div className="note" style={{ color: "var(--red)" }}>{v.errors.map((e) => `Zeile ${e.zeile}: ${e.message}`).join(" · ")}</div>}
+      {v.ok && value && ctx && <div className="note" style={{ whiteSpace: "pre-wrap" }}>Vorschau: {renderTemplate(value, ctx)}</div>}
+    </div>
+  );
+}
+
+function Editor({ doc, data, saveDoc, onClose, onNextNumber, openDoc, blobs, pruefeKosit }) {
+  const [kosit, setKosit] = useState(null);
+  const [d, setD] = useState(doc);
+  const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState(doc.kunde?.format || "xrechnung-cii");
+  const locked = !!d.lockedAt;
+  const customers = data.customers || [], articles = data.articles || [];
+  const set = (patch) => setD((x) => ({ ...x, ...patch }));
+  const setPos = (id, patch) => setD((x) => ({ ...x, positionen: x.positionen.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+  const delPos = (id) => setD((x) => ({ ...x, positionen: x.positionen.filter((p) => p.id !== id) }));
+  const addPos = (a) => setD((x) => ({ ...x, positionen: [...x.positionen, a
+    ? { id: uid(), artikelNr: a.nr || "", bezeichnung: a.bezeichnung, langtext: a.langtext || "", menge: 1, einheit: a.einheit, einzelpreisCent: a.preisCent, steuerfall: data.company?.kleinunternehmer ? "KU" : a.steuerfall, istLohn: !!a.istLohn }
+    : { id: uid(), bezeichnung: "", menge: 1, einheit: "H87", einzelpreisCent: 0, steuerfall: data.company?.kleinunternehmer ? "KU" : "S19" }] }));
+  const addTitel = () => setD((x) => ({ ...x, positionen: [...x.positionen, { id: uid(), typ: "titel", bezeichnung: "" }] }));
+  const pickKunde = (id) => { const k = customers.find((c) => c.id === id); set({ kundeId: id, kunde: k || null, zahlungszielTage: k?.zahlungszielTage ?? d.zahlungszielTage }); if (k?.format) setFormat(k.format); };
+  const work = locked ? d : { ...d, firma: data.company || {} };
+  const s = berechne(work);
+  const ctx = { doc: work, firma: work.firma, kunde: work.kunde || {}, heute: today() };
+  const check = pruefePflichtangaben({ ...work, nummer: work.nummer || "(wird vergeben)" });
+  const series = data.numberSeries?.length ? data.numberSeries : DEFAULT_SERIES;
+
+  const save = () => { saveDoc(work); toast("Gespeichert"); };
+  async function lock() {
+    if (!check.ok) return toastError("Bitte zuerst die markierten Pflichtangaben ergänzen.");
+    for (const t of [work.texte?.vor, work.texte?.nach]) { const v = validateTemplate(t || ""); if (!v.ok) return toastError("Platzhalter-Fehler: " + v.errors[0].message); }
+    if (!window.confirm("Beleg festschreiben? Danach ist er unveränderbar (nur noch Storno möglich).")) return;
+    setBusy(true);
+    try {
+      const nummer = await onNextNumber(work, series);
+      const fixed = festschreiben({ ...work, texteGerendert: { vor: renderTemplate(work.texte?.vor || "", ctx), nach: renderTemplate(work.texte?.nach || "", ctx) } }, { nummer });
+      saveDoc(fixed); setD(fixed); toast(`Festgeschrieben als ${nummer}`);
+    } catch (e) { toastError(e.message); } finally { setBusy(false); }
+  }
+  function exportE() {
+    try {
+      const r = buildEInvoice(d, format);
+      download(r.xml, `${d.nummer}_${format}.xml`, "application/xml");
+      if (r.warnings.length) toast(r.warnings.join(" "), "warn");
+    } catch (e) { toastError(e.message); }
+  }
+  // PDF: festgeschriebene Belege werden einmal erzeugt und verschlüsselt archiviert (blobs.pdf
+  // bzw. blobs.pdfZugferd); jeder weitere Download liefert genau diese Datei (GoBD).
+  async function pdfErzeugen(mitXml) {
+    setBusy(true);
+    try {
+      const key = mitXml ? "pdfZugferd" : "pdf";
+      let bytes;
+      if (locked && d.blobs?.[key] && blobs) bytes = await blobs.get(d.blobs[key]);
+      else {
+        const layout = layoutFuerBeleg(work, data.layouts);
+        const bilder = await bilderFuerLayout(layout, blobs?.get);
+        const xml = mitXml ? buildEInvoice(d, "zugferd-en16931").xml : undefined;
+        const quelle = locked ? d : { ...work, titel: `Entwurf – ${ARTEN[work.art]?.label || "Beleg"}` };
+        bytes = await belegPdf(quelle, { layout, bilder, xml, heute: today() });
+        if (locked && blobs) {
+          const ref = await blobs.put(bytes, { mime: "application/pdf", name: pdfDateiname(d) });
+          const n = aendern(d, { blobs: { ...(d.blobs || {}), [key]: ref } });
+          saveDoc(n); setD(n);
+        }
+      }
+      download(bytes, (mitXml ? "ZUGFeRD " : "") + pdfDateiname(d), "application/pdf");
+    } catch (e) { toastError("PDF konnte nicht erstellt werden: " + (e?.message || e)); } finally { setBusy(false); }
+  }
+  async function offiziellPruefen() {
+    setBusy(true); setKosit(null);
+    try { setKosit(await pruefeKosit(buildEInvoice(d, format).xml)); } catch (e) { toastError(e.message); } finally { setBusy(false); }
+  }
+  const statusSetzen = (status) => { try { const n = aendern(d, { status }); saveDoc(n); setD(n); } catch (e) { toastError(e.message); } };
+  const convert = (art) => { const n = umwandeln({ ...d, firma: data.company || {} }, art); saveDoc(n); openDoc(n.id); toast(`${ARTEN[art].label} angelegt`); };
+  const storno = () => {
+    if (!window.confirm(`Rechnung ${d.nummer} stornieren? Es wird eine Stornorechnung angelegt.`)) return;
+    try { const n = stornieren(d); saveDoc(n); const o = aendern(d, { status: "storniert" }); saveDoc(o); openDoc(n.id); } catch (e) { toastError(e.message); }
+  };
+  const eCheck = locked && ARTEN[d.art]?.istRechnung ? pruefeEInvoice(d, format) : null;
+
+  return (
+    <div className="card">
+      <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
+        <button className="btn ghost small" onClick={() => { if (!locked) saveDoc(work); onClose(); }}>← Zurück</button>
+        <h2 style={{ margin: 0 }}>{ARTEN[d.art]?.label} {d.nummer || "(Entwurf)"}</h2>
+        <span className="pill">{d.status}</span><div className="spacer" />
+        {!locked && <button className="btn ghost small" onClick={save}>Speichern</button>}
+        {!locked && <button className="btn small" disabled={busy} onClick={lock}>{busy ? "…" : "Festschreiben"}</button>}
+        {isTauri() && <button className="btn ghost small" disabled={busy} onClick={() => pdfErzeugen(false)}>{locked ? "PDF" : "PDF-Entwurf"}</button>}
+        {locked && d.art === "angebot" && d.status !== "angenommen" && <button className="btn ghost small" onClick={() => statusSetzen("angenommen")}>Angenommen</button>}
+        {locked && d.art === "angebot" && d.status === "festgeschrieben" && <button className="btn ghost small" onClick={() => statusSetzen("abgelehnt")}>Abgelehnt</button>}
+        {locked && d.art === "angebot" && <button className="btn small" onClick={() => convert("rechnung")}>In Rechnung umwandeln</button>}
+        {locked && d.art === "rechnung" && d.status !== "storniert" && <button className="btn danger small" onClick={storno}>Stornieren</button>}
+      </div>
+      <div className="row">
+        <label className="field"><span>Kunde *</span>
+          <select value={d.kundeId || ""} onChange={(e) => pickKunde(e.target.value)} disabled={locked}>
+            <option value="">— wählen —</option>{customers.map((k) => <option key={k.id} value={k.id}>{kundeName(k)} ({k.nr})</option>)}
+          </select></label>
+        <label className="field"><span>Datum</span><input type="date" value={d.datum} onChange={(e) => set({ datum: e.target.value })} disabled={locked} /></label>
+        <label className="field"><span>Leistung von *</span><input type="date" value={d.leistungVon || ""} onChange={(e) => set({ leistungVon: e.target.value })} disabled={locked} /></label>
+        <label className="field"><span>bis (optional)</span><input type="date" value={d.leistungBis || ""} onChange={(e) => set({ leistungBis: e.target.value })} disabled={locked} /></label>
+      </div>
+      <div className="row">
+        <label className="field"><span>Bezug / Bauvorhaben</span><input value={d.bezug || ""} onChange={(e) => set({ bezug: e.target.value })} disabled={locked} /></label>
+        <label className="field"><span>Zahlungsziel (Tage)</span><input inputMode="numeric" value={d.zahlungszielTage ?? ""} onChange={(e) => set({ zahlungszielTage: e.target.value.replace(/\D/g, "") })} disabled={locked} /></label>
+        <label className="field"><span>Skonto %</span><input inputMode="decimal" value={d.skonto?.prozent ?? ""} onChange={(e) => set({ skonto: { ...(d.skonto || {}), prozent: e.target.value } })} disabled={locked} /></label>
+        <label className="field"><span>Skonto-Tage</span><input inputMode="numeric" value={d.skonto?.tage ?? ""} onChange={(e) => set({ skonto: { ...(d.skonto || {}), tage: e.target.value.replace(/\D/g, "") } })} disabled={locked} /></label>
+        <label className="field"><span>Rabatt % (ganzer Beleg)</span><input inputMode="decimal" value={d.rabattProzent ?? ""} onChange={(e) => set({ rabattProzent: e.target.value })} disabled={locked} /></label>
+      </div>
+      {d.kunde?.typ === "B2C" && <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!d.grundstuecksleistung} onChange={(e) => set({ grundstuecksleistung: e.target.checked })} disabled={locked} /><span>Leistung an einem Grundstück (Aufbewahrungshinweis für Privatkunden wird gedruckt)</span></label>}
+
+      <PlatzhalterFeld label="Text vor den Positionen" value={d.texte?.vor} onChange={(v) => set({ texte: { ...(d.texte || {}), vor: v } })} disabled={locked} ctx={ctx} />
+
+      <h3>Positionen</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table className="table" style={{ width: "100%" }}>
+          <thead><tr><th>Bezeichnung</th><th>Menge</th><th>Einheit</th><th>Einzelpreis €</th><th>Rabatt %</th><th>Steuer</th><th>Lohn</th><th style={{ textAlign: "right" }}>Gesamt</th><th /></tr></thead>
+          <tbody>
+            {s.positionen.map((p) => (p.typ === "titel"
+              ? <tr key={p.id}><td colSpan={8}><input placeholder="Titel, z. B. Material" value={p.bezeichnung} onChange={(e) => setPos(p.id, { bezeichnung: e.target.value })} disabled={locked} style={{ fontWeight: 700 }} /></td><td>{!locked && <button className="btn danger small" onClick={() => delPos(p.id)}>✕</button>}</td></tr>
+              : <tr key={p.id}>
+                  <td><input value={p.bezeichnung} onChange={(e) => setPos(p.id, { bezeichnung: e.target.value })} disabled={locked} />
+                    {d.art === "angebot" && !locked && <label className="note"><input type="checkbox" checked={!!p.alternativ} onChange={(e) => setPos(p.id, { alternativ: e.target.checked })} /> Alternativ <input type="checkbox" checked={!!p.bedarf} onChange={(e) => setPos(p.id, { bedarf: e.target.checked })} /> Bedarf</label>}</td>
+                  <td><input inputMode="decimal" style={{ width: 70 }} value={String(p.menge).replace(".", ",")} onChange={(e) => setPos(p.id, { menge: e.target.value.replace(",", ".") })} disabled={locked} /></td>
+                  <td><select value={p.einheit} onChange={(e) => setPos(p.id, { einheit: e.target.value })} disabled={locked}>{Object.entries(EINHEITEN).map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select></td>
+                  <td><input inputMode="decimal" style={{ width: 90 }} defaultValue={eurInput(p.einzelpreisCent)} onBlur={(e) => setPos(p.id, { einzelpreisCent: centsFrom(e.target.value) })} disabled={locked} /></td>
+                  <td><input inputMode="decimal" style={{ width: 50 }} value={p.rabattProzent || ""} onChange={(e) => setPos(p.id, { rabattProzent: e.target.value })} disabled={locked} /></td>
+                  <td><select value={p.steuerfall || "S19"} onChange={(e) => setPos(p.id, { steuerfall: e.target.value })} disabled={locked}>{Object.entries(STEUERFAELLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></td>
+                  <td><input type="checkbox" checked={!!p.istLohn} onChange={(e) => setPos(p.id, { istLohn: e.target.checked })} disabled={locked} /></td>
+                  <td style={{ textAlign: "right" }}>{p.alternativ || p.bedarf ? <span className="note">(nicht in Summe)</span> : formatEur(p.nettoCent)}</td>
+                  <td>{!locked && <button className="btn danger small" onClick={() => delPos(p.id)}>✕</button>}</td>
+                </tr>))}
+          </tbody>
+        </table>
+      </div>
+      {!locked && (
+        <div className="toolbar">
+          <button className="btn ghost small" onClick={() => addPos(null)}>+ Freie Position</button>
+          <button className="btn ghost small" onClick={addTitel}>+ Titel</button>
+          {articles.length > 0 && <select value="" onChange={(e) => { const a = articles.find((x) => x.id === e.target.value); if (a) addPos(a); }} style={{ maxWidth: 260 }}>
+            <option value="">+ Leistung aus Liste …</option>{articles.map((a) => <option key={a.id} value={a.id}>{a.bezeichnung} · {formatEur(a.preisCent)}</option>)}</select>}
+        </div>
+      )}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <table style={{ minWidth: 300 }}><tbody>
+          <tr><td>Summe Positionen</td><td style={{ textAlign: "right" }}>{formatEur(s.summePositionenCent)}</td></tr>
+          {s.rabattCent !== 0 && <tr><td>Rabatt</td><td style={{ textAlign: "right" }}>−{formatEur(s.rabattCent)}</td></tr>}
+          <tr><td>Netto</td><td style={{ textAlign: "right" }}>{formatEur(s.nettoCent)}</td></tr>
+          {s.steuern.map((t) => <tr key={t.code + t.rate}><td>USt {t.rate} %{t.code !== "S" ? ` (${t.code})` : ""}</td><td style={{ textAlign: "right" }}>{formatEur(t.steuerCent)}</td></tr>)}
+          <tr><td><strong>Gesamt</strong></td><td style={{ textAlign: "right" }}><strong>{formatEur(s.bruttoCent)}</strong></td></tr>
+          {s.lohnanteil35aCent > 0 && d.kunde?.typ === "B2C" && <tr><td className="note">davon Lohnkosten § 35a</td><td className="note" style={{ textAlign: "right" }}>{formatEur(s.lohnanteil35aCent)}</td></tr>}
+          {d.zahlungszielTage !== "" && <tr><td className="note">fällig am</td><td className="note" style={{ textAlign: "right" }}>{de(faelligAm(work))}</td></tr>}
+        </tbody></table>
+      </div>
+      {s.hinweise.map((h) => <p key={h} className="note">ℹ {h}</p>)}
+
+      <PlatzhalterFeld label="Text nach den Positionen" value={d.texte?.nach} onChange={(v) => set({ texte: { ...(d.texte || {}), nach: v } })} disabled={locked} ctx={ctx} />
+
+      {!locked && ARTEN[d.art]?.istRechnung && (
+        <div className="card" style={{ background: check.ok ? "var(--green-bg)" : "var(--amber-bg)" }}>
+          <strong>{check.ok ? "✓ Alle Pflichtangaben nach § 14 UStG vorhanden" : "Noch nicht festschreibbar:"}</strong>
+          <ul style={{ margin: "6px 0 0 18px" }}>{check.errors.map((e) => <li key={e}>{e}</li>)}{check.warnings.map((w) => <li key={w} className="note">{w}</li>)}</ul>
+        </div>
+      )}
+      {locked && ARTEN[d.art]?.istRechnung && (
+        <div className="card" style={{ background: "var(--raised)" }}>
+          <h3 style={{ marginTop: 0 }}>E-Rechnung</h3>
+          <div className="toolbar">
+            <select value={format} onChange={(e) => setFormat(e.target.value)} style={{ maxWidth: 280 }}>{Object.entries(FORMATE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
+            <button className="btn small" onClick={exportE} disabled={!eCheck?.ok}>XML herunterladen</button>
+            {pruefeKosit && <button className="btn ghost small" onClick={offiziellPruefen} disabled={!eCheck?.ok || busy}>Offiziell prüfen (KoSIT)</button>}
+            {isTauri() && format === "zugferd-en16931" && <button className="btn small" onClick={() => pdfErzeugen(true)} disabled={!eCheck?.ok || busy}>ZUGFeRD-PDF herunterladen</button>}
+          </div>
+          {eCheck && !eCheck.ok && <ul style={{ margin: "6px 0 0 18px", color: "var(--red)" }}>{eCheck.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+          {eCheck?.warnings?.map((w) => <p key={w} className="note">{w}</p>)}
+          {kosit && (kosit.unavailable ? <p className="note">{kosit.message}</p> : (
+            <div className="card" style={{ background: kosit.valid ? "var(--green-bg)" : "var(--amber-bg)", marginTop: 8 }}>
+              <strong>{kosit.valid ? "✓ Offizielle Prüfung (KoSIT): annehmbar" : "✗ Offizielle Prüfung (KoSIT): nicht annehmbar"}</strong>
+              {kosit.meldungen?.length > 0 && <ul style={{ margin: "6px 0 0 18px" }}>{kosit.meldungen.slice(0, 20).map((m, i) => <li key={i} className={m.level === "error" ? "" : "note"}>{m.level === "error" ? "Fehler" : m.level === "warning" ? "Hinweis" : "Info"}: {m.text}</li>)}</ul>}
+            </div>))}
+          <p className="note">Das XML entsteht aus den festgeschriebenen Daten. XRechnung ist reines XML (für Behörden und Firmen mit E-Rechnungs-Eingang). ZUGFeRD ist ein PDF/A-3 mit eingebettetem XML: lesbar für Menschen, auswertbar für Software.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Abgleich ---
+function Abgleich({ data, updateData, canPay, userName, session }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [manual, setManual] = useState({});
+  const tx = data.bankStatements || [];
+  const matches = data.matches || [];
+  const posten = useMemo(() => [...postenAusBelegen(data.documents || [], matches), ...postenAusEingang(data.invoices || [], data.batches || [])], [data.documents, data.invoices, data.batches, matches]);
+  const txById = useMemo(() => Object.fromEntries(tx.map((t) => [t.id, t])), [tx]);
+  const postenById = Object.fromEntries(posten.map((p) => [p.id, p]));
+
+  async function importCamt(files) {
+    setBusy(true);
+    try {
+      let neu = [];
+      for (const f of Array.from(files || [])) neu = neu.concat(await parseCamtEntries(await f.text()));
+      const known = new Set(tx.map((t) => t.id));
+      const add = neu.filter((t) => !known.has(t.id)).map((t) => ({ ...t, updatedAt: Date.now() }));
+      updateData((d) => ({ ...d, bankStatements: [...(d.bankStatements || []), ...add] }));
+      toast(`${add.length} neue Umsätze eingelesen${neu.length - add.length ? `, ${neu.length - add.length} waren schon da` : ""}.`);
+      run([...tx, ...add]);
+    } catch (e) { toastError("Kontoauszug konnte nicht gelesen werden: " + e.message); } finally { setBusy(false); }
+  }
+  function run(list = tx) { setResult(matchAll(list, posten, { matches })); }
+
+  // Zuordnungen übernehmen: Zuordnung speichern + Belegstatus nachziehen.
+  function apply(neue) {
+    if (!neue.length) return;
+    const now = Date.now();
+    updateData((d) => {
+      const allM = [...(d.matches || []), ...neue.map((m) => ({ id: m.id || `m-${m.transactionId}`, transactionId: m.transactionId, art: m.art, score: m.score, zuordnungen: m.zuordnungen, grund: m.grund, bestaetigtVon: m.bestaetigtVon || userName || "user", updatedAt: now }))];
+      const ids = new Set(neue.flatMap((m) => m.zuordnungen.map((z) => z.postenId)));
+      const documents = (d.documents || []).map((doc) => {
+        if (!ids.has(doc.id)) return doc;
+        const st = statusNachZahlung(doc, allM);
+        try { return aendern(doc, { status: st, zahlungen: allM.filter((m) => m.zuordnungen.some((z) => z.postenId === doc.id)).map((m) => ({ id: m.id, transactionId: m.transactionId })) }, now); } catch { return doc; }
+      });
+      const invoices = (d.invoices || []).map((r) => (ids.has(r.id) ? { ...r, bankConfirmed: true, bankConfirmedAt: today(), updatedAt: now } : r));
+      return { ...d, matches: allM, documents, invoices };
+    });
+    toast(`${neue.length} Zahlung(en) zugeordnet.`);
+    setResult(null);
+  }
+  const zuordnen = (txId) => {
+    const pid = manual[txId]; const p = postenById[pid]; const t = txById[txId];
+    if (!p || !t) return;
+    apply([{ transactionId: txId, art: Math.abs(t.betragCent) === p.offenCent ? "voll" : "teil", score: 1, zuordnungen: [{ postenId: p.id, nummer: p.nummer, betragCent: Math.min(Math.abs(t.betragCent), p.offenCent) }], grund: "manuell" }]);
+  };
+  const TxZeile = ({ t, children }) => (
+    <div className="toolbar" style={{ borderTop: "1px solid var(--border)", paddingTop: 8, flexWrap: "wrap" }}>
+      <span className="note">{de(t.buchung)}</span><strong className={t.betragCent < 0 ? "" : "refund-amount ok"}>{formatEur(t.betragCent)}</strong>
+      <span>{t.gegenName}</span><span className="note" style={{ flex: 2 }}>{t.zweck}</span>{children}
+    </div>
+  );
+  const offenePosten = posten.filter((p) => p.offenCent > 0);
+  return (
+    <>
+      {session && <OpenBanking data={data} updateData={updateData} session={session} canEdit={canPay} onNeu={(neu) => run([...tx, ...neu])} />}
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Zahlungsabgleich</h2>
+        <p className="note">Kontoauszug als camt-Datei (camt.053 / camt.052, aus dem Online-Banking oder per EBICS) einlesen. iou.fm ordnet Zahlungseingänge deinen Rechnungen und Abbuchungen deinen bezahlten Eingangsrechnungen zu: über die eigene Zahlungsreferenz, die Rechnungsnummer im Verwendungszweck, Betrag und IBAN. Sichere Treffer werden vorgeschlagen, unsichere bleiben zum manuellen Zuordnen.</p>
+        <div className="toolbar">
+          <label className="btn small" style={{ cursor: "pointer" }}>{busy ? "Lese …" : "Kontoauszug (camt) einlesen"}
+            <input type="file" accept=".xml,.camt" multiple style={{ display: "none" }} disabled={busy || !canPay} onChange={(e) => importCamt(e.target.files)} /></label>
+          <button className="btn ghost small" onClick={() => run()} disabled={!tx.length}>Erneut abgleichen</button>
+          <span className="note">{tx.length} Umsätze · {matches.length} zugeordnet · {offenePosten.length} offene Posten</span>
+        </div>
+      </div>
+      {result && (
+        <>
+          <div className="card">
+            <div className="toolbar" style={{ marginTop: 0 }}><h3 style={{ margin: 0 }}>Sicher erkannt ({result.auto.length})</h3><div className="spacer" />
+              {result.auto.length > 0 && <button className="btn small" onClick={() => apply(result.auto)}>Alle übernehmen</button>}</div>
+            {result.auto.map((m) => <TxZeile key={m.transactionId} t={txById[m.transactionId]}><span className="pill ok">→ {m.zuordnungen.map((z) => z.nummer).join(", ")}</span><span className="note">{m.grund}</span></TxZeile>)}
+          </div>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Vorschläge – bitte bestätigen ({result.vorschlaege.length})</h3>
+            {result.vorschlaege.map((m) => <TxZeile key={m.transactionId} t={txById[m.transactionId]}>
+              <span className="pill warn">{m.zuordnungen.map((z) => z.nummer).join(", ")} · {Math.round(m.score * 100)} %</span><span className="note">{m.grund}</span>
+              <button className="btn small" onClick={() => apply([{ ...m, bestaetigtVon: userName }])}>Bestätigen</button></TxZeile>)}
+          </div>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Manuell zuordnen ({result.offen.length})</h3>
+            {result.offen.map((o) => { const t = txById[o.transactionId]; return (
+              <TxZeile key={o.transactionId} t={t}>
+                <select value={manual[o.transactionId] || ""} onChange={(e) => setManual({ ...manual, [o.transactionId]: e.target.value })} style={{ maxWidth: 260 }}>
+                  <option value="">— offener Posten —</option>
+                  {offenePosten.filter((p) => (t.betragCent >= 0) === (p.art === "debitor")).map((p) => <option key={p.id} value={p.id}>{p.nummer || "ohne Nr."} · {p.name} · {formatEur(p.offenCent)}</option>)}
+                </select>
+                <button className="btn ghost small" disabled={!manual[o.transactionId]} onClick={() => zuordnen(o.transactionId)}>Zuordnen</button>
+              </TxZeile>); })}
+          </div>
+        </>
+      )}
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Offene Posten</h3>
+        {!offenePosten.length && <p className="note">Keine offenen Posten.</p>}
+        {offenePosten.map((p) => (
+          <div key={p.id} className="toolbar" style={{ borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+            <span className="pill">{p.art === "debitor" ? "Kunde schuldet" : "wir schulden"}</span><strong>{p.nummer}</strong><span>{p.name}</span>
+            <div className="spacer" /><span>{formatEur(p.offenCent)}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

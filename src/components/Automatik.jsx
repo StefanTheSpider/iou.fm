@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast, toastError } from "../lib/toast.js";
+import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedingung, regelSatz, validiereRegel, regelAusRezept } from "../lib/kreislauf/regeln.js";
+import { validateTemplate, placeholdersFor } from "../lib/kreislauf/placeholders.js";
+import * as A from "../lib/kreislauf/automatik.js";
+
+// Automatik: Wenn-Dann-Regeln wie bei Billbee, aber als EIN Ablauf pro Regel, in ganzen Sätzen,
+// mit fertigen Rezepten, Probelauf, Protokoll und Test-E-Mail. Die Regeln laufen auf dem Server
+// (server/automatik.mjs), damit Rechnungen auch rausgehen, wenn die App zu ist.
+
+const uid = () => crypto.randomUUID();
+const zeit = (iso) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "");
+const ERGEBNIS = { ok: ["✓", "var(--green)"], fehler: ["✗", "var(--red)"], uebersprungen: ["–", "var(--muted)"], hinweis: ["i", "var(--amber)"] };
+
+export default function Automatik({ data, updateData, canEdit, session, blobs }) {
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [edit, setEdit] = useState(null);       // Regel im Editor
+  const [vorlage, setVorlage] = useState(null); // Vorlage im Editor
+  const [ok, setOk] = useState(false);          // Zustimmung
+  const regeln = (data.automatikRegeln || []).filter((r) => !r.deleted);
+  const vorlagen = A.alleVorlagen(data);
+  const offline = !session?.tenantId;
+
+  const laden = useCallback(async () => {
+    if (offline) return;
+    try { setSt(await A.status(session)); } catch (e) { setSt({ fehler: e.message }); }
+  }, [session, offline]);
+
+  // Vom Server erzeugte Belege übernehmen (verschlüsselt ins eigene Archiv) und quittieren.
+  const uebernehmen = useCallback(async () => {
+    if (offline) return;
+    try {
+      const { eingang } = await A.holeEingang(session);
+      if (!eingang.length) return;
+      const v = await A.eingangVorbereiten(eingang, blobs?.put);
+      updateData((d) => v.aendern(d));
+      await A.quittieren(session, v.ids);
+      if (v.anzahl) toast(`${v.anzahl} Beleg${v.anzahl === 1 ? "" : "e"} von der Automatik übernommen`);
+    } catch (e) { console.warn("[automatik] Übernahme:", e.message); }
+  }, [session, blobs, updateData, offline]);
+
+  useEffect(() => { laden(); uebernehmen(); const t = setInterval(() => { laden(); uebernehmen(); }, 120000); return () => clearInterval(t); }, [laden, uebernehmen]);
+
+  // Nach jeder Änderung an Regeln/Vorlagen: Paket neu auf den Server (nur wenn eingeschaltet).
+  const senden = async (d = data) => {
+    if (!st?.aktiv) return;
+    try { await A.hochladen(session, d, blobs?.get); await laden(); } catch (e) { toastError("Server konnte nicht aktualisiert werden: " + e.message); }
+  };
+  const aendernUndSenden = (fn) => {
+    let neu;
+    updateData((d) => (neu = fn(d)));
+    setTimeout(() => senden(neu), 50);
+  };
+
+  async function einschalten() {
+    setBusy("an");
+    try {
+      const r = await A.hochladen(session, data, blobs?.get);
+      toast("Automatik eingeschaltet");
+      if (r.webhooks?.length) toastError("Shopify-Benachrichtigungen konnten nicht eingerichtet werden. Die Automatik prüft deshalb alle 5 Minuten selbst.");
+      await laden();
+    } catch (e) { toastError(e.message); } finally { setBusy(""); }
+  }
+  async function ausschalten() {
+    if (!window.confirm("Automatik ausschalten? Alle Daten der Automatik werden auf dem Server gelöscht. Noch nicht übernommene Belege holt die App vorher ab.")) return;
+    setBusy("aus");
+    try { await uebernehmen(); await A.ausschalten(session); toast("Automatik ausgeschaltet, Daten auf dem Server gelöscht"); await laden(); }
+    catch (e) { toastError(e.message); } finally { setBusy(""); }
+  }
+
+  const speichereRegel = (r) => aendernUndSenden((d) => ({ ...d, automatikRegeln: [...(d.automatikRegeln || []).filter((x) => x.id !== r.id), { ...r, updatedAt: Date.now() }] }));
+  const loescheRegel = (r) => { if (window.confirm(`Regel „${r.name}“ löschen?`)) aendernUndSenden((d) => ({ ...d, automatikRegeln: (d.automatikRegeln || []).map((x) => (x.id === r.id ? { ...x, deleted: true, updatedAt: Date.now() } : x)) })); };
+  const speichereVorlage = (v) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
+
+  if (offline) return <div className="card"><h2 style={{ marginTop: 0 }}>Automatik</h2><p>Die Automatik braucht ein Konto mit Cloud-Sync.</p></div>;
+  if (edit) return <RegelEditor regel={edit} vorlagen={vorlagen} layouts={data.layouts || []} session={session} kunden={data.customers || []} onClose={() => setEdit(null)} onSave={(r) => { speichereRegel(r); setEdit(null); toast("Regel gespeichert"); }} />;
+  if (vorlage) return <VorlageEditor vorlage={vorlage} session={session} data={data} aktiv={!!st?.aktiv} onClose={() => setVorlage(null)} onSave={(v) => { speichereVorlage(v); setVorlage(null); toast("Vorlage gespeichert"); }} />;
+
+  return (
+    <>
+      <div className="card">
+        <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0 }}>Automatik</h2>
+          <span className="pill" style={{ background: st?.aktiv ? "var(--green-bg, #e7f7ef)" : undefined }}>{st?.aktiv ? "eingeschaltet" : "aus"}</span>
+          <div className="spacer" />
+          {st?.aktiv && canEdit && <button className="btn ghost small" disabled={!!busy} onClick={() => senden()}>Daten erneut an Server senden</button>}
+          {st?.aktiv && canEdit && <button className="btn ghost small" disabled={!!busy} onClick={ausschalten}>Ausschalten</button>}
+        </div>
+        <p className="note">Wenn etwas passiert (z. B. eine neue Shopify-Bestellung), erledigt iou.fm den Rest: Rechnung erstellen, per E-Mail senden, an die Buchhaltung weitergeben. Auch wenn die App geschlossen ist.</p>
+        <ul className="note" style={{ margin: "4px 0 0 18px" }}>
+          <li>Postfach für den Versand: {data.mailKonto?.email ? <b>{data.mailKonto.email}</b> : <span style={{ color: "var(--amber)" }}>noch keins verbunden (unter Belege → Postfach einrichten). Bis dahin gehen Mails über iou.fm mit deiner Adresse als Antwort-Adresse.</span>}</li>
+          {st && st.pdf === false && <li style={{ color: "var(--amber)" }}>Die PDF-Erzeugung auf dem Server ist noch nicht eingerichtet.</li>}
+          {st?.aktiv && <li>{st.wartend} geplante Schritte · {st.eingang} Belege warten auf Übernahme</li>}
+        </ul>
+        {!st?.aktiv && canEdit && (
+          <div className="card" style={{ background: "var(--bg2, #f6f7f9)", marginTop: 12 }}>
+            <b>Bevor du einschaltest</b>
+            <p className="note" style={{ marginTop: 6 }}>Damit der Server ohne geöffnete App Rechnungen bauen und senden kann, bekommt er eine Kopie von: Firmendaten, Rechnungs-Gestaltung (Logo, Briefpapier), Nummernkreisen, E-Mail-Vorlagen, Regeln, Kundenadressen und dem Zugang zu deinem Postfach. Diese Kopie liegt auf dem Server verschlüsselt, aber der Server kann sie lesen. Alles andere (Bank, Löhne, Eingangsbelege) bleibt wie bisher nur für dich lesbar. Ausschalten löscht die Kopie sofort.</p>
+            <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />Ich bin einverstanden, dass die Automatik diese Daten auf dem Server verwendet.</label>
+            <button className="btn" style={{ marginTop: 8 }} disabled={!ok || !!busy} onClick={einschalten}>{busy === "an" ? "Wird eingeschaltet …" : "Automatik einschalten"}</button>
+          </div>
+        )}
+        {st?.fehler && <p className="note" style={{ color: "var(--red)" }}>{st.fehler}</p>}
+      </div>
+
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Fertige Abläufe zum Einschalten</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>
+          {REZEPTE.map((z) => {
+            const da = regeln.find((r) => r.rezept === z.id);
+            return (
+              <div key={z.id} className="card" style={{ margin: 0 }}>
+                <b>{z.titel}</b>
+                <p className="note">{z.text}</p>
+                {da ? <span className="note">✓ schon in deinen Regeln</span>
+                  : canEdit && <button className="btn small" onClick={() => setEdit(regelAusRezept(z.id))}>Übernehmen und anpassen</button>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="toolbar" style={{ marginTop: 0 }}>
+          <h3 style={{ margin: 0 }}>Meine Regeln</h3>
+          <div className="spacer" />
+          {canEdit && <button className="btn small" onClick={() => setEdit({ id: uid(), name: "", aktiv: false, ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [] }, schritte: [] })}>+ Eigene Regel</button>}
+        </div>
+        {!regeln.length && <p className="note">Noch keine Regeln. Übernimm oben einen fertigen Ablauf.</p>}
+        {regeln.map((r) => (
+          <div key={r.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid var(--line, #eee)" }}>
+            <label title={r.aktiv ? "Regel läuft" : "Regel ist aus"} style={{ paddingTop: 2 }}>
+              <input type="checkbox" checked={!!r.aktiv} disabled={!canEdit} onChange={(e) => { const f = validiereRegel({ ...r, aktiv: e.target.checked }, { vorlagen, layouts: data.layouts || [] }); if (e.target.checked && f.length) return toastError(f[0]); speichereRegel({ ...r, aktiv: e.target.checked }); }} />
+            </label>
+            <div style={{ flex: 1 }}>
+              <b>{r.name}</b>
+              <div className="note">{regelSatz(r, { vorlagen })}</div>
+            </div>
+            {canEdit && <button className="btn ghost small" onClick={() => setEdit(r)}>Bearbeiten</button>}
+            {canEdit && <button className="btn ghost small" onClick={() => loescheRegel(r)}>Löschen</button>}
+          </div>
+        ))}
+        {regeln.some((r) => r.aktiv) && !st?.aktiv && <p className="note" style={{ color: "var(--amber)" }}>Regeln sind eingeschaltet, aber die Automatik selbst noch nicht. Schalte sie oben ein.</p>}
+      </div>
+
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>E-Mail-Vorlagen</h3>
+        <p className="note">Jede Vorlage kannst du dir vorher selbst als Test-E-Mail schicken.</p>
+        {vorlagen.map((v) => (
+          <div key={v.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #eee)" }}>
+            <div style={{ flex: 1 }}><b>{v.name}</b><div className="note">{v.betreff}</div></div>
+            {canEdit && <button className="btn ghost small" onClick={() => setVorlage(v)}>Bearbeiten & testen</button>}
+          </div>
+        ))}
+        {canEdit && <button className="btn small" style={{ marginTop: 8 }} onClick={() => setVorlage({ id: uid(), name: "", betreff: "", text: "", anhang: "beleg" })}>+ Neue Vorlage</button>}
+      </div>
+
+      {st?.aktiv && (
+        <div className="card">
+          <div className="toolbar" style={{ marginTop: 0 }}>
+            <h3 style={{ margin: 0 }}>Was ist passiert?</h3>
+            <div className="spacer" />
+            <button className="btn ghost small" onClick={() => { laden(); uebernehmen(); }}>Aktualisieren</button>
+          </div>
+          {!st.protokoll?.length && <p className="note">Noch nichts. Sobald eine Regel greift, steht es hier.</p>}
+          {st.protokoll?.length > 0 && (
+            <div style={{ overflowX: "auto" }}>
+              <table>
+                <thead><tr><th>Zeit</th><th></th><th>Regel</th><th>Was</th><th>Ergebnis</th></tr></thead>
+                <tbody>{st.protokoll.slice(0, 100).map((p, i) => (
+                  <tr key={i}><td style={{ whiteSpace: "nowrap" }}>{zeit(p.at)}</td><td style={{ color: ERGEBNIS[p.ergebnis]?.[1] }}>{ERGEBNIS[p.ergebnis]?.[0]}</td><td>{p.regelName || ""}</td><td>{p.objekt || ""}</td><td>{p.text}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------ Regel-Editor ---
+function Wert({ def, b, set }) {
+  if (["ja", "nein", "leer", "nichtLeer"].includes(b.op)) return null;
+  if (def.werte) return (
+    <select value={b.wert || ""} onChange={(e) => set({ wert: e.target.value })}>
+      <option value="">bitte wählen …</option>
+      {Object.entries(def.werte).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+    </select>
+  );
+  if (def.typ === "betrag") return <input inputMode="decimal" style={{ maxWidth: 120 }} placeholder="€" defaultValue={b.wert ? (b.wert / 100).toFixed(2).replace(".", ",") : ""} onBlur={(e) => set({ wert: Math.round(parseFloat(e.target.value.replace(/\./g, "").replace(",", ".")) * 100) || 0 })} />;
+  if (["zahl", "tage"].includes(def.typ)) return <input inputMode="numeric" style={{ maxWidth: 90 }} value={b.wert ?? ""} onChange={(e) => set({ wert: e.target.value.replace(/\D/g, "") })} />;
+  return <input value={b.wert || ""} placeholder={def.typ === "liste" || def.typ === "auswahl" ? "mehrere mit Komma" : ""} onChange={(e) => set({ wert: e.target.value })} />;
+}
+
+function RegelEditor({ regel, vorlagen, layouts, session, kunden, onClose, onSave }) {
+  const [r, setR] = useState(() => JSON.parse(JSON.stringify(regel)));
+  const [probe, setProbe] = useState(null);
+  const [nummern, setNummern] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fehler = useMemo(() => validiereRegel(r, { vorlagen, layouts }), [r, vorlagen, layouts]);
+  const set = (p) => setR((x) => ({ ...x, ...p }));
+  const liste = r.bedingungen?.liste || [];
+  const setB = (i, p) => set({ bedingungen: { ...r.bedingungen, liste: liste.map((b, j) => (j === i ? { ...b, ...p } : b)) } });
+  const schieb = (arr, i, d) => { const a = [...arr]; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); return a; };
+  const setS = (i, p) => set({ schritte: r.schritte.map((s, j) => (j === i ? { ...s, ...p } : s)) });
+  const a = r.ausloeser || {};
+
+  async function probelauf() {
+    setBusy(true); setProbe(null);
+    try { setProbe(await A.probelaufServer(session, r, { bestellnummern: nummern.split(/[\s,;]+/).map((x) => x.replace(/^#/, "")).filter(Boolean), vorlagen, kunden })); }
+    catch (e) { toastError(e.message); } finally { setBusy(false); }
+  }
+  async function jetztAusfuehren() {
+    const n = nummern.split(/[\s,;]+/).map((x) => x.replace(/^#/, "")).filter(Boolean);
+    if (!n.length) return toastError("Trag oben die Bestellnummern ein, für die die Regel jetzt laufen soll.");
+    if (!window.confirm(`Regel „${r.name}“ jetzt wirklich für ${n.join(", ")} ausführen? Rechnungen und E-Mails gehen dann echt raus.`)) return;
+    setBusy(true);
+    try { const x = await A.manuell(session, r.id, n); toast(`${x.gefunden.length} Bestellung(en) verarbeitet`); setProbe({ echt: x.protokoll }); }
+    catch (e) { toastError(e.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="card">
+      <div className="toolbar" style={{ marginTop: 0 }}>
+        <h2 style={{ margin: 0 }}>{regel.name ? `Regel „${regel.name}“` : "Neue Regel"}</h2>
+        <div className="spacer" />
+        <button className="btn ghost small" onClick={onClose}>Abbrechen</button>
+        <button className="btn small" disabled={fehler.length > 0} onClick={() => onSave(r)}>Speichern</button>
+      </div>
+      <label className="field"><span>Name</span><input value={r.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Rechnung sofort mailen" /></label>
+
+      <h3>Wann?</h3>
+      <div className="row">
+        <label className="field"><span>Die Regel startet, wenn …</span>
+          <select value={a.typ} onChange={(e) => set({ ausloeser: { typ: e.target.value } })}>
+            {Object.entries(AUSLOESER).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+        </label>
+        {a.typ === "rechnung.ueberfaellig" && <label className="field" style={{ maxWidth: 160 }}><span>Tage überfällig</span><input inputMode="numeric" value={a.tage || ""} onChange={(e) => set({ ausloeser: { ...a, tage: Number(e.target.value.replace(/\D/g, "")) || "" } })} /></label>}
+        {a.typ === "zeitplan" && <>
+          <label className="field" style={{ maxWidth: 160 }}><span>Wie oft</span><select value={a.rhythmus || "taeglich"} onChange={(e) => set({ ausloeser: { ...a, rhythmus: e.target.value } })}><option value="taeglich">täglich</option><option value="woechentlich">wöchentlich</option><option value="monatlich">monatlich</option></select></label>
+          {a.rhythmus === "woechentlich" && <label className="field" style={{ maxWidth: 150 }}><span>Wochentag</span><select value={a.wochentag ?? 1} onChange={(e) => set({ ausloeser: { ...a, wochentag: Number(e.target.value) } })}>{["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"].map((t, i) => <option key={i} value={i}>{t}</option>)}</select></label>}
+          {a.rhythmus === "monatlich" && <label className="field" style={{ maxWidth: 110 }}><span>Tag</span><input inputMode="numeric" value={a.tag || 1} onChange={(e) => set({ ausloeser: { ...a, tag: Number(e.target.value.replace(/\D/g, "")) || 1 } })} /></label>}
+          <label className="field" style={{ maxWidth: 110 }}><span>Uhrzeit</span><input type="time" value={a.uhrzeit || "08:00"} onChange={(e) => set({ ausloeser: { ...a, uhrzeit: e.target.value } })} /></label>
+        </>}
+      </div>
+
+      <h3>Nur wenn … <span className="note" style={{ fontWeight: "normal" }}>(leer lassen = immer)</span></h3>
+      {liste.length > 1 && (
+        <div className="row" style={{ marginBottom: 6 }}>
+          <label><input type="radio" checked={r.bedingungen.modus !== "eine"} onChange={() => set({ bedingungen: { ...r.bedingungen, modus: "alle" } })} /> alle Punkte passen</label>
+          <label style={{ marginLeft: 16 }}><input type="radio" checked={r.bedingungen.modus === "eine"} onChange={() => set({ bedingungen: { ...r.bedingungen, modus: "eine" } })} /> mindestens ein Punkt passt</label>
+        </div>
+      )}
+      {liste.map((b, i) => {
+        const def = bedingung(b.feld) || BEDINGUNGEN[0];
+        return (
+          <div key={i} className="row" style={{ alignItems: "center", gap: 6, marginBottom: 6 }}>
+            <select value={b.feld} onChange={(e) => { const d = bedingung(e.target.value); setB(i, { feld: e.target.value, op: d.ops[0], wert: "" }); }}>
+              {BEDINGUNGEN.map((x) => <option key={x.feld} value={x.feld}>{x.label}</option>)}
+            </select>
+            <select value={b.op} onChange={(e) => setB(i, { op: e.target.value })}>
+              {def.ops.map((o) => <option key={o} value={o}>{def.typ === "ja" ? (o === "ja" ? "ja" : "nein") : OP_TEXT[o]}</option>)}
+            </select>
+            <Wert def={def} b={b} set={(p) => setB(i, p)} />
+            <button className="btn ghost small" disabled={i === 0} onClick={() => set({ bedingungen: { ...r.bedingungen, liste: schieb(liste, i, -1) } })}>↑</button>
+            <button className="btn ghost small" disabled={i === liste.length - 1} onClick={() => set({ bedingungen: { ...r.bedingungen, liste: schieb(liste, i, 1) } })}>↓</button>
+            <button className="btn ghost small" onClick={() => set({ bedingungen: { ...r.bedingungen, liste: liste.filter((_, j) => j !== i) } })}>✕</button>
+          </div>
+        );
+      })}
+      <button className="btn ghost small" onClick={() => set({ bedingungen: { modus: r.bedingungen?.modus || "alle", liste: [...liste, { feld: "zahlstatus", op: "istEinesVon", wert: "paid" }] } })}>+ Bedingung</button>
+
+      <h3>Dann …</h3>
+      {(r.schritte || []).map((s, i) => (
+        <div key={i} className="row" style={{ alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
+          <span className="note" style={{ width: 22 }}>{i + 1}.</span>
+          <select value={s.typ} onChange={(e) => setS(i, { typ: e.target.value })}>
+            {Object.entries(SCHRITTE).filter(([k]) => k !== "shopify.anhaengen" && k !== "mahnung").map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+          {s.typ === "beleg.erstellen" && <>
+            <select value={s.art || "rechnung"} onChange={(e) => setS(i, { art: e.target.value })}><option value="rechnung">Rechnung</option><option value="gutschrift">Gutschrift (bei Erstattung)</option><option value="storno">Stornorechnung (bei Storno)</option></select>
+            <select value={s.format || "auto"} onChange={(e) => setS(i, { format: e.target.value })}>{Object.entries(FORMATE_TEXT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+            {layouts.filter((l) => !l.deleted).length > 1 && <select value={s.layoutId || ""} onChange={(e) => setS(i, { layoutId: e.target.value })}><option value="">Standard-Gestaltung</option>{layouts.filter((l) => !l.deleted).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
+          </>}
+          {(s.typ === "mail.kunde" || s.typ === "mail.adresse") && <select value={s.vorlageId || ""} onChange={(e) => setS(i, { vorlageId: e.target.value })}><option value="">Vorlage wählen …</option>{vorlagen.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>}
+          {s.typ === "mail.adresse" && <input placeholder="an@adresse.de" value={s.an || ""} onChange={(e) => setS(i, { an: e.target.value.trim() })} />}
+          {s.typ === "mail.kunde" && <input placeholder="Kopie an (optional)" value={s.bcc || ""} onChange={(e) => setS(i, { bcc: e.target.value.trim() })} />}
+          {s.typ === "warten" && <>
+            <input inputMode="numeric" style={{ maxWidth: 70 }} value={s.tage || ""} onChange={(e) => setS(i, { tage: Number(e.target.value.replace(/\D/g, "")) || "" })} /> Tage
+            <label className="note"><input type="checkbox" checked={!!s.nurWenn?.liste?.length} onChange={(e) => setS(i, { nurWenn: e.target.checked ? { modus: "alle", liste: [{ feld: "rechnung.offen", op: "ja" }] } : null })} /> danach nur weiter, wenn die Rechnung noch offen ist</label>
+          </>}
+          {(s.typ === "tag.hinzu" || s.typ === "tag.weg") && <input placeholder="Tag" value={s.tag || ""} onChange={(e) => setS(i, { tag: e.target.value })} />}
+          {s.typ === "status.setzen" && <select value={s.status || "versendet"} onChange={(e) => setS(i, { status: e.target.value })}><option value="versendet">versendet</option><option value="bezahlt">bezahlt</option></select>}
+          <button className="btn ghost small" disabled={i === 0} onClick={() => set({ schritte: schieb(r.schritte, i, -1) })}>↑</button>
+          <button className="btn ghost small" disabled={i === r.schritte.length - 1} onClick={() => set({ schritte: schieb(r.schritte, i, 1) })}>↓</button>
+          <button className="btn ghost small" onClick={() => set({ schritte: r.schritte.filter((_, j) => j !== i) })}>✕</button>
+        </div>
+      ))}
+      <button className="btn ghost small" onClick={() => set({ schritte: [...(r.schritte || []), { typ: "mail.kunde", vorlageId: "v-rechnung" }] })}>+ Schritt</button>
+
+      <div className="card" style={{ marginTop: 14, background: "var(--bg2, #f6f7f9)" }}>
+        <b>So liest sich die Regel:</b>
+        <p style={{ margin: "6px 0" }}>{regelSatz(r, { vorlagen })}</p>
+        {fehler.length > 0 && <ul style={{ color: "var(--red)", margin: "4px 0 0 18px" }}>{fehler.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+      </div>
+
+      <h3>Ausprobieren</h3>
+      <p className="note">Der Probelauf zeigt für deine letzten 20 Shopify-Bestellungen (oder die Nummern, die du einträgst), ob die Regel greifen würde und was sie täte. Dabei passiert nichts.</p>
+      <div className="row" style={{ alignItems: "center", gap: 6 }}>
+        <input placeholder="Bestellnummern, z. B. 1001, 1002 (optional)" value={nummern} onChange={(e) => setNummern(e.target.value)} />
+        <button className="btn small" disabled={busy || fehler.length > 0} onClick={probelauf}>Probelauf</button>
+        {regel.name && <button className="btn ghost small" disabled={busy || fehler.length > 0} onClick={jetztAusfuehren}>Jetzt echt ausführen</button>}
+      </div>
+      {probe?.musterdaten && <p className="note">Shopify ist nicht verbunden, gezeigt wird eine Musterbestellung.</p>}
+      {probe?.ergebnisse && (
+        <table style={{ marginTop: 8 }}>
+          <thead><tr><th>Bestellung</th><th>Greift?</th><th>Würde …</th></tr></thead>
+          <tbody>{probe.ergebnisse.map((e, i) => (
+            <tr key={i}>
+              <td>{e.objekt}</td>
+              <td style={{ color: e.passt ? "var(--green)" : "var(--muted)" }}>{e.passt ? "ja" : "nein"}</td>
+              <td>{e.passt ? <>{e.wuerde.join(", dann ")}{e.danach ? ` (${e.danach})` : ""}</> : <span className="note">{e.details.filter((d) => !d.ok).map((d) => `${d.satz} trifft nicht zu (ist: ${d.ist})`).join("; ")}</span>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+      {probe?.echt && <ul>{probe.echt.map((p, i) => <li key={i}>{p.objekt}: {p.text}</li>)}</ul>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------- Vorlagen-Editor ---
+function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
+  const [v, setV] = useState({ ...vorlage });
+  const [busy, setBusy] = useState(false);
+  const [nummer, setNummer] = useState("");
+  const pruef = useMemo(() => [...(validateTemplate(v.betreff || "", "email").errors || []), ...(validateTemplate(v.text || "", "email").errors || [])], [v.betreff, v.text]);
+  const an = data.company?.email || data.mailKonto?.email || "";
+  const fehlerText = (e) => (typeof e === "string" ? e : e.message || e.text || JSON.stringify(e));
+
+  async function testen() {
+    if (!aktiv) return toastError("Test-E-Mails schickt der Server. Schalte dafür zuerst die Automatik ein.");
+    if (!an) return toastError("Trag unter „Firma & Nummernkreise“ eine E-Mail-Adresse ein, an die die Test-E-Mail gehen soll.");
+    setBusy(true);
+    try {
+      const r = await A.testMail(session, { vorlage: v, an, bestellnummer: nummer.replace(/^#/, "") || undefined });
+      toast(`Test-E-Mail an ${r.an} gesendet${r.weg === "resend" ? " (über iou.fm, dein Postfach war nicht erreichbar)" : ""}`);
+      if (r.hinweis) toastError(r.hinweis);
+    } catch (e) { toastError(e.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="card">
+      <div className="toolbar" style={{ marginTop: 0 }}>
+        <h2 style={{ margin: 0 }}>{vorlage.name ? `Vorlage „${vorlage.name}“` : "Neue Vorlage"}</h2>
+        <div className="spacer" />
+        <button className="btn ghost small" onClick={onClose}>Abbrechen</button>
+        <button className="btn small" disabled={!v.name?.trim() || pruef.length > 0} onClick={() => onSave(v)}>Speichern</button>
+      </div>
+      <label className="field"><span>Name (nur für dich)</span><input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
+      <label className="field"><span>Betreff</span><input value={v.betreff} onChange={(e) => setV({ ...v, betreff: e.target.value })} /></label>
+      <label className="field"><span>Text</span><textarea rows={10} value={v.text} onChange={(e) => setV({ ...v, text: e.target.value })} /></label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={v.anhang === "beleg"} onChange={(e) => setV({ ...v, anhang: e.target.checked ? "beleg" : "" })} />Rechnung bzw. Gutschrift als Anhang mitschicken</label>
+      {pruef.length > 0 && <ul style={{ color: "var(--red)" }}>{pruef.map((f, i) => <li key={i}>{fehlerText(f)}</li>)}</ul>}
+      <details style={{ marginTop: 8 }}>
+        <summary className="note">Platzhalter anzeigen</summary>
+        <div className="note" style={{ columns: 2 }}>{placeholdersFor("email").map((p) => <div key={p.name}><code>{`{${p.name}}`}</code> {p.beschreibung}</div>)}</div>
+      </details>
+      <div className="card" style={{ marginTop: 12, background: "var(--bg2, #f6f7f9)" }}>
+        <b>Test-E-Mail</b>
+        <p className="note">Geht an {an || "deine Firmenadresse"}. Der Betreff beginnt mit [TEST], die Rechnung hat die Nummer TEST-0001. Es wird keine echte Nummer verbraucht.</p>
+        <div className="row" style={{ alignItems: "center", gap: 6 }}>
+          <input placeholder="Echte Shopify-Bestellnummer als Beispiel (optional)" value={nummer} onChange={(e) => setNummer(e.target.value)} />
+          <button className="btn small" disabled={busy || pruef.length > 0} onClick={testen}>{busy ? "Wird gesendet …" : "Test-E-Mail senden"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

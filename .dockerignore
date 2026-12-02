@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+.git
+src-tauri/target
+src-tauri/kreislauf-pdf/target
+spikes
+dist*
+*.pdf

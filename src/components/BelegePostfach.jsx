@@ -1,9 +1,12 @@
 import { useState, useEffect, Fragment } from "react";
+import { postfachAktiv, postfachVerbinden, postfachManuell, postfachSenden, gueltig, istDatevAdresse } from "../lib/postfach.js";
 
-// DATEV-Direktversand ist noch NICHT produktionsreif (DATEV lehnt relay-gesendete Mails ab,
-// „sender address not authorized"). Bis das gelöst ist (eigener Versandweg oder DATEV-API),
-// blenden wir alle DATEV-Teile aus und bewerben sie nicht. Ein Schalter genügt zum Reaktivieren.
+// ALTER Weg (Versand über Resend von belege-<token>@iou-tech.com + Cloudflare-Empfang der
+// DATEV-Bestätigung) bleibt AUS: DATEV lehnt ihn ab, weil Resend/SES den Umschlag-Absender
+// umschreibt („sender address not authorized"). DATEV läuft jetzt über das EIGENE Postfach des
+// Kunden (siehe Abschnitt „Dein Absender-Postfach" und src/lib/postfach.js).
 const DATEV_ENABLED = false;
+const isTauri = () => typeof window !== "undefined" && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
 
 // Belege & Buchhaltung – EINE Sektion für alles rund um Belege:
 //  • persönliche Empfangs-Adresse (eingehende Belege per E-Mail sammeln, revisionssicher archivieren)
@@ -20,6 +23,10 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  // Eigenes Postfach (nur E-Mail + Passwort; Server wird automatisch erkannt).
+  const [pf, setPf] = useState({ email: "", passwort: "", host: "", port: "465", manuell: false });
+  const konto = data?.mailKonto || null;
+  const pfAktiv = postfachAktiv(data);
 
   useEffect(() => { (async () => { try { setCfg(await inbox.get()); } catch (e) { setErr("Belege-Einstellungen konnten nicht geladen werden: " + (e.message || "")); } })(); }, [inbox]);
   if (!inbox) return null;
@@ -35,9 +42,40 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
     setErr(""); setMsg(""); setBusy("save");
     try {
       await inbox.save({ autoForward: !!cfg.autoForward, datevEmail: cfg.datevEmail || "", belegEmail: cfg.belegEmail || "" });
+      // Eingehende Belege erst ab JETZT an DATEV (nicht das ganze alte Archiv nachschicken).
+      if (updateData && cfg.autoForward && cfg.datevEmail && !data?.config?.datevForwardSince) {
+        updateData((d) => ({ ...d, config: { ...(d.config || {}), datevForwardSince: new Date().toISOString() } }), true);
+      }
       setMsg("Gespeichert.");
     } catch (e) { setErr(e.message || "Fehler."); } finally { setBusy(""); }
   }
+  async function connectMailbox() {
+    setErr(""); setMsg(""); setBusy("pf");
+    try {
+      const k = pf.manuell
+        ? await postfachManuell({ email: pf.email, passwort: pf.passwort, host: pf.host, port: pf.port })
+        : await postfachVerbinden(pf.email, pf.passwort, null);
+      updateData((d) => ({ ...d, mailKonto: k }), true);
+      setPf({ email: "", passwort: "", host: "", port: "465", manuell: false });
+      setMsg(`✓ Postfach verbunden (${k.host}). Belege gehen ab jetzt von ${k.email} raus.`);
+    } catch (e) {
+      const m = e.message || "Verbinden fehlgeschlagen.";
+      setErr(m);
+      if (e.art === "verbindung") setPf((x) => ({ ...x, manuell: true }));
+    } finally { setBusy(""); }
+  }
+  function disconnectMailbox() {
+    updateData((d) => { const n = { ...d }; delete n.mailKonto; return n; }, true);
+    setMsg("Postfach getrennt. Belege an den Steuerberater gehen wieder über iou.fm, DATEV ist aus.");
+  }
+  async function testMailbox() {
+    setErr(""); setMsg(""); setBusy("pftest");
+    try {
+      await postfachSenden(konto, { an: [konto.email], betreff: "iou.fm: Test-Mail", text: "Dein Postfach ist mit iou.fm verbunden. Belege an Steuerberater und DATEV werden von dieser Adresse gesendet." });
+      setMsg(`✓ Test-Mail an ${konto.email} gesendet – schau in dein Postfach.`);
+    } catch (e) { setErr(e.message || "Test fehlgeschlagen."); } finally { setBusy(""); }
+  }
+
   async function loadArchive() {
     setBusy("archive");
     setErr(""); try { setBelege(await inbox.belege()); } catch (e) { setBelege([]); setErr("Archiv konnte nicht geladen werden: " + (e.message || "")); } finally { setBusy(""); }
@@ -124,12 +162,57 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
             </label>
           )}
 
+          <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Dein Absender-Postfach <span className="muted" style={{ fontWeight: 400 }}>· nötig für DATEV</span></h3>
+          {!isTauri() ? (
+            <p className="note" style={{ marginTop: 0 }}>Das eigene Postfach kannst du nur in der installierten iou.fm-App verbinden.</p>
+          ) : pfAktiv ? (
+            <>
+              <p className="note" style={{ marginTop: 0 }}>✓ Verbunden: <strong>{konto.email}</strong> <span className="muted">({konto.host})</span>. Belege an Steuerberater und DATEV werden von dieser Adresse gesendet.</p>
+              <div className="toolbar" style={{ marginTop: 0 }}>
+                <button className="btn ghost small" disabled={busy === "pftest"} onClick={testMailbox}>{busy === "pftest" ? "Sende…" : "Test-Mail an mich"}</button>
+                <button className="btn ghost small" onClick={disconnectMailbox}>Trennen</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="note" style={{ marginTop: 0 }}>Melde dich mit der E-Mail-Adresse an, von der Belege verschickt werden sollen (z. B. buchhaltung@deine-firma.de) – wie in einem Mailprogramm. Das Passwort bleibt nur auf diesem Gerät.</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <input type="email" placeholder="E-Mail-Adresse" value={pf.email} onChange={(e) => setPf({ ...pf, email: e.target.value })} style={{ flex: "1 1 220px" }} autoComplete="username" />
+                <input type="password" placeholder="Passwort" value={pf.passwort} onChange={(e) => setPf({ ...pf, passwort: e.target.value })} style={{ flex: "1 1 160px" }} autoComplete="current-password" onKeyDown={(e) => { if (e.key === "Enter") connectMailbox(); }} />
+                <button className="btn" disabled={busy === "pf" || !gueltig(pf.email) || !pf.passwort} onClick={connectMailbox}>{busy === "pf" ? "Verbinde…" : "Postfach verbinden"}</button>
+              </div>
+              {pf.manuell ? (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                  <input type="text" placeholder="Postausgangsserver (z. B. smtp.ionos.de)" value={pf.host} onChange={(e) => setPf({ ...pf, host: e.target.value })} style={{ flex: "1 1 260px" }} />
+                  <select value={pf.port} onChange={(e) => setPf({ ...pf, port: e.target.value })}>
+                    <option value="465">Port 465 (SSL)</option>
+                    <option value="587">Port 587 (STARTTLS)</option>
+                  </select>
+                </div>
+              ) : (
+                <p className="note" style={{ marginTop: 6 }}><button className="btn ghost small" onClick={() => setPf({ ...pf, manuell: true })}>Server selbst eintragen</button> <span className="muted">nur nötig, wenn das automatische Verbinden scheitert</span></p>
+              )}
+              <p className="note" style={{ marginTop: 6 }} title="Gmail, Outlook.com und iCloud verlangen für Programme ein eigenes App-Passwort.">Gmail, Outlook.com, iCloud: statt des normalen Passworts ein <strong>App-Passwort</strong> verwenden.</p>
+            </>
+          )}
+
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Empfänger (Steuerberater)</h3>
           <label className="field" style={{ display: "block" }}><span>Steuerberater-E-Mail</span>
             <input type="email" style={{ width: "100%" }} value={cfg.belegEmail || ""} onChange={(e) => set({ belegEmail: e.target.value })} placeholder="kanzlei@example.de" title={cfg.belegEmail || ""} /></label>
-          {DATEV_ENABLED && (
-            <label className="field" style={{ display: "block", marginTop: 8 }}><span>DATEV-Beleg-E-Mail <span className="muted" style={{ fontWeight: 400 }}>· Unternehmen online, optional · endet auf @uploadmail.datev.de</span></span>
-              <input type="email" style={{ width: "100%" }} value={cfg.datevEmail || ""} onChange={(e) => set({ datevEmail: e.target.value })} placeholder="…@uploadmail.datev.de" title={cfg.datevEmail || ""} /></label>
+          {pfAktiv && (
+            <>
+              <label className="field" style={{ display: "block", marginTop: 8 }}><span>DATEV-Upload-Adresse für Rechnungseingang <span className="muted" style={{ fontWeight: 400 }}>· Unternehmen online, optional · endet auf @uploadmail.datev.de</span></span>
+                <input type="email" style={{ width: "100%" }} value={cfg.datevEmail || ""} onChange={(e) => set({ datevEmail: e.target.value })} placeholder="…@uploadmail.datev.de" title={cfg.datevEmail || ""} /></label>
+              <p className="note" style={{ marginTop: 0 }}>
+                Einmalig in DATEV Unternehmen online: <em>Belege → Einstellungen → Upload Mail</em> → <strong>{konto.email}</strong> als Absender hinzufügen
+                und den Link in der Bestätigungsmail anklicken (kommt in dein normales Postfach). Die dort angezeigte Ziel-Adresse für <em>Rechnungseingang</em> hier eintragen.
+              </p>
+              {cfg.datevEmail && !istDatevAdresse(cfg.datevEmail) && (
+                <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "8px 10px", color: "#e7c982", marginTop: 4 }}>
+                  Hinweis: DATEV-Upload-Adressen enden auf <code>@uploadmail.datev.de</code>. Bitte die Adresse prüfen.
+                </p>
+              )}
+            </>
           )}
           <p className="note" style={{ marginTop: 0 }}>Dieser Empfänger gilt für die Funktionen unten.</p>
           {cfg.belegEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(cfg.belegEmail).trim()) && (
@@ -141,7 +224,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Automatisch an die Empfänger senden</h3>
           <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <input type="checkbox" checked={!!cfg.autoForward} onChange={(e) => set({ autoForward: e.target.checked })} />
-            <span><strong>Eingehende Belege</strong> – per E-Mail empfangene Belege gehen direkt an die Empfänger oben. <span className="muted">(Speichern nicht vergessen.)</span></span>
+            <span><strong>Eingehende Belege</strong> – per E-Mail empfangene Belege gehen direkt an die Empfänger oben{pfAktiv && cfg.datevEmail ? " (an DATEV, solange die App geöffnet ist)" : ""}. <span className="muted">(Speichern nicht vergessen.)</span></span>
           </label>
           {rechnungOn && updateData && (
             <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>

@@ -50,3 +50,11 @@ INI-Brief*
 
 # ---- LibreOffice-/Editor-Lockdateien ----
 .~lock.*#
+
+# Interne Planung (nicht committen)
+plan-kreislauf.md
+
+# Rust-Build des Typst-Machbarkeitstests
+spikes/*/target/
+/src-tauri/kreislauf-pdf/target/
+/src-tauri/kreislauf-pdf/Cargo.lock

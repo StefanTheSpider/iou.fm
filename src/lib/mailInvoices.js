@@ -66,7 +66,8 @@ export async function fetchMailInvoices({ mailbox, invoices = [], creditors = {}
         creditorName, iban, ibanValid: meta.ibanValid, ibanReason: meta.ibanReason, bic: meta.bic || ex.bic || "",
         amount: ex.amountCents ? (ex.amountCents / 100).toFixed(2) : "", invoiceNumber, dueDate: ex.dueDate || "",
         purpose: `Rechnung ${invoiceNumber}${creditorName ? " " + creditorName : ""}`.trim(),
-        skontoPct: "", note: `per E-Mail von ${(b.from || "").slice(0, 80)}`, status: "offen",
+        skontoPct: ex.skontoPct || "", note: `per E-Mail von ${(b.from || "").slice(0, 80)}`, status: "offen",
+        ...(ex.validation ? { eValidation: { ok: ex.validation.ok, label: ex.validation.label, errors: ex.validation.errors.slice(0, 20), warnings: ex.validation.warnings.slice(0, 20), profile: ex.validation.profile } } : {}),
         selected: !(ex.paidHint || ex.noIban), checked: false, createdBy: "E-Mail-Eingang", createdAt: today(),
       });
     }

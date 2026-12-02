@@ -12,7 +12,9 @@
       "allow": [
         { "url": "https://*.myshopify.com/*" },
         { "url": "https://api.frankfurter.app/*" },
-        { "url": "https://ebicsveu.commerzbank.com/*" }
+        { "url": "https://ebicsveu.commerzbank.com/*" },
+        { "url": "https://*.api.datev.de/*" },
+        { "url": "https://*.finapi.io/*" }
       ]
     }
   ]

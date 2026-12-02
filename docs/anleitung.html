@@ -33,6 +33,7 @@
   .toc{columns:2;column-gap:24px;font-size:14px;margin:10px 0 0}
   .toc a{display:block;padding:3px 0}
   footer{margin-top:40px;color:var(--muted);font-size:13px;text-align:center}
+  table.ph{border-collapse:collapse;width:100%;font-size:.9em;margin:8px 0 16px}table.ph th,table.ph td{border:1px solid rgba(127,127,127,.3);padding:4px 8px;text-align:left;vertical-align:top}
 </style>
 </head>
 <body>
@@ -63,6 +64,7 @@
     <a href="#loehne">3 · Gehälter auszahlen</a>
     <a href="#erstattung">4 · Kunden Geld zurückzahlen</a>
     <a href="#rechnungen">5 · Lieferantenrechnungen zahlen</a>
+    <a href="#schreiben">5b · Angebote &amp; Rechnungen schreiben</a>
     <a href="#shop">6 · Online-Shop verbinden</a>
     <a href="#rueck">7 · Rückbuchungen im Blick</a>
     <a href="#buchhalter">8 · Export für den Steuerberater</a>
@@ -147,6 +149,249 @@
   <p><strong>Belege automatisch an den Steuerberater:</strong> Aktiviere in den Stammdaten (Modul „Rechnungen") die Option „Belege automatisch versenden" und trage deine Steuerberater-E-Mail ein. Sobald du die SEPA-Datei erstellst, gehen die geprüften Rechnungs-PDFs automatisch per Mail an den Steuerberater. Du trägst nur die E-Mail ein, den Rest macht die App.</p>
   <blockquote>Die <strong>Rechnungsnummer steht immer im Verwendungszweck</strong> (B2B-Zuordnung). Lädst du eine bereits bezahlte Rechnung erneut hoch, erscheint sofort die Warnung „bereits bezahlt". Optional in den Stammdaten: Fälligkeitsdatum als Ausführungsdatum, Skonto, Vier-Augen-Prinzip.</blockquote>
 
+  <h2 id="schreiben">5b · Angebote &amp; Rechnungen schreiben</h2>
+  <p>Nur sichtbar, wenn ein Admin unter <strong>Stammdaten → Module</strong> „Angebote &amp; Rechnungen schreiben" aktiviert. Der Tab <strong>Angebote &amp; Rechnungen</strong> hat acht Bereiche.</p>
+  <h3>Einmal einrichten (Bereich „Firma &amp; Nummernkreise")</h3>
+  <ol>
+  <li>Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".</li>
+  <li>Nummernkreise prüfen. Vorgabe: <code>AN-{JJJJ}-{Zähler:4}</code> für Angebote, <code>RE-{JJJJ}-{Zähler:5}</code> für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.</li>
+  </ol>
+  <h3>Kunden und Leistungen anlegen</h3>
+  <ul>
+  <li><strong>Kunden:</strong> Firmenkunde, Privatkunde oder Behörde. Bei Behörden ist die <strong>Leitweg-ID</strong> Pflicht, sonst wird die XRechnung abgelehnt. Pro Kunde wählst du das bevorzugte E-Rechnungsformat.</li>
+  <li><strong>Leistungen &amp; Artikel:</strong> Bezeichnung, Langtext, Einheit, Netto-Preis, Steuer. Der Haken „Arbeitslohn" sorgt dafür, dass bei Privatkunden der Lohnanteil nach § 35a EStG ausgewiesen wird.</li>
+  </ul>
+  <h3>Angebot schreiben und in eine Rechnung umwandeln</h3>
+  <ol>
+  <li><strong>+ Angebot</strong> (oder direkt <strong>+ Rechnung</strong>), Kunden wählen.</li>
+  <li>Positionen über <strong>+ Leistung aus Liste …</strong>, <strong>+ Freie Position</strong> oder <strong>+ Titel</strong> (Zwischenüberschrift) hinzufügen. Positionen lassen sich als <strong>Alternativ</strong> oder <strong>Bedarf</strong> markieren, sie zählen dann nicht zur Summe.</li>
+  <li>Rabatt je Position oder für den ganzen Beleg, Zahlungsziel und Skonto eintragen. Die Summen rechnet die App je Steuersatz.</li>
+  <li>Texte vor und nach den Positionen schreiben. Über <strong>{ } Platzhalter</strong> fügst du Felder wie <code>{Kunde.Anrede}</code> oder <code>{Beleg.Fälligkeit}</code> ein. Tippfehler zeigt die App sofort an („Meintest du …").</li>
+  <li>Angebot als <strong>Angenommen</strong> oder <strong>Abgelehnt</strong> markieren. <strong>In Rechnung umwandeln</strong> übernimmt Kunde und Positionen (nur die gewählten Alternativ-/Bedarfspositionen).</li>
+  </ol>
+  <h3>Festschreiben und E-Rechnung</h3>
+  <ol>
+  <li><strong>Festschreiben</strong> prüft die Pflichtangaben nach § 14 UStG und vergibt die nächste Nummer. Die Nummer kommt zentral, damit sie auch bei mehreren Geräten lückenlos bleibt. Dafür brauchst du Internet.</li>
+  <li>Danach ist der Beleg <strong>unveränderbar</strong> (GoBD). Fehler korrigierst du mit <strong>Stornieren</strong>: Es entsteht eine Stornorechnung mit eigener Nummer, danach schreibst du eine neue Rechnung.</li>
+  <li><strong>XML herunterladen</strong> erzeugt die E-Rechnung als XRechnung (CII oder UBL) oder ZUGFeRD-XML (Profil EN 16931). Fehlt etwas, sagt die App genau, was.</li>
+  <li><strong>PDF</strong> lädt den Beleg als gestaltetes PDF herunter. Beim ersten Mal wird es erzeugt und verschlüsselt archiviert; danach bekommst du immer genau dieselbe Datei. Vor dem Festschreiben heißt der Knopf <strong>PDF-Entwurf</strong> (mit „Entwurf" im Titel).</li>
+  <li><strong>Offiziell prüfen (KoSIT)</strong> schickt die E-Rechnung an den amtlichen Prüfdienst der KoSIT. Du siehst „annehmbar“ oder die genauen Fehler und Hinweise. Die Rechnung wird dabei nicht gespeichert.</li>
+  <li><strong>ZUGFeRD-PDF herunterladen</strong> (Format „ZUGFeRD 2 / Factur-X" wählen) erzeugt ein PDF/A-3, in dem die E-Rechnung als XML steckt. Der Kunde kann es lesen und seine Software kann es automatisch verarbeiten.</li>
+  </ol>
+  <h3>Aussehen festlegen (Bereich „Gestaltung")</h3>
+  <ol>
+  <li><strong>+ Neues Layout</strong> und eine von sechs Vorlagen wählen: Klassisch, Modern, Handwerk, Elegant, Minimal oder Kompakt.</li>
+  <li>Farben, Schrift und Schriftgröße einstellen. Rechts siehst du sofort die Vorschau, wahlweise mit einer Beispielrechnung oder einem deiner Belege.</li>
+  <li><strong>Logo</strong> als PNG oder JPEG hochladen, Breite und Position wählen. Oder ein <strong>Briefpapier</strong> als PDF, PNG oder JPEG hochladen: Hat das PDF zwei Seiten, wird die zweite für die Folgeseiten genutzt. Mit Briefpapier entfallen Logo und Fußzeile, weil dein Briefpapier sie schon enthält.</li>
+  <li>Spalten der Positionstabelle ein- oder ausblenden (z. B. Rabatt oder USt.-Satz), Linienart, Ränder, Falzmarken und Fußzeile einstellen.</li>
+  <li>Unter <strong>Gilt für</strong> legst du fest, ob das Layout für alle Belege oder nur z. B. für Angebote gilt. <strong>Als Standard verwenden</strong> macht es zur Vorgabe.</li>
+  </ol>
+  <p>Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fensterumschlag passt. Pflichtangaben wie Steuernummer, Rechnungsdatum und Leistungszeitraum druckt die App immer mit. PDFs erzeugt nur die installierte App (Mac/Windows), nicht die Browser-Version.</p>
+  <h3>Bankkonto verbinden (Bereich „Zahlungsabgleich", nur installierte App)</h3>
+  <ol>
+  <li>Klicke oben im <strong>Zahlungsabgleich</strong> einmalig <strong>Bankanbindung einrichten</strong>.</li>
+  <li>Klicke <strong>Bank verbinden</strong>. Im Browser öffnet sich das Formular von finAPI. Wähle deine Bank, melde dich dort mit deinen Online-Banking-Daten an und gib die Freigabe. iou.fm sieht deine PIN nie.</li>
+  <li>Kehre in die App zurück. Die Umsätze der letzten 90 Tage werden geladen und gleich abgeglichen.</li>
+  <li>Unter <strong>Automatisch abrufen</strong> wählst du 1×, 2× oder 4× am Tag. Der Abruf läuft, solange die App auf einem Gerät geöffnet ist. <strong>Umsätze jetzt abrufen</strong> holt sofort die neuen Umsätze.</li>
+  <li>Banken verlangen alle 90 bis 180 Tage eine neue Freigabe. Zwei Wochen vorher erscheint ein Hinweis. Klicke dann <strong>Freigabe erneuern</strong> und bestätige bei deiner Bank.</li>
+  </ol>
+  <p>Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt an.</p>
+  <h3>Zahlungsabgleich (Bereich „Zahlungsabgleich")</h3>
+  <ol>
+  <li>Kontoauszug als camt-Datei (camt.053 oder camt.052) aus dem Online-Banking laden, oder das Bankkonto wie oben verbinden.</li>
+  <li>Die App ordnet Zahlungseingänge deinen Rechnungen und Abbuchungen deinen bezahlten Eingangsrechnungen zu. Sie nutzt die Zahlungsreferenz, die Rechnungsnummer im Verwendungszweck, den Betrag (auch mit Skonto oder als Teilzahlung) und IBAN oder Namen.</li>
+  <li>Sichere Treffer übernimmst du mit <strong>Alle übernehmen</strong>, Vorschläge mit <strong>Bestätigen</strong>. Den Rest ordnest du über <strong>Zuordnen</strong> selbst einem offenen Posten zu.</li>
+  <li>Bezahlte Rechnungen bekommen den Status „bezahlt" bzw. „teilbezahlt". Eingangsrechnungen werden als „Bank bestätigt" markiert.</li>
+  </ol>
+  <h3>Mahnen (Bereich „Mahnwesen")</h3>
+  <ol>
+  <li>Zuerst den Kontoauszug im <strong>Zahlungsabgleich</strong> einlesen. So siehst du nur Rechnungen, die wirklich noch offen sind (Teilzahlungen werden abgezogen).</li>
+  <li>Im Bereich <strong>Mahnwesen</strong> steht jede offene Rechnung mit Fälligkeit, offenem Betrag und Mahnstand. Ist die nächste Stufe fällig, erscheint der Knopf <strong>Zahlungserinnerung erstellen</strong> bzw. <strong>1. Mahnung erstellen</strong>. Die App legt das Mahnschreiben als PDF an und archiviert es.</li>
+  <li><strong>Per E-Mail senden</strong> schickt das Mahnschreiben (und, falls vorhanden, die Rechnung als PDF) an die E-Mail-Adresse des Kunden. Antworten landen in deinem Firmen-Postfach. Verschickst du per Brief, lade das <strong>PDF</strong> herunter und klicke danach <strong>Per Post verschickt</strong>.</li>
+  <li>Die nächste Stufe gibt es erst, wenn die Frist der vorigen abgelaufen ist.</li>
+  <li>Unter <strong>Mahnstufen einstellen</strong> legst du Bezeichnung, Tage nach Fälligkeit, neue Frist, Gebühr, Betreff und Text je Stufe fest. Optional rechnet die App Verzugszinsen (dafür den aktuellen Basiszinssatz der Bundesbank eintragen) und die Verzugspauschale von 40 € bei Firmenkunden.</li>
+  </ol>
+  <h3>Rechnungen automatisch erstellen und senden (Bereich „Automatik")</h3>
+  <ol>
+  <li>Ich möchte, dass jede Shopify-Bestellung automatisch eine Rechnung per E-Mail bekommt → öffne <strong>Angebote &amp; Rechnungen → Automatik</strong>. Lies den Kasten <strong>Bevor du einschaltest</strong>, setze den Haken und klicke <strong>Automatik einschalten</strong>. Ab dann arbeitet iou.fm auch, wenn die App geschlossen ist.</li>
+  <li>Unter <strong>Fertige Abläufe zum Einschalten</strong> wählst du einen Ablauf, z. B. <strong>Shopify-Bestellung: Rechnung sofort mailen</strong> oder <strong>… erst nach Zahlung</strong>, und klickst <strong>Übernehmen und anpassen</strong>. Speichere ihn und setze in <strong>Meine Regeln</strong> den Haken davor. Erst dann läuft die Regel.</li>
+  <li>Jede Regel liest sich wie ein Satz: <strong>Wann</strong> (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, täglich um 8 Uhr), <strong>Nur wenn</strong> (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags) und <strong>Dann</strong> (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.</li>
+  <li><strong>Probelauf</strong>: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt.</li>
+  <li><strong>Rechnungsformat</strong>: Bei <strong>passend zum Kunden</strong> bekommen Behörden mit Leitweg-ID eine XRechnung, Firmen eine ZUGFeRD-Rechnung und Privatkunden ein PDF. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.</li>
+  <li><strong>E-Mail-Vorlagen</strong>: Unter <strong>E-Mail-Vorlagen → Bearbeiten &amp; testen</strong> änderst du Betreff und Text mit Platzhaltern wie <code>{Bestellung.Nummer}</code>. <strong>Test-E-Mail senden</strong> schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.</li>
+  <li>Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.</li>
+  <li><strong>Was ist passiert?</strong> zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".</li>
+  <li>Erstellte Rechnungen holt die App automatisch ab, sobald du sie öffnest. Sie erscheinen festgeschrieben in <strong>Angebote &amp; Rechnungen</strong> und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.</li>
+  <li><strong>Ausschalten</strong> löscht alle Daten der Automatik auf dem Server sofort.</li>
+  </ol>
+  <blockquote>Ändern sich Firmendaten, Gestaltung oder Kunden, klicke in der Automatik auf <strong>Daten erneut an Server senden</strong>. Regeln und Vorlagen schickt die App bei jedem Speichern selbst.</blockquote>
+  <h3>Rechnungen an die Steuerkanzlei geben (Bereich „DATEV")</h3>
+  <ol>
+  <li>Frag zuerst deine Kanzlei, ob sie dich in <strong>DATEV Unternehmen online</strong> mit „Belege online" angelegt hat und ob dein DATEV-Zugang Belege für dich hochladen darf. Hake die drei Voraussetzungen ab.</li>
+  <li>Klicke <strong>Mit DATEV verbinden</strong>. Die DATEV-Anmeldung öffnet sich im Browser. Melde dich dort an und kehre danach in die App zurück. Dein DATEV-Passwort sieht die App nie.</li>
+  <li>Klicke <strong>Mandanten laden</strong> und wähle deine Firma aus der Liste.</li>
+  <li>Unter <strong>Belege übertragen</strong> siehst du alle festgeschriebenen Rechnungen, die noch nicht bei DATEV sind. Mit <strong>Belege ab Datum</strong> grenzt du sie ein. Fehlt zu einer Rechnung das PDF, erzeugt die installierte App es beim Übertragen.</li>
+  <li>Klicke <strong>Beleg(e) an DATEV übertragen</strong> (nur in der installierten App). Jede Rechnung bekommt einen Vermerk „an DATEV übertragen" oder die Fehlermeldung. Fehlgeschlagene kannst du erneut übertragen.</li>
+  </ol>
+  <blockquote>Der Bereich DATEV funktioniert erst, wenn die DATEV-Anbindung auf dem Server eingerichtet ist. Bis dahin steht dort „Noch nicht eingerichtet". Der DATEV-Buchungsstapel im <strong>Archiv</strong> geht weiterhin.</blockquote>
+  <blockquote>Eingehende E-Rechnungen im Tab <strong>Rechnungen</strong> zeigen jetzt ein Prüfsiegel <strong>„EN 16931 ✓"</strong> oder die Zahl der Fehler. Fährst du mit der Maus darüber, siehst du die gefundenen Fehler.</blockquote>
+  <h3>Platzhalter</h3>
+  <p>Platzhalter stehen in geschweiften Klammern. Du kannst sie in Texten, E-Mail-Vorlagen und Dateinamen verwenden.</p>
+  <ul>
+  <li><strong>Format:</strong> <code>{Beleg.Datum:TT.MM.JJJJ}</code>, <code>{Beleg.Datum:MMMM JJJJ}</code>. Kürzel: TT, T, MM, M, MMMM, JJJJ, JJ, KW, WT.</li>
+  <li><strong>Datum verschieben:</strong> <code>{Beleg.Datum+14T}</code>, <code>{Heute-1M}</code>. T = Tage, W = Wochen, M = Monate, J = Jahre.</li>
+  <li><strong>Beträge:</strong> <code>{Betrag.Brutto}</code> ergibt „1.117,11 €", <code>{Betrag.Brutto:ohneWährung}</code> „1.117,11", <code>{Betrag.Brutto:zahl}</code> „1117.11".</li>
+  <li><strong>Bedingung:</strong> <code>{wenn Skonto}…{sonst}…{/wenn}</code>, auch <code>{wenn nicht Kunde.Firma}</code>.</li>
+  <li><strong>Schleife:</strong> <code>{Positionen}{Pos.Bezeichnung} {Pos.Gesamt}{/Positionen}</code>.</li>
+  <li><strong>Echte geschweifte Klammer:</strong> <code>{{</code>.</li>
+  <li>Leere Werte verschwinden, ebenso Zeilen, die dadurch leer würden.</li>
+  </ul>
+  <h4>Firma</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Firma.Name}</code></td><td>Name deiner Firma</td><td>Muster Bau GmbH</td></tr>
+  <tr><td><code>{Firma.Strasse}</code></td><td>Straße und Hausnummer deiner Firma</td><td>Hauptstr. 1</td></tr>
+  <tr><td><code>{Firma.PLZ}</code></td><td>Postleitzahl deiner Firma</td><td>10115</td></tr>
+  <tr><td><code>{Firma.Ort}</code></td><td>Ort deiner Firma</td><td>Berlin</td></tr>
+  <tr><td><code>{Firma.Adresse}</code></td><td>Komplette Anschrift deiner Firma in einer Zeile</td><td>Muster Bau GmbH, Hauptstr. 1, 10115 Berlin</td></tr>
+  <tr><td><code>{Firma.Telefon}</code></td><td>Telefonnummer deiner Firma</td><td>030 123456</td></tr>
+  <tr><td><code>{Firma.EMail}</code></td><td>E-Mail-Adresse deiner Firma</td><td>info@musterbau.de</td></tr>
+  <tr><td><code>{Firma.Web}</code></td><td>Internetseite deiner Firma</td><td>www.musterbau.de</td></tr>
+  <tr><td><code>{Firma.UStId}</code></td><td>Umsatzsteuer-Identifikationsnummer deiner Firma</td><td>DE123456789</td></tr>
+  <tr><td><code>{Firma.Steuernummer}</code></td><td>Steuernummer deiner Firma</td><td>12/345/67890</td></tr>
+  <tr><td><code>{Firma.Register}</code></td><td>Registergericht und Handelsregisternummer</td><td>Amtsgericht Berlin HRB 12345</td></tr>
+  <tr><td><code>{Firma.Geschaeftsfuehrer}</code></td><td>Geschäftsführer bzw. Inhaber</td><td>Max Muster</td></tr>
+  <tr><td><code>{Firma.Bank}</code></td><td>Name deiner Bank</td><td>Berliner Sparkasse</td></tr>
+  <tr><td><code>{Firma.IBAN}</code></td><td>IBAN deines Geschäftskontos</td><td>DE02 1005 0000 0123 4567 89</td></tr>
+  <tr><td><code>{Firma.BIC}</code></td><td>BIC deines Geschäftskontos</td><td>BELADEBEXXX</td></tr>
+  </tbody></table>
+  <h4>Kunde</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Kunde.Nummer}</code></td><td>Kundennummer</td><td>K-1001</td></tr>
+  <tr><td><code>{Kunde.Firma}</code></td><td>Firmenname des Kunden (leer bei Privatkunden)</td><td>Kunde AG</td></tr>
+  <tr><td><code>{Kunde.Anrede}</code></td><td>Anrede: Frau oder Herr</td><td>Frau</td></tr>
+  <tr><td><code>{Kunde.AnredeFoermlich}</code></td><td>Fertige Briefanrede, z. B. „Sehr geehrte Frau Dr. Müller“, sonst „Sehr geehrte Damen und Herren“</td><td>Sehr geehrte Frau Dr. Müller</td></tr>
+  <tr><td><code>{Kunde.Titel}</code></td><td>Titel, z. B. Dr.</td><td>Dr.</td></tr>
+  <tr><td><code>{Kunde.Vorname}</code></td><td>Vorname des Kunden bzw. Ansprechpartners</td><td>Anna</td></tr>
+  <tr><td><code>{Kunde.Nachname}</code></td><td>Nachname des Kunden bzw. Ansprechpartners</td><td>Müller</td></tr>
+  <tr><td><code>{Kunde.Name}</code></td><td>Vor- und Nachname</td><td>Anna Müller</td></tr>
+  <tr><td><code>{Kunde.FirmaOderName}</code></td><td>Firmenname, sonst Vor- und Nachname</td><td>Kunde AG</td></tr>
+  <tr><td><code>{Kunde.EMail}</code></td><td>E-Mail-Adresse des Kunden</td><td>anna@kunde.de</td></tr>
+  <tr><td><code>{Kunde.Telefon}</code></td><td>Telefonnummer des Kunden</td><td>040 987654</td></tr>
+  <tr><td><code>{Kunde.UStId}</code></td><td>USt-IdNr. des Kunden</td><td>DE987654321</td></tr>
+  <tr><td><code>{Kunde.LeitwegId}</code></td><td>Leitweg-ID (nur bei Behörden)</td><td>991-12345-67</td></tr>
+  </tbody></table>
+  <h4>Adressen</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Adresse.Rechnung}</code></td><td>Komplette Rechnungsadresse (mehrzeilig)</td><td>Kunde AG / Weg 2 / 20095 Hamburg</td></tr>
+  <tr><td><code>{Adresse.Rechnung.Strasse}</code></td><td>Straße der Rechnungsadresse</td><td>Weg 2</td></tr>
+  <tr><td><code>{Adresse.Rechnung.PLZ}</code></td><td>PLZ der Rechnungsadresse</td><td>20095</td></tr>
+  <tr><td><code>{Adresse.Rechnung.Ort}</code></td><td>Ort der Rechnungsadresse</td><td>Hamburg</td></tr>
+  <tr><td><code>{Adresse.Rechnung.Land}</code></td><td>Land der Rechnungsadresse (Kürzel)</td><td>DE</td></tr>
+  <tr><td><code>{Adresse.Lieferung}</code> (auch <code>{Adresse.Baustelle}</code>)</td><td>Komplette Liefer- bzw. Baustellenadresse (mehrzeilig)</td><td>Baustelle Neubau / Gartenweg 5 / 20095 Hamburg</td></tr>
+  <tr><td><code>{Adresse.Lieferung.Strasse}</code></td><td>Straße der Liefer-/Baustellenadresse</td><td>Gartenweg 5</td></tr>
+  <tr><td><code>{Adresse.Lieferung.PLZ}</code></td><td>PLZ der Liefer-/Baustellenadresse</td><td>20095</td></tr>
+  <tr><td><code>{Adresse.Lieferung.Ort}</code></td><td>Ort der Liefer-/Baustellenadresse</td><td>Hamburg</td></tr>
+  </tbody></table>
+  <h4>Beleg</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Beleg.Art}</code></td><td>Art des Belegs, z. B. Rechnung oder Angebot</td><td>Rechnung</td></tr>
+  <tr><td><code>{Beleg.Nummer}</code> (auch <code>{Rechnung.Nummer}</code>, <code>{Angebot.Nummer}</code>, <code>{Gutschrift.Nummer}</code>)</td><td>Nummer des Belegs</td><td>RE-2026-00042</td></tr>
+  <tr><td><code>{Beleg.Datum}</code> (auch <code>{Rechnung.Datum}</code>, <code>{Angebot.Datum}</code>)</td><td>Belegdatum (Rechnungs- bzw. Angebotsdatum)</td><td>29.11.2026</td></tr>
+  <tr><td><code>{Beleg.LeistungVon}</code></td><td>Leistungsdatum bzw. Beginn des Leistungszeitraums</td><td>20.11.2026</td></tr>
+  <tr><td><code>{Beleg.LeistungBis}</code></td><td>Ende des Leistungszeitraums</td><td>27.11.2026</td></tr>
+  <tr><td><code>{Beleg.Leistungszeitraum}</code></td><td>Leistungsdatum oder Zeitraum „20.11.2026 – 27.11.2026“</td><td>20.11.2026 – 27.11.2026</td></tr>
+  <tr><td><code>{Beleg.Bezug}</code> (auch <code>{Beleg.Bauvorhaben}</code>)</td><td>Bezug bzw. Bauvorhaben</td><td>Neubau EFH Gartenweg 5</td></tr>
+  <tr><td><code>{Beleg.Angebotsnummer}</code></td><td>Nummer des zugehörigen Angebots</td><td>AN-2026-0007</td></tr>
+  <tr><td><code>{Beleg.Auftragsnummer}</code></td><td>Nummer der zugehörigen Auftragsbestätigung</td><td>AB-2026-0005</td></tr>
+  <tr><td><code>{Beleg.Bezugsnummer}</code></td><td>Nummer der ursprünglichen Rechnung (bei Storno/Gutschrift)</td><td>RE-2026-00041</td></tr>
+  <tr><td><code>{Beleg.GueltigBis}</code> (auch <code>{Angebot.GueltigBis}</code>)</td><td>Angebot gültig bis</td><td>13.12.2026</td></tr>
+  <tr><td><code>{Beleg.Bearbeiter}</code></td><td>Wer den Beleg bearbeitet hat</td><td>Max Muster</td></tr>
+  </tbody></table>
+  <h4>Bestellung</h4>
+  <p>Nur bei Rechnungen, die aus einer Shopify-Bestellung entstanden sind.</p>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Bestellung.Nummer}</code></td><td>Shopify-Bestellnummer (ohne #)</td><td>1001</td></tr>
+  <tr><td><code>{Bestellung.Datum}</code></td><td>Datum der Bestellung</td><td>30.11.2026</td></tr>
+  <tr><td><code>{Bestellung.Shop}</code></td><td>Shop, aus dem die Bestellung kommt</td><td>falcon-merch.myshopify.com</td></tr>
+  <tr><td><code>{Bestellung.Zahlart}</code></td><td>Zahlart der Bestellung, z. B. PayPal</td><td>PayPal</td></tr>
+  <tr><td><code>{Bestellung.Tags}</code></td><td>Tags der Bestellung, mit Komma getrennt</td><td>Merch, VIP</td></tr>
+  </tbody></table>
+  <h4>Beträge</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Betrag.Netto}</code> (auch <code>{Rechnung.Netto}</code>)</td><td>Nettobetrag (nach Rabatt)</td><td>968,74 €</td></tr>
+  <tr><td><code>{Betrag.Steuer}</code> (auch <code>{Rechnung.Steuer}</code>)</td><td>Umsatzsteuer gesamt</td><td>180,46 €</td></tr>
+  <tr><td><code>{Betrag.Brutto}</code> (auch <code>{Rechnung.Brutto}</code>, <code>{Rechnung.Betrag}</code>)</td><td>Gesamtbetrag (brutto)</td><td>1.149,20 €</td></tr>
+  <tr><td><code>{Betrag.Rabatt}</code></td><td>Rabatt auf den ganzen Beleg</td><td>96,88 €</td></tr>
+  <tr><td><code>{Betrag.Bezahlt}</code></td><td>Bereits gezahlt</td><td>500,00 €</td></tr>
+  <tr><td><code>{Betrag.Offen}</code></td><td>Noch offener Betrag</td><td>649,20 €</td></tr>
+  <tr><td><code>{Betrag.Lohnanteil35a}</code></td><td>Lohnkostenanteil inkl. USt nach § 35a EStG (für Privatkunden)</td><td>523,60 €</td></tr>
+  </tbody></table>
+  <h4>Zahlung</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Zahlung.Art}</code></td><td>Zahlart, z. B. Überweisung</td><td>Überweisung</td></tr>
+  <tr><td><code>{Zahlung.ZielTage}</code></td><td>Zahlungsziel in Tagen</td><td>14</td></tr>
+  <tr><td><code>{Zahlung.Faellig}</code></td><td>Fälligkeitsdatum</td><td>13.12.2026</td></tr>
+  <tr><td><code>{Zahlung.SkontoProzent}</code></td><td>Skonto in Prozent</td><td>2</td></tr>
+  <tr><td><code>{Zahlung.SkontoBetrag}</code></td><td>Skontobetrag in Euro</td><td>22,98 €</td></tr>
+  <tr><td><code>{Zahlung.SkontoBis}</code></td><td>Skonto gilt bis</td><td>06.12.2026</td></tr>
+  <tr><td><code>{Zahlung.IBAN}</code></td><td>IBAN, auf die gezahlt werden soll</td><td>DE02 1005 0000 0123 4567 89</td></tr>
+  <tr><td><code>{Zahlung.Verwendungszweck}</code></td><td>Verwendungszweck für die Überweisung (Belegnummer)</td><td>RE-2026-00042</td></tr>
+  <tr><td><code>{Zahlung.Link}</code></td><td>Zahlungslink (falls eingerichtet)</td><td>https://…</td></tr>
+  </tbody></table>
+  <h4>Positionen</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Pos.Nr}</code></td><td>Positionsnummer</td><td>1</td></tr>
+  <tr><td><code>{Pos.ArtikelNr}</code></td><td>Artikelnummer</td><td>FL-30</td></tr>
+  <tr><td><code>{Pos.Bezeichnung}</code></td><td>Bezeichnung der Position</td><td>Fliesen 30×60</td></tr>
+  <tr><td><code>{Pos.Langtext}</code></td><td>Langtext der Position</td><td>Feinsteinzeug, anthrazit</td></tr>
+  <tr><td><code>{Pos.Menge}</code></td><td>Menge</td><td>12,5</td></tr>
+  <tr><td><code>{Pos.Einheit}</code></td><td>Einheit, z. B. Std. oder m²</td><td>m²</td></tr>
+  <tr><td><code>{Pos.Einzelpreis}</code></td><td>Einzelpreis (netto)</td><td>39,90 €</td></tr>
+  <tr><td><code>{Pos.Rabatt}</code></td><td>Rabatt der Position in Prozent</td><td>5</td></tr>
+  <tr><td><code>{Pos.Steuersatz}</code></td><td>Steuersatz in Prozent</td><td>19</td></tr>
+  <tr><td><code>{Pos.Gesamt}</code></td><td>Gesamtpreis der Position (netto)</td><td>498,75 €</td></tr>
+  </tbody></table>
+  <h4>Mahnung</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Mahnung.Stufe}</code></td><td>Mahnstufe (0 = Zahlungserinnerung, 1 = 1. Mahnung, 2 = 2. Mahnung)</td><td>1</td></tr>
+  <tr><td><code>{Mahnung.Bezeichnung}</code></td><td>Name der Stufe, z. B. „1. Mahnung“</td><td>1. Mahnung</td></tr>
+  <tr><td><code>{Mahnung.Frist}</code></td><td>Neue Zahlungsfrist dieser Mahnung</td><td>16.12.2026</td></tr>
+  <tr><td><code>{Mahnung.Zinsen}</code></td><td>Verzugszinsen (falls eingeschaltet)</td><td>3,40 €</td></tr>
+  <tr><td><code>{Mahnung.Summe}</code></td><td>Gesamtforderung: offener Betrag plus Gebühren und Zinsen</td><td>1.125,51 €</td></tr>
+  <tr><td><code>{Mahnung.Gebuehr}</code></td><td>Mahngebühr</td><td>5,00 €</td></tr>
+  <tr><td><code>{Mahnung.UrspruenglichFaellig}</code></td><td>Ursprüngliches Fälligkeitsdatum</td><td>13.12.2026</td></tr>
+  <tr><td><code>{Mahnung.TageUeberfaellig}</code></td><td>Wie viele Tage die Zahlung überfällig ist</td><td>12</td></tr>
+  </tbody></table>
+  <h4>Datum</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Heute}</code></td><td>Heutiges Datum (auch mit Versatz, z. B. {Heute+14T})</td><td>29.11.2026</td></tr>
+  </tbody></table>
+  <h4>Links</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Link.AngebotAnnehmen}</code></td><td>Link, über den der Kunde das Angebot annimmt</td><td>https://…</td></tr>
+  <tr><td><code>{Link.RechnungHerunterladen}</code></td><td>Link zum Herunterladen der Rechnung</td><td>https://…</td></tr>
+  </tbody></table>
+  <h4>Bedingungen</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{Rabatt}</code></td><td>Wahr, wenn ein Rabatt gewährt wird</td><td>ja</td></tr>
+  <tr><td><code>{Skonto}</code></td><td>Wahr, wenn Skonto angeboten wird</td><td>ja</td></tr>
+  <tr><td><code>{Abschlag}</code></td><td>Wahr, wenn Abschläge abgezogen werden</td><td>nein</td></tr>
+  <tr><td><code>{Kleinunternehmer}</code></td><td>Wahr, wenn du Kleinunternehmer (§ 19 UStG) bist</td><td>nein</td></tr>
+  <tr><td><code>{ReverseCharge}</code></td><td>Wahr bei Steuerschuldnerschaft des Leistungsempfängers (§ 13b UStG)</td><td>nein</td></tr>
+  <tr><td><code>{Innergemeinschaftlich}</code></td><td>Wahr bei innergemeinschaftlicher Lieferung</td><td>nein</td></tr>
+  <tr><td><code>{Privatkunde}</code></td><td>Wahr bei Privatkunden</td><td>nein</td></tr>
+  <tr><td><code>{Firmenkunde}</code></td><td>Wahr bei Firmenkunden und Behörden</td><td>ja</td></tr>
+  <tr><td><code>{Lieferadresse.Abweichend}</code></td><td>Wahr, wenn die Liefer-/Baustellenadresse von der Rechnungsadresse abweicht</td><td>ja</td></tr>
+  </tbody></table>
+  <h4>Nummernkreis</h4>
+  <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>
+  <tr><td><code>{JJJJ}</code></td><td>Jahr vierstellig (nur im Nummernkreis)</td><td>2026</td></tr>
+  <tr><td><code>{JJ}</code></td><td>Jahr zweistellig (nur im Nummernkreis)</td><td>26</td></tr>
+  <tr><td><code>{MM}</code></td><td>Monat zweistellig (nur im Nummernkreis)</td><td>11</td></tr>
+  <tr><td><code>{TT}</code></td><td>Tag zweistellig (nur im Nummernkreis)</td><td>29</td></tr>
+  <tr><td><code>{Zähler}</code> (auch <code>{Zaehler}</code>)</td><td>Fortlaufender Zähler; {Zähler:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis)</td><td>00042</td></tr>
+  </tbody></table>
+
   <h2 id="shop">6 · Online-Shop verbinden (Shopify, WooCommerce, Shopware)</h2>
   <p>Damit du Bestellungen per Nummer laden kannst, verbindest du deinen Shop einmal in den <strong>Stammdaten</strong>.</p>
   <h3>Shopify (ein Klick)</h3>
@@ -166,6 +411,15 @@
 
   <h2>7b · Belege per E-Mail (Bestellbestätigungen & Einkäufe)</h2>
   <p>Du erhältst in den Stammdaten eine persönliche <strong>Weiterleitungs-Adresse</strong>. Leite Bestellbestätigungen oder Einkaufs-Belege per E-Mail dorthin weiter – sie werden <strong>revisionssicher</strong> archiviert (Original unverändert, Zeitstempel, Prüfsumme) und, wenn aktiviert, automatisch an deinen Steuerberater weitergeleitet. Du trägst nur die Ziel-E-Mail ein.</p>
+  <h3>Belege an DATEV schicken (über dein eigenes Postfach)</h3>
+  <p>Ich möchte, dass Belege direkt in <strong>DATEV Unternehmen online</strong> landen → so geht's:</p>
+  <ol>
+    <li><strong>Postfach verbinden</strong> (nur in der installierten App): Stammdaten → „Belege &amp; Buchhaltung" → „Dein Absender-Postfach". E-Mail-Adresse und Passwort eingeben (z. B. buchhaltung@deine-firma.de) und <strong>„Postfach verbinden"</strong> klicken. Den Mailserver findet die App selbst – wie ein Mailprogramm. Das Passwort bleibt nur auf diesem Gerät. Gmail, Outlook.com, iCloud: statt des normalen Passworts ein <strong>App-Passwort</strong> nehmen. Klappt das automatische Verbinden nicht, auf <strong>„Server selbst eintragen"</strong> klicken (z. B. smtp.ionos.de, Port 465).</li>
+    <li><strong>In DATEV freigeben (einmalig):</strong> In DATEV Unternehmen online unter <em>Belege → Einstellungen → Upload Mail</em> deine Adresse als Absender hinzufügen. DATEV schickt eine Bestätigungsmail <strong>in dein normales Postfach</strong> – den Link darin anklicken.</li>
+    <li><strong>DATEV-Adresse eintragen:</strong> Die DATEV-Zieladresse für <em>Rechnungseingang</em> (endet auf <code>@uploadmail.datev.de</code>) ins Feld „DATEV-Upload-Adresse" kopieren und <strong>speichern</strong>.</li>
+    <li>Fertig. Ab jetzt gehen Belege von <strong>deiner</strong> Adresse an Steuerberater <strong>und</strong> DATEV: beim Senden aus dem Rechnungen-Tab, aus dem Archiv und nach dem SEPA-Lauf. Ist „Eingehende Belege" angehakt, schickt die App neu eingegangene Belege automatisch an DATEV, solange sie geöffnet ist.</li>
+  </ol>
+  <p class="note"><strong>Test:</strong> Mit „Test-Mail an mich" prüfst du, ob das Postfach sendet. „Trennen" löst die Verbindung wieder.</p>
   <p><strong>Beleg ansehen:</strong> Unter „Belege &amp; Buchhaltung" auf <strong>„Archiv anzeigen"</strong> und beim Eintrag auf <strong>„Ansehen"</strong> klicken. Wichtig zum Verständnis:</p>
   <ul>
     <li><strong>📄 PDF = der lesbare Beleg</strong> – zum Anschauen/Buchen (entweder der mitgeschickte Anhang oder der von iou.fm aus dem Mail-Text erzeugte „PDF-Beleg").</li>

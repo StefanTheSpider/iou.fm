@@ -1,0 +1,357 @@
+// Wenn-Dann-Regeln („Automatik“) – gemeinsames Modul für App (Editor, Probelauf) und Hub
+// (echte Ausführung). Reines JavaScript, keine Abhängigkeiten, keine Browser-APIs.
+//
+// Eine Regel ist EIN Ablauf (anders als bei Billbee, wo Rechnung erzeugen und Rechnung mailen
+// zwei verkettete Regeln sind):
+//   { id, name, aktiv, ausloeser: { typ, …Parameter },
+//     bedingungen: { modus: "alle"|"eine", liste: [ { feld, op, wert } | Gruppe ] },
+//     schritte: [ { typ, …Parameter } ] }
+// Warten ist ein normaler Schritt („warte 7 Tage, dann nur wenn noch unbezahlt …“).
+//
+// Kontext für Bedingungen (vom Aufrufer zusammengestellt):
+//   { bestellung (aus shopifyBeleg.bestellungAusShopify), kunde, rechnung, kundeStatistik:
+//     { auftraege, umsatzCent, offeneBestellungen }, jetzt: Date }
+
+import { istEU } from "./shopifyBeleg.js";
+
+const TAG = 86400000;
+const lower = (s) => String(s ?? "").toLowerCase();
+const euro = (c) => `${(Number(c || 0) / 100).toFixed(2).replace(".", ",")} €`;
+const liste = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+
+// ------------------------------------------------------------------ Auslöser ---
+export const AUSLOESER = {
+  "bestellung.neu": { label: "Neue Shopify-Bestellung", satz: () => "eine neue Shopify-Bestellung eingeht", objekt: "bestellung" },
+  "bestellung.bezahlt": { label: "Bestellung bezahlt", satz: () => "eine Shopify-Bestellung bezahlt ist", objekt: "bestellung" },
+  "bestellung.versendet": { label: "Bestellung versendet", satz: () => "eine Shopify-Bestellung versendet wurde", objekt: "bestellung" },
+  "bestellung.storniert": { label: "Bestellung storniert", satz: () => "eine Shopify-Bestellung storniert wird", objekt: "bestellung" },
+  "bestellung.erstattet": { label: "Geld erstattet", satz: () => "in Shopify Geld erstattet wird", objekt: "bestellung" },
+  "rechnung.ueberfaellig": { label: "Rechnung überfällig", satz: (a) => `eine Rechnung ${a.tage || 1} Tag${(a.tage || 1) == 1 ? "" : "e"} überfällig ist`, objekt: "rechnung" },
+  "rechnung.erstellt": { label: "Rechnung erstellt", satz: () => "eine Rechnung erstellt wurde", objekt: "rechnung" },
+  "kunde.neu": { label: "Neuer Kunde", satz: () => "ein neuer Kunde angelegt wird", objekt: "kunde" },
+  zeitplan: { label: "Zeitplan", satz: (a) => zeitplanSatz(a), objekt: "keins" },
+  manuell: { label: "Von Hand", satz: () => "du die Regel für ausgewählte Bestellungen startest", objekt: "bestellung" },
+};
+
+const WOCHENTAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+function zeitplanSatz(a = {}) {
+  const uhr = a.uhrzeit || "08:00";
+  if (a.rhythmus === "woechentlich") return `jeden ${WOCHENTAGE[a.wochentag ?? 1]} um ${uhr} Uhr`;
+  if (a.rhythmus === "monatlich") return `am ${a.tag || 1}. jedes Monats um ${uhr} Uhr`;
+  return `täglich um ${uhr} Uhr`;
+}
+
+/** Ist ein Zeitplan jetzt fällig? `letzterLauf` = ms oder null. Uhrzeit in Ortszeit des Hubs (Europe/Berlin). */
+export function zeitplanFaellig(a = {}, letzterLauf, jetzt = new Date()) {
+  const [h, m] = String(a.uhrzeit || "08:00").split(":").map(Number);
+  const soll = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate(), h || 0, m || 0, 0, 0);
+  if (jetzt < soll) return false;
+  if (a.rhythmus === "woechentlich" && jetzt.getDay() !== (a.wochentag ?? 1)) return false;
+  if (a.rhythmus === "monatlich") {
+    const letzterTag = new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 0).getDate();
+    if (jetzt.getDate() !== Math.min(a.tag || 1, letzterTag)) return false;
+  }
+  return !letzterLauf || letzterLauf < soll.getTime();
+}
+
+// --------------------------------------------------------------- Bedingungen ---
+// typ bestimmt die Operatoren im Editor: text | zahl | betrag | tage | auswahl | ja | liste
+const OPS = {
+  text: ["ist", "istNicht", "enthaelt", "enthaeltNicht", "beginntMit", "regex", "leer", "nichtLeer"],
+  liste: ["enthaelt", "enthaeltNicht", "leer", "nichtLeer"],
+  auswahl: ["istEinesVon", "istKeinesVon"],
+  zahl: ["min", "max", "gleich"], betrag: ["min", "max", "gleich"], tage: ["max", "min"],
+  ja: ["ja", "nein"],
+};
+export const OP_TEXT = {
+  ist: "ist", istNicht: "ist nicht", enthaelt: "enthält", enthaeltNicht: "enthält nicht", beginntMit: "beginnt mit",
+  regex: "passt zum Muster", leer: "ist leer", nichtLeer: "ist nicht leer", istEinesVon: "ist", istKeinesVon: "ist nicht",
+  min: "ist mindestens", max: "ist höchstens", gleich: "ist genau", ja: "", nein: "nicht",
+};
+
+const B = (feld, label, typ, get, extra = {}) => ({ feld, label, typ, get, ops: OPS[typ], ...extra });
+const b = (c) => c.bestellung || {};
+const kontextLand = (c) => b(c).lieferadresse?.land || b(c).rechnungsadresse?.land || c.kunde?.land || "DE";
+
+export const BEDINGUNGEN = [
+  // Bestellung
+  B("shop", "Shop", "auswahl", (c) => b(c).shop),
+  B("bestellnummer", "Bestellnummer", "text", (c) => b(c).nummer),
+  B("zahlstatus", "Zahlstatus", "auswahl", (c) => b(c).zahlstatus, { werte: { paid: "bezahlt", pending: "offen", authorized: "autorisiert", partially_paid: "teilweise bezahlt", refunded: "erstattet", partially_refunded: "teilweise erstattet", voided: "storniert" } }),
+  B("versandstatus", "Versandstatus", "auswahl", (c) => b(c).versandstatus, { werte: { fulfilled: "versendet", unfulfilled: "nicht versendet", partially_fulfilled: "teilweise versendet" } }),
+  B("zahlart", "Zahlart", "liste", (c) => b(c).zahlarten),
+  B("summe", "Bestellsumme (brutto)", "betrag", (c) => b(c).summeCent),
+  B("bestellalter", "Alter der Bestellung (Tage)", "tage", (c) => (b(c).erstelltAm ? Math.floor(((c.jetzt || new Date()) - new Date(b(c).erstelltAm)) / TAG) : null)),
+  B("tags", "Tags der Bestellung", "liste", (c) => b(c).tags),
+  B("positionen.anzahl", "Anzahl Positionen", "zahl", (c) => (b(c).positionen || []).length),
+  B("artikel.text", "Ein Artikel (Titel oder SKU)", "liste", (c) => (b(c).positionen || []).flatMap((p) => [p.titel, p.sku])),
+  B("nurDigital", "Bestellung enthält nur digitale Artikel", "ja", (c) => (b(c).positionen || []).length > 0 && b(c).positionen.every((p) => p.digital)),
+  B("waehrung", "Währung", "auswahl", (c) => b(c).waehrung),
+  // Adresse / Land
+  B("land.rechnung", "Land der Rechnungsadresse", "auswahl", (c) => b(c).rechnungsadresse?.land || c.kunde?.land || "DE"),
+  B("land.liefer", "Lieferland", "auswahl", (c) => kontextLand(c)),
+  B("liefergebiet", "Liefergebiet", "auswahl", (c) => { const l = kontextLand(c); return l === "DE" ? "inland" : istEU(l) ? "eu" : "drittland"; }, { werte: { inland: "Deutschland", eu: "anderes EU-Land", drittland: "außerhalb der EU" } }),
+  B("adressenGleich", "Liefer- und Rechnungsadresse sind gleich", "ja", (c) => !b(c).lieferadresse || JSON.stringify(b(c).lieferadresse) === JSON.stringify(b(c).rechnungsadresse)),
+  B("adresse.text", "Adresse", "text", (c) => [b(c).rechnungsadresse, b(c).lieferadresse].filter(Boolean).map((a) => Object.values(a).join(" ")).join(" | ")),
+  // Kunde
+  B("geschaeftsart", "Kundenart", "auswahl", (c) => (c.kunde?.ustId || c.kunde?.firma || b(c).rechnungsadresse?.firma ? "b2b" : "b2c"), { werte: { b2b: "Firmenkunde", b2c: "Privatkunde" } }),
+  B("kunde.eRechnung", "Kunde möchte E-Rechnung", "ja", (c) => !!(c.kunde?.leitwegId || /xrechnung|zugferd/.test(c.kunde?.format || ""))),
+  B("kunde.leitwegId", "Kunde hat Leitweg-ID (Behörde)", "ja", (c) => !!c.kunde?.leitwegId),
+  B("kunde.sprache", "Sprache des Kunden", "auswahl", (c) => c.kunde?.sprache || b(c).sprache || "de"),
+  B("kunde.auftraege", "Anzahl Bestellungen des Kunden", "zahl", (c) => c.kundeStatistik?.auftraege ?? null),
+  B("kunde.umsatz", "Umsatz des Kunden (brutto)", "betrag", (c) => c.kundeStatistik?.umsatzCent ?? null),
+  B("kunde.offen", "Kunde hat weitere offene Bestellungen", "ja", (c) => (c.kundeStatistik?.offeneBestellungen || 0) > 0),
+  B("kunde.email", "Kunde hat E-Mail-Adresse", "ja", (c) => !!(c.kunde?.email || b(c).email)),
+  // Rechnung
+  B("rechnung.vorhanden", "Rechnung wurde schon erstellt", "ja", (c) => !!c.rechnung),
+  B("rechnung.offen", "Rechnung ist noch offen", "ja", (c) => !!c.rechnung && (c.rechnung.summen?.offenCent ?? 0) > 0 && !["bezahlt", "storniert"].includes(c.rechnung.status)),
+  B("rechnung.alter", "Alter der Rechnung (Tage)", "tage", (c) => (c.rechnung?.datum ? Math.floor(((c.jetzt || new Date()) - new Date(c.rechnung.datum + "T00:00:00")) / TAG) : null)),
+  B("rechnung.mahnstufe", "Erreichte Mahnstufe", "zahl", (c) => (c.rechnung?.mahnungen?.length ? Math.max(...c.rechnung.mahnungen.map((m) => m.stufe)) + 1 : 0)),
+];
+const BED = new Map(BEDINGUNGEN.map((x) => [x.feld, x]));
+export const bedingung = (feld) => BED.get(feld) || null;
+
+function vergleiche(def, op, wert, ist) {
+  switch (op) {
+    case "ja": return ist === true;
+    case "nein": return ist === false;
+    case "leer": return ist == null || ist === "" || (Array.isArray(ist) && !ist.length);
+    case "nichtLeer": return !(ist == null || ist === "" || (Array.isArray(ist) && !ist.length));
+  }
+  if (ist == null) return false;
+  if (def.typ === "liste") {
+    const xs = (Array.isArray(ist) ? ist : [ist]).map(lower);
+    const ws = liste(wert).map(lower);
+    const hit = ws.some((w) => xs.some((x) => x.includes(w)));
+    return op === "enthaeltNicht" ? !hit : hit;
+  }
+  if (def.typ === "auswahl") {
+    const hit = liste(wert).map(lower).includes(lower(ist));
+    return op === "istKeinesVon" ? !hit : hit;
+  }
+  if (def.typ === "zahl" || def.typ === "betrag" || def.typ === "tage") {
+    const n = Number(ist), w = Number(wert);
+    return op === "min" ? n >= w : op === "max" ? n <= w : n === w;
+  }
+  const s = lower(ist), w = lower(wert);
+  switch (op) {
+    case "ist": return s === w;
+    case "istNicht": return s !== w;
+    case "enthaelt": return liste(wert).some((x) => s.includes(lower(x)));
+    case "enthaeltNicht": return !liste(wert).some((x) => s.includes(lower(x)));
+    case "beginntMit": return s.startsWith(w);
+    case "regex": try { return new RegExp(String(wert), "i").test(String(ist)); } catch { return false; }
+  }
+  return false;
+}
+
+const wertText = (def, wert) => {
+  if (def.typ === "betrag") return euro(wert);
+  if (def.typ === "tage") return `${wert} Tage`;
+  if (def.werte) return liste(wert).map((w) => def.werte[w] || w).join(" oder ");
+  if (def.typ === "liste" || def.typ === "auswahl") return liste(wert).map((w) => `„${w}“`).join(" oder ");
+  return `„${wert}“`;
+};
+
+/** Bedingung als deutscher Satzteil, z. B. „Zahlstatus ist bezahlt“. */
+export function bedingungSatz(x) {
+  if (x.liste) return `(${x.liste.map(bedingungSatz).join(x.modus === "eine" ? " oder " : " und ")})`;
+  const def = bedingung(x.feld);
+  if (!def) return `unbekannte Bedingung „${x.feld}“`;
+  if (def.typ === "ja") return x.op === "nein" ? `nicht: ${def.label}` : def.label;
+  if (x.op === "leer" || x.op === "nichtLeer") return `${def.label} ${OP_TEXT[x.op]}`;
+  return `${def.label} ${OP_TEXT[x.op] || x.op} ${wertText(def, x.wert)}`;
+}
+
+/**
+ * Bedingungen prüfen. Liefert { ok, details: [{ satz, ok, ist }] } – details erklären im
+ * Probelauf, warum eine Regel (nicht) greift.
+ */
+export function pruefeBedingungen(gruppe, ctx) {
+  const g = gruppe || { modus: "alle", liste: [] };
+  const details = [];
+  const ergebnisse = (g.liste || []).map((x) => {
+    if (x.liste) {
+      const r = pruefeBedingungen(x, ctx);
+      details.push({ satz: bedingungSatz(x), ok: r.ok, unter: r.details });
+      return r.ok;
+    }
+    const def = bedingung(x.feld);
+    const ist = def ? def.get(ctx) : undefined;
+    const ok = def ? vergleiche(def, x.op, x.wert, ist) : false;
+    details.push({ satz: bedingungSatz(x), ok, ist: istText(def, ist) });
+    return ok;
+  });
+  const ok = !ergebnisse.length || (g.modus === "eine" ? ergebnisse.some(Boolean) : ergebnisse.every(Boolean));
+  return { ok, details };
+}
+function istText(def, ist) {
+  if (!def) return "";
+  if (ist == null || ist === "") return "(leer)";
+  if (def.typ === "ja") return ist ? "ja" : "nein";
+  if (def.typ === "betrag") return euro(ist);
+  if (def.werte) return def.werte[ist] || ist;
+  return Array.isArray(ist) ? ist.join(", ") || "(leer)" : String(ist);
+}
+
+// ------------------------------------------------------------------- Schritte ---
+export const FORMATE_TEXT = { auto: "passend zum Kunden", pdf: "PDF", "zugferd-en16931": "ZUGFeRD", "xrechnung-cii": "XRechnung", "xrechnung-ubl": "XRechnung (UBL)" };
+export const SCHRITTE = {
+  "beleg.erstellen": { label: "Beleg erstellen", satz: (s) => `${{ rechnung: "Rechnung", gutschrift: "Gutschrift", storno: "Stornorechnung", auftrag: "Auftragsbestätigung" }[s.art || "rechnung"]} erstellen (${FORMATE_TEXT[s.format || "auto"]})` },
+  "mail.kunde": { label: "E-Mail an Kunden", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an den Kunden senden${s.bcc ? ` (Kopie an ${s.bcc})` : ""}` },
+  "mail.adresse": { label: "E-Mail an Adresse", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an ${s.an || "?"} senden` },
+  "status.setzen": { label: "Status ändern", satz: (s) => `Status auf „${s.status}“ setzen` },
+  "tag.hinzu": { label: "Tag setzen", satz: (s) => `Tag „${s.tag}“ setzen` },
+  "tag.weg": { label: "Tag entfernen", satz: (s) => `Tag „${s.tag}“ entfernen` },
+  warten: { label: "Warten", satz: (s) => `${s.tage || 0} Tag${s.tage == 1 ? "" : "e"} warten${s.nurWenn?.liste?.length ? `, dann nur weiter, wenn ${s.nurWenn.liste.map(bedingungSatz).join(s.nurWenn.modus === "eine" ? " oder " : " und ")}` : ""}` },
+  mahnung: { label: "Mahnung senden", satz: () => "nächste Mahnstufe erstellen und senden" },
+  "shopify.anhaengen": { label: "Rechnung an Shopify-Bestellung hängen", satz: () => "Rechnungslink an der Shopify-Bestellung speichern" },
+};
+const vorlageName = (vorlagen = [], id) => vorlagen.find((v) => v.id === id)?.name || "?";
+
+/** Format für die Rechnung, wenn „passend zum Kunden“ gewählt ist. */
+export function formatFuerKunde(kunde = {}, gewaehlt = "auto") {
+  if (gewaehlt && gewaehlt !== "auto") return gewaehlt;
+  if (kunde.format) return kunde.format;
+  if (kunde.leitwegId) return "xrechnung-cii";
+  if (kunde.ustId || kunde.firma) return "zugferd-en16931";
+  return "pdf";
+}
+
+// --------------------------------------------------------- Satz, Prüfung, Plan ---
+/** Die ganze Regel als lesbarer Satz – so steht sie in der Liste. */
+export function regelSatz(r, { vorlagen = [] } = {}) {
+  const a = AUSLOESER[r.ausloeser?.typ];
+  const wenn = a ? a.satz(r.ausloeser || {}) : "?";
+  const bed = (r.bedingungen?.liste || []).length ? ` und ${r.bedingungen.liste.map(bedingungSatz).join(r.bedingungen.modus === "eine" ? " oder " : " und ")}` : "";
+  const dann = (r.schritte || []).map((s) => SCHRITTE[s.typ]?.satz(s, vorlagen) || s.typ).join(", dann ");
+  return `Wenn ${wenn}${bed}: ${dann}.`;
+}
+
+/** Fehler, die das Speichern verhindern (deutsch, für den Editor). */
+export function validiereRegel(r, { vorlagen = [], layouts = [] } = {}) {
+  const fehler = [];
+  if (!String(r.name || "").trim()) fehler.push("Bitte gib der Regel einen Namen.");
+  if (!AUSLOESER[r.ausloeser?.typ]) fehler.push("Bitte wähle aus, wann die Regel starten soll.");
+  if (r.ausloeser?.typ === "rechnung.ueberfaellig" && !(Number(r.ausloeser.tage) >= 1)) fehler.push("Gib an, nach wie vielen Tagen Überfälligkeit die Regel starten soll.");
+  const pruefe = (g) => (g?.liste || []).forEach((x) => {
+    if (x.liste) return pruefe(x);
+    const def = bedingung(x.feld);
+    if (!def) return fehler.push(`Unbekannte Bedingung „${x.feld}“.`);
+    if (!def.ops.includes(x.op)) fehler.push(`„${def.label}“: Vergleich „${x.op}“ passt nicht.`);
+    if (!["ja", "nein", "leer", "nichtLeer"].includes(x.op) && (x.wert == null || x.wert === "")) fehler.push(`„${def.label}“: Bitte einen Wert eintragen.`);
+    if (x.op === "regex") { try { new RegExp(x.wert); } catch { fehler.push(`„${def.label}“: Das Muster ist ungültig.`); } }
+  });
+  pruefe(r.bedingungen);
+  if (!(r.schritte || []).length) fehler.push("Die Regel braucht mindestens einen Schritt.");
+  let belegDa = false;
+  (r.schritte || []).forEach((s, i) => {
+    const n = `Schritt ${i + 1}`;
+    if (!SCHRITTE[s.typ]) return fehler.push(`${n}: unbekannte Aktion.`);
+    if (s.typ === "beleg.erstellen") belegDa = true;
+    if ((s.typ === "mail.kunde" || s.typ === "mail.adresse") && !vorlagen.some((v) => v.id === s.vorlageId)) fehler.push(`${n}: Bitte eine E-Mail-Vorlage wählen.`);
+    if (s.typ === "mail.adresse" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.an || "")) fehler.push(`${n}: Die E-Mail-Adresse ist ungültig.`);
+    if (s.bcc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.bcc)) fehler.push(`${n}: Die Kopie-Adresse ist ungültig.`);
+    if (s.typ === "warten" && !(Number(s.tage) > 0 || Number(s.stunden) > 0)) fehler.push(`${n}: Wie lange soll gewartet werden?`);
+    if ((s.typ === "tag.hinzu" || s.typ === "tag.weg") && !String(s.tag || "").trim()) fehler.push(`${n}: Welcher Tag?`);
+    if (s.typ === "beleg.erstellen" && s.layoutId && !layouts.some((l) => l.id === s.layoutId)) fehler.push(`${n}: Das gewählte Layout gibt es nicht mehr.`);
+    if (s.typ === "shopify.anhaengen" && !belegDa && AUSLOESER[r.ausloeser?.typ]?.objekt === "bestellung") fehler.push(`${n}: Vorher muss ein Beleg erstellt werden.`);
+  });
+  return fehler;
+}
+
+/** Passt ein Ereignis zum Auslöser der Regel? */
+export function ausloeserPasst(r, ereignis = {}) {
+  if (!r.aktiv) return false;
+  const t = r.ausloeser?.typ;
+  if (t !== ereignis.typ) return false;
+  if (t === "rechnung.ueberfaellig") return Number(ereignis.tageUeberfaellig) === Number(r.ausloeser.tage);
+  return true;
+}
+
+/** Eindeutiger Schlüssel gegen Doppelausführung (Shopify schickt Webhooks mehrfach). */
+export const ausfuehrungsSchluessel = (regelId, objektId, schrittIndex = 0) => `${regelId}|${objektId}|${schrittIndex}`;
+
+/**
+ * Was würde passieren? Für Probelauf UND Ausführung. Liefert
+ *   { passt, details, jetzt: [Schritte], spaeter: { abSchritt, faelligAm, nurWenn } | null }
+ * Schritte nach einem „warten“ werden nicht sofort ausgeführt, sondern eingeplant.
+ */
+export function plane(r, ctx, { abSchritt = 0, jetzt = ctx?.jetzt || new Date() } = {}) {
+  const pruef = abSchritt === 0 ? pruefeBedingungen(r.bedingungen, ctx) : { ok: true, details: [] };
+  if (!pruef.ok) return { passt: false, details: pruef.details, jetzt: [], spaeter: null };
+  const schritte = r.schritte || [];
+  const sofort = [];
+  for (let i = abSchritt; i < schritte.length; i++) {
+    const s = schritte[i];
+    if (s.typ === "warten") {
+      const ms = (Number(s.tage) || 0) * TAG + (Number(s.stunden) || 0) * 3600000;
+      return { passt: true, details: pruef.details, jetzt: sofort, spaeter: { abSchritt: i + 1, faelligAm: new Date(jetzt.getTime() + ms).toISOString(), nurWenn: s.nurWenn || null } };
+    }
+    sofort.push({ index: i, ...s });
+  }
+  return { passt: true, details: pruef.details, jetzt: sofort, spaeter: null };
+}
+
+/** Nach dem Warten: weiter nur, wenn die „nur wenn“-Bedingung (mit frischen Daten) zutrifft. */
+export function fortsetzen(r, wartend, ctx) {
+  if (wartend.nurWenn?.liste?.length) {
+    const p = pruefeBedingungen(wartend.nurWenn, ctx);
+    if (!p.ok) return { passt: false, details: p.details, jetzt: [], spaeter: null };
+  }
+  return plane(r, ctx, { abSchritt: wartend.abSchritt });
+}
+
+/** Probelauf über mehrere Fälle, ohne etwas zu tun. */
+export function probelauf(r, faelle = [], opts = {}) {
+  return faelle.map((ctx) => {
+    const p = plane(r, ctx);
+    return {
+      objekt: ctx.bestellung ? `Bestellung ${ctx.bestellung.nummer}` : ctx.rechnung ? `Rechnung ${ctx.rechnung.nummer}` : ctx.kunde ? `Kunde ${ctx.kunde.firma || ctx.kunde.nachname}` : "",
+      passt: p.passt,
+      details: p.details,
+      wuerde: p.jetzt.map((s) => SCHRITTE[s.typ]?.satz(s, opts.vorlagen) || s.typ),
+      danach: p.spaeter ? `ab ${p.spaeter.faelligAm.slice(0, 10).split("-").reverse().join(".")} weiter` : "",
+    };
+  });
+}
+
+// --------------------------------------------------------------- Rezepte ---
+// Fertige Regeln zum Einschalten. vorlageId verweist auf STANDARD_VORLAGEN.
+export const STANDARD_VORLAGEN = [
+  { id: "v-rechnung", name: "Rechnung an Kunden", betreff: "Ihre Rechnung {Beleg.Nummer} zu Bestellung {Bestellung.Nummer}",
+    text: "{Kunde.AnredeFoermlich},\n\nvielen Dank für Ihre Bestellung {Bestellung.Nummer} bei {Firma.Name}. Im Anhang finden Sie Ihre Rechnung {Beleg.Nummer}.\n\n{wenn Betrag.Offen}Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.{sonst}Der Betrag ist bereits bezahlt.{/wenn}\n\nViele Grüße\n{Firma.Name}", anhang: "beleg" },
+  { id: "v-gutschrift", name: "Gutschrift an Kunden", betreff: "Ihre Gutschrift {Beleg.Nummer}",
+    text: "{Kunde.AnredeFoermlich},\n\nwir haben Ihnen {Betrag.Brutto} erstattet. Die Gutschrift {Beleg.Nummer} zu Rechnung {Beleg.Bezugsnummer} finden Sie im Anhang.\n\nViele Grüße\n{Firma.Name}", anhang: "beleg" },
+  { id: "v-erinnerung", name: "Zahlungserinnerung", betreff: "Zahlungserinnerung zu Rechnung {Beleg.Nummer}",
+    text: "{Kunde.AnredeFoermlich},\n\nsicher ist es Ihnen entgangen: Die Rechnung {Beleg.Nummer} vom {Beleg.Datum} über {Betrag.Offen} ist seit {Zahlung.Faellig} fällig. Bitte überweisen Sie den Betrag bis {Heute+7T}.\n\nFalls Sie bereits gezahlt haben, betrachten Sie diese E-Mail bitte als gegenstandslos.\n\nViele Grüße\n{Firma.Name}", anhang: "beleg" },
+  { id: "v-buchhaltung", name: "Kopie an Buchhaltung", betreff: "{Beleg.Art} {Beleg.Nummer} – {Kunde.FirmaOderName}", text: "Automatisch erstellt von iou.fm.", anhang: "beleg" },
+];
+
+export const REZEPTE = [
+  { id: "shopify-rechnung-sofort", titel: "Shopify-Bestellung: Rechnung sofort mailen", text: "Jede neue Bestellung bekommt sofort eine Rechnung per E-Mail.",
+    regel: { name: "Rechnung sofort mailen", ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [{ feld: "kunde.email", op: "ja" }] },
+      schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlageId: "v-rechnung" }] } },
+  { id: "shopify-rechnung-bezahlt", titel: "Shopify-Bestellung: Rechnung erst nach Zahlung", text: "Die Rechnung geht raus, sobald die Bestellung bezahlt ist (z. B. bei Vorkasse).",
+    regel: { name: "Rechnung nach Zahlung", ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: { modus: "alle", liste: [{ feld: "rechnung.vorhanden", op: "nein" }] },
+      schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlageId: "v-rechnung" }] } },
+  { id: "b2b-xrechnung", titel: "Firmen und Behörden bekommen E-Rechnung", text: "Kunden mit Leitweg-ID bekommen XRechnung, andere Firmen ZUGFeRD, Privatkunden ein PDF.",
+    regel: { name: "E-Rechnung für Firmen", ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [{ feld: "geschaeftsart", op: "istEinesVon", wert: "b2b" }] },
+      schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlageId: "v-rechnung" }] } },
+  { id: "erstattung-gutschrift", titel: "Erstattung in Shopify: Gutschrift mailen", text: "Wenn du in Shopify Geld erstattest, entsteht automatisch eine Gutschrift.",
+    regel: { name: "Gutschrift bei Erstattung", ausloeser: { typ: "bestellung.erstattet" }, bedingungen: { modus: "alle", liste: [{ feld: "rechnung.vorhanden", op: "ja" }] },
+      schritte: [{ typ: "beleg.erstellen", art: "gutschrift", format: "auto" }, { typ: "mail.kunde", vorlageId: "v-gutschrift" }] } },
+  { id: "zahlungserinnerung", titel: "Zahlungserinnerung nach 7 Tagen", text: "7 Tage nach Fälligkeit geht eine freundliche Erinnerung raus, 14 Tage später die 1. Mahnung, falls immer noch offen.",
+    regel: { name: "Zahlungserinnerung", ausloeser: { typ: "rechnung.ueberfaellig", tage: 7 }, bedingungen: { modus: "alle", liste: [{ feld: "rechnung.offen", op: "ja" }, { feld: "rechnung.mahnstufe", op: "gleich", wert: 0 }] },
+      schritte: [{ typ: "mahnung" }, { typ: "warten", tage: 14, nurWenn: { modus: "alle", liste: [{ feld: "rechnung.offen", op: "ja" }] } }, { typ: "mahnung" }] } },
+  { id: "kopie-buchhaltung", titel: "Jede Rechnung an die Buchhaltung", text: "Jede neue Rechnung geht zusätzlich an eine Adresse deiner Wahl, z. B. die DATEV-Belegadresse.",
+    regel: { name: "Kopie an Buchhaltung", ausloeser: { typ: "rechnung.erstellt" }, bedingungen: { modus: "alle", liste: [] },
+      schritte: [{ typ: "mail.adresse", vorlageId: "v-buchhaltung", an: "" }] } },
+];
+
+/** Rezept → neue Regel (aus). */
+export function regelAusRezept(rezeptId, { id = `r-${rezeptId}-${Date.now().toString(36)}` } = {}) {
+  const z = REZEPTE.find((x) => x.id === rezeptId);
+  if (!z) throw new Error("Unbekanntes Rezept.");
+  return { id, rezept: z.id, aktiv: false, ...JSON.parse(JSON.stringify(z.regel)), createdAt: Date.now(), updatedAt: Date.now() };
+}

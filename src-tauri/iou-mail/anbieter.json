@@ -1,0 +1,33 @@
+{
+  "_hinweis": "Gemeinsame Anbieter-Tabelle für die SMTP-Erkennung (Rust: src/erkennen.rs per include_str!, Node: per JSON.parse). Reihenfolge = Probierreihenfolge. sicherheit: ssl | starttls.",
+  "domains": {
+    "ionos.de|ionos.com|1und1.de|online.de|onlinehome.de|einsundeins.de": [["smtp.ionos.de", 465, "ssl"], ["smtp.ionos.de", 587, "starttls"]],
+    "gmx.de|gmx.net|gmx.at|gmx.ch|gmx.com": [["mail.gmx.net", 465, "ssl"], ["mail.gmx.net", 587, "starttls"]],
+    "web.de": [["smtp.web.de", 587, "starttls"], ["smtp.web.de", 465, "ssl"]],
+    "t-online.de|magenta.de": [["securesmtp.t-online.de", 465, "ssl"], ["securesmtp.t-online.de", 587, "starttls"]],
+    "gmail.com|googlemail.com": [["smtp.gmail.com", 465, "ssl"], ["smtp.gmail.com", 587, "starttls"]],
+    "outlook.com|outlook.de|hotmail.com|hotmail.de|live.com|live.de|msn.com": [["smtp-mail.outlook.com", 587, "starttls"]],
+    "icloud.com|me.com|mac.com": [["smtp.mail.me.com", 587, "starttls"]],
+    "posteo.de|posteo.net": [["posteo.de", 465, "ssl"], ["posteo.de", 587, "starttls"]],
+    "mailbox.org": [["smtp.mailbox.org", 465, "ssl"], ["smtp.mailbox.org", 587, "starttls"]],
+    "freenet.de": [["mx.freenet.de", 465, "ssl"], ["mx.freenet.de", 587, "starttls"]],
+    "yahoo.com|yahoo.de": [["smtp.mail.yahoo.com", 465, "ssl"]],
+    "zoho.eu|zohomail.eu": [["smtp.zoho.eu", 465, "ssl"]],
+    "zoho.com": [["smtp.zoho.com", 465, "ssl"]],
+    "strato.de": [["smtp.strato.de", 465, "ssl"], ["smtp.strato.de", 587, "starttls"]]
+  },
+  "_mx_hinweis": "Schlüssel = Endungen des MX-Hosts (mit führendem Punkt) oder exakter Host. Host \"$MX\" = der MX-Host selbst (all-inkl).",
+  "mx": [
+    [".ionos.de|.kundenserver.de|.ionos.com|.1and1.com", [["smtp.ionos.de", 465, "ssl"], ["smtp.ionos.de", 587, "starttls"]]],
+    [".rzone.de|.strato.de", [["smtp.strato.de", 465, "ssl"], ["smtp.strato.de", 587, "starttls"]]],
+    [".google.com|.googlemail.com|smtp.google.com", [["smtp.gmail.com", 465, "ssl"], ["smtp.gmail.com", 587, "starttls"]]],
+    [".mail.protection.outlook.com|.outlook.com", [["smtp.office365.com", 587, "starttls"]]],
+    [".kasserver.com", [["$MX", 465, "ssl"], ["$MX", 587, "starttls"]]],
+    [".your-server.de", [["mail.your-server.de", 465, "ssl"], ["mail.your-server.de", 587, "starttls"]]],
+    [".mailbox.org", [["smtp.mailbox.org", 465, "ssl"]]],
+    [".zoho.eu", [["smtp.zoho.eu", 465, "ssl"]]],
+    [".zoho.com", [["smtp.zoho.com", 465, "ssl"]]],
+    [".icloud.com", [["smtp.mail.me.com", 587, "starttls"]]],
+    [".t-online.de", [["securesmtp.t-online.de", 465, "ssl"]]]
+  ]
+}

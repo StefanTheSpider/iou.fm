@@ -11,6 +11,7 @@
 
 import { HUB_URL } from "../config.js";
 import { bioStore, bioUnlockSecret, bioDisable } from "./biometric.js";
+import { KREISLAUF_SHARED_KEYS, mergeKreislauf } from "./kreislauf/merge.js";
 export { bioAvailable, bioEnabledUser, bioDisable } from "./biometric.js";
 
 const SESSION_KEY = "iou_session_v3";
@@ -90,7 +91,11 @@ export async function syncDecryptRaw(session, blob) {
 }
 
 // --- Daten-Split (Löhne bleiben lokal) ---------------------------------------
-const SHARED_KEYS = ["accounts", "suppliers", "refunds", "invoices", "creditors", "shopify", "branding", "config", "invoiceMailSeen", "deletedIds", "belegeArchive"];
+// Kreislauf-Daten (Firma, Kunden, Artikel, Belege, Layouts, Zuordnungen …) syncen ebenfalls E2E;
+// große Dateien liegen nur als Verweis drin (Blob-Speicher, src/lib/blobs.js).
+const SHARED_KEYS = ["accounts", "suppliers", "refunds", "invoices", "creditors", "shopify", "branding", "config", "invoiceMailSeen", "datevSentIds", "deletedIds", "belegeArchive", ...KREISLAUF_SHARED_KEYS];
+// `mailKonto` (eigenes Postfach inkl. Passwort, für den DATEV-Versand) ist bewusst NICHT geteilt:
+// es bleibt auf dem Gerät, wie die EBICS-Schlüssel.
 export function sharedSubset(data) {
   const out = {};
   for (const k of SHARED_KEYS) out[k] = data[k];
@@ -141,6 +146,7 @@ export function mergeShared(localData, shared) {
     // Revisionssicheres Belege-Archiv: nur VEREINIGEN, nie verkleinern (append-only) –
     // einmal archivierte Belege bleiben dauerhaft erhalten.
     belegeArchive: { ...(localData.belegeArchive || {}), ...(shared.belegeArchive || {}) },
+    ...mergeKreislauf(localData, shared, alive),
     shopify: shared.shopify ?? localData.shopify,
     branding: shared.branding ?? localData.branding,
     config: { ...(localData.config || {}), ...(shared.config || {}) },
@@ -149,6 +155,8 @@ export function mergeShared(localData, shared) {
     // Schon eingelesene Beleg-IDs nur VEREINIGEN, nie verkleinern – sonst werden per
     // E-Mail eingegangene (und teils längst bezahlte) Rechnungen nach Sync/Neustart erneut importiert.
     invoiceMailSeen: Array.from(new Set([...(localData.invoiceMailSeen || []), ...(shared.invoiceMailSeen || [])])).slice(-5000),
+    // An DATEV weitergeleitete Eingangs-Belege: nur vereinigen → kein Gerät sendet doppelt.
+    datevSentIds: Array.from(new Set([...(localData.datevSentIds || []), ...(shared.datevSentIds || [])])).slice(-5000),
   };
 }
 

@@ -1,0 +1,13 @@
+[package]
+name = "iou-mail"
+version = "0.1.0"
+edition = "2021"
+description = "Belegversand über das eigene Postfach (SMTP) inkl. automatischer Server-Erkennung – ohne Tauri-Abhängigkeit."
+
+[dependencies]
+# Blockierender SMTP-Client mit rustls (keine System-OpenSSL nötig, läuft auf macOS/Windows gleich).
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls-tls"] }
+# Für die Server-Erkennung (Thunderbird-Autoconfig, DNS-over-HTTPS für MX).
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

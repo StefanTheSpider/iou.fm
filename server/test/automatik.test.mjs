@@ -1,0 +1,148 @@
+// Automatik auf dem Hub: SMTP-Client, Regel-Ausführung (Shopify-Bestellung → Rechnung → Mail),
+// Doppelschutz, Gutschrift, Warten, Freigabe, Test-E-Mail, Webhook-Signatur.
+import net from "node:net";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+
+let pass = 0, fail = 0;
+const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
+
+// --- Fake-SMTP-Server ---------------------------------------------------------------
+const smtpPost = [];
+const fakeSmtp = net.createServer((sock) => {
+  const sitzung = { befehle: [], daten: "" };
+  let imData = false, puffer = "";
+  sock.write("220 fake ESMTP\r\n");
+  sock.on("data", (d) => {
+    puffer += d.toString("utf8");
+    while (true) {
+      if (imData) {
+        const i = puffer.indexOf("\r\n.\r\n");
+        if (i < 0) return;
+        sitzung.daten = puffer.slice(0, i); puffer = puffer.slice(i + 5); imData = false;
+        smtpPost.push(sitzung); sock.write("250 OK queued\r\n"); continue;
+      }
+      const i = puffer.indexOf("\r\n"); if (i < 0) return;
+      const z = puffer.slice(0, i); puffer = puffer.slice(i + 2);
+      sitzung.befehle.push(z);
+      if (/^EHLO/i.test(z)) sock.write("250-fake\r\n250-AUTH PLAIN LOGIN\r\n250 SIZE 10000000\r\n");
+      else if (/^AUTH PLAIN/i.test(z)) sock.write(Buffer.from(z.slice(11), "base64").toString().endsWith("\0richtig") ? "235 ok\r\n" : "535 5.7.8 Authentication failed\r\n");
+      else if (/^MAIL FROM|^RCPT TO/i.test(z)) sock.write("250 ok\r\n");
+      else if (/^DATA/i.test(z)) { imData = true; sock.write("354 go\r\n"); }
+      else if (/^QUIT/i.test(z)) { sock.write("221 bye\r\n"); sock.end(); }
+      else sock.write("500 ?\r\n");
+    }
+  });
+});
+await new Promise((r) => fakeSmtp.listen(4625, "127.0.0.1", r));
+const konto = { email: "rechnung@falcon.example", passwort: "richtig", host: "127.0.0.1", port: 4625, sicherheit: "keine", name: "Falcon Merch" };
+
+const { sendeSmtp, pruefeSmtp } = await import("../smtp.mjs");
+await sendeSmtp(konto, { an: ["kundin@example.com"], bcc: ["archiv@falcon.example"], betreff: "Ihre Rechnung Nr. 1 – Größe", text: "Hallo\n.Punkt am Zeilenanfang", anhaenge: [{ dateiname: "Rechnung RE-1.pdf", bytes: Buffer.from("%PDF-1.7 test") }] }, { unsicherFuerTests: true });
+const m0 = smtpPost.at(-1);
+ok(m0.befehle.includes("MAIL FROM:<rechnung@falcon.example>"), "Umschlag-Absender ist die Postfach-Adresse (wichtig für DATEV)");
+ok(m0.befehle.includes("RCPT TO:<kundin@example.com>") && m0.befehle.includes("RCPT TO:<archiv@falcon.example>"), "Empfänger und Blindkopie im Umschlag");
+ok(!/archiv@falcon/.test(m0.daten.split("\r\n\r\n")[0]), "Blindkopie steht nicht im Mail-Kopf");
+ok(/Subject: =\?UTF-8\?B\?/.test(m0.daten) && /filename="Rechnung RE-1.pdf"/.test(m0.daten), "Betreff UTF-8-kodiert, PDF als Anhang");
+ok(/\r\n\.\./.test(m0.daten) || !/\r\n\.Punkt/.test(m0.daten), "Punkt am Zeilenanfang wird verdoppelt (Dot-Stuffing)");
+let e1 = null; try { await pruefeSmtp({ ...konto, passwort: "falsch" }, { unsicherFuerTests: true }); } catch (e) { e1 = e; }
+ok(e1?.art === "anmeldung", "falsches Passwort → Fehlerart „anmeldung“");
+let e2 = null; try { await pruefeSmtp(konto); } catch (e) { e2 = e; }
+ok(e2?.art === "eingabe", "unverschlüsselte Verbindung wird im Normalbetrieb abgelehnt");
+let e3 = null; try { await pruefeSmtp({ ...konto, port: 4999, sicherheit: "ssl" }, { timeoutMs: 3000 }); } catch (e) { e3 = e; }
+ok(e3?.art === "verbindung", "nicht erreichbarer Server → „verbindung“ (z. B. Railway ohne Pro-Plan)");
+
+// --- Regel-Ausführung ohne HTTP -----------------------------------------------------
+const { verarbeite, neueEreignisse, takt } = await import("../automatik.mjs");
+const { regelAusRezept, STANDARD_VORLAGEN } = await import("../../src/lib/kreislauf/regeln.js");
+const { beispielBestellung } = await import("../../src/lib/kreislauf/shopifyBeleg.js");
+const firma = { name: "Falcon Merch GmbH", strasse: "Hafenstr. 1", plz: "20457", ort: "Hamburg", land: "DE", ustId: "DE123456789", telefon: "040 1", email: "info@falcon.example", bank: { iban: "DE02120300000000202051" } };
+const an = (id, extra = {}) => ({ ...regelAusRezept(id), aktiv: true, ...extra });
+const regeln = [an("shopify-rechnung-sofort"), an("erstattung-gutschrift"), { ...an("kopie-buchhaltung"), schritte: [{ typ: "mail.adresse", vorlageId: "v-buchhaltung", an: "belege@datev.example" }] }];
+const st = { v: 1, aktiv: true, paket: { firma, regeln, vorlagen: [], kunden: [], mailKonto: konto, numberSeries: [] }, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {} };
+let zaehler = 0; const mails = [];
+const deps = { jetzt: new Date("2026-11-30T12:00:00Z"), naechsteNummer: async () => ++zaehler, renderPdf: async () => new Uint8Array(Buffer.from("%PDF-1.7 fake")), sendeMail: async (k, n) => { mails.push(n); return { weg: "smtp" }; } };
+const b = beispielBestellung();
+for (const ev of neueEreignisse(st, b)) await verarbeite(st, ev, b, deps);
+const re = st.belege[b.id]?.rechnung;
+ok(re?.nummer === "RE-2026-00001" && re.status === "festgeschrieben", "neue Bestellung → Rechnung RE-2026-00001 festgeschrieben");
+ok(mails[0]?.an[0] === "kundin@example.com" && /RE-2026-00001\.pdf$/.test(mails[0].anhaenge[0]?.dateiname || ""), "Rechnung per Mail mit PDF an die Kundin: " + mails[0]?.anhaenge[0]?.dateiname);
+ok(mails[0].betreff === "Ihre Rechnung RE-2026-00001 zu Bestellung 1001", "Betreff mit Platzhaltern: " + mails[0].betreff);
+ok(mails[1]?.an[0] === "belege@datev.example", "Folge-Regel „Rechnung erstellt“: Kopie an die Buchhaltung");
+ok(st.eingang.some((e) => e.art === "beleg" && e.pdf) && st.eingang.some((e) => e.art === "kunde"), "Beleg (mit PDF) und neuer Kunde liegen zum Übernehmen bereit");
+const vorher = mails.length;
+for (const ev of neueEreignisse(st, b)) await verarbeite(st, ev, b, deps);
+await verarbeite(st, { typ: "bestellung.neu" }, b, deps);
+ok(mails.length === vorher && zaehler === 1, "Webhook doppelt → keine zweite Rechnung, keine zweite Mail");
+// Erstattung → Gutschrift
+const b2 = { ...b, zahlstatus: "partially_refunded", erstattungen: [{ id: "r1", am: "2026-12-01", summeCent: 2495, positionen: [{ positionId: "1", menge: 1, nettoCent: 2097, steuerCent: 398 }] }] };
+for (const ev of neueEreignisse(st, b2)) await verarbeite(st, ev, b2, deps);
+ok(st.belege[b.id].gutschriften[0]?.nummer === "GS-2026-0002" && mails.at(-1).betreff.startsWith("Ihre Gutschrift GS-2026-0002"), "Erstattung → Gutschrift GS-2026-0002 per Mail");
+ok(st.protokoll.every((p) => !/kundin@|Muster/.test(JSON.stringify(p.objekt))), "Protokoll-Objekte ohne Kundendaten");
+// Fehler beim Versand → Protokoll „fehler“, Folge-Schritte nicht
+const st2 = JSON.parse(JSON.stringify({ ...st, belege: {}, erledigt: {}, gesehen: {}, eingang: [], protokoll: [] }));
+await verarbeite(st2, { typ: "bestellung.neu" }, { ...b, id: "999", nummer: "1999" }, { ...deps, sendeMail: async () => { throw new Error("Anmeldung am Postfach fehlgeschlagen."); } });
+ok(st2.protokoll.some((p) => p.ergebnis === "fehler" && /Anmeldung/.test(p.text)), "Versandfehler landet verständlich im Protokoll");
+// Warten
+const st3 = { ...JSON.parse(JSON.stringify(st2)), paket: { ...st.paket, regeln: [{ id: "w", name: "Danke", aktiv: true, ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [] }, schritte: [{ typ: "warten", tage: 3 }, { typ: "tag.hinzu", tag: "nachgefasst" }] }] }, warteschlange: [], erledigt: {}, protokoll: [] };
+await verarbeite(st3, { typ: "bestellung.neu" }, b, deps);
+ok(st3.warteschlange.length === 1 && st3.warteschlange[0].faelligAm.startsWith("2026-12-03"), "Warten: Schritt für in 3 Tagen eingeplant");
+await takt(st3, { ...deps, jetzt: new Date("2026-12-02T12:00:00Z") }, { holeBestellung: async () => b });
+ok(!(st3.markierungen[b.id] || []).length, "vor Ablauf passiert nichts");
+await takt(st3, { ...deps, jetzt: new Date("2026-12-04T12:00:00Z") }, { holeBestellung: async () => b });
+ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.length, "nach Ablauf: Tag gesetzt, Warteschlange leer");
+
+// --- HTTP: Freigabe, Status, Test-E-Mail, Webhook ---------------------------------
+const PORT = 4626, BASE = `http://127.0.0.1:${PORT}`;
+process.env.PORT = String(PORT);
+process.env.DATA_DIR = await fs.mkdtemp(path.join(os.tmpdir(), "hub-auto-"));
+process.env.AUTOMATIK_SMTP_TEST_UNSICHER = "1";
+process.env.AUTOMATIK_AUS = "1";
+process.env.SHOPIFY_API_SECRET = "geheim";
+process.env.HUB_SECRET = crypto.randomBytes(32).toString("hex");
+const { server } = await import("../index.mjs");
+await new Promise((r) => setTimeout(r, 150));
+const salt = crypto.randomBytes(16).toString("base64");
+let r = await fetch(`${BASE}/api/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "auto", salt, authHash: "a".repeat(64), wrappedDek: { iv: "iv", data: "w" }, company: "Falcon" }) });
+const { tenantId, accessKey } = await r.json();
+const H = { Authorization: `Bearer ${accessKey}`, "Content-Type": "application/json" };
+const T = `${BASE}/api/tenants/${tenantId}/automatik`;
+r = await fetch(T, { headers: H }); ok(r.status === 200 && (await r.json()).aktiv === false, "Automatik ist anfangs aus");
+r = await fetch(`${T}/paket`, { method: "PUT", headers: H, body: JSON.stringify({ paket: { regeln: [] } }) });
+ok(r.status === 400 && (await r.json()).error === "zustimmung_fehlt", "ohne ausdrückliche Zustimmung kein Hochladen");
+r = await fetch(`${T}/paket`, { method: "PUT", headers: H, body: JSON.stringify({ zustimmung: true, paket: { firma, regeln, mailKonto: konto } }) });
+ok(r.status === 200, "Paket mit Zustimmung gespeichert");
+const roh = await fs.readFile(path.join(process.env.DATA_DIR, "automatik", `${tenantId}.json`), "utf8");
+ok(!roh.includes("richtig") && !roh.includes("Hafenstr"), "auf der Platte verschlüsselt (kein Passwort, keine Adresse im Klartext)");
+r = await fetch(T, { headers: H }); let s = await r.json();
+ok(s.aktiv && s.regeln === 3 && s.postfach?.email === konto.email && !JSON.stringify(s).includes("richtig"), "Status zeigt Postfach ohne Passwort");
+r = await fetch(`${T}/paket`, { method: "PUT", headers: H, body: JSON.stringify({ zustimmung: true, paket: { firma, regeln, mailKonto: { ...konto, passwort: "" } } }) });
+r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlageId: "v-rechnung", an: "fremd@example.com" }) });
+ok(r.status === 400, "Test-E-Mail an fremde Adresse wird abgelehnt");
+const n0 = smtpPost.length;
+r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlage: { betreff: "Rechnung {Beleg.Nummer} für {Kunde.Name}", text: "Hallo {Kunde.Vorname}", anhang: "beleg" } }) });
+s = await r.json();
+const tm = smtpPost.at(-1);
+ok(r.status === 200 && s.ok && smtpPost.length === n0 + 1 && tm.befehle.includes("RCPT TO:<info@falcon.example>"), "Test-E-Mail an die eigene Firmenadresse über das Postfach (Passwort blieb erhalten)");
+const betreffZeile = /Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(tm.daten);
+ok(betreffZeile && Buffer.from(betreffZeile[1], "base64").toString() === "[TEST] Rechnung TEST-0001 für Anna Muster", "Betreff mit [TEST] und Testnummer, Musterdaten eingesetzt");
+r = await fetch(`${BASE}/api/tenants/${tenantId}/counters`, { headers: H }); const cnt = await r.json();
+ok(!Object.keys(cnt.series || {}).length, "Test-E-Mail zieht keine echte Rechnungsnummer");
+r = await fetch(`${T}/postfach-pruefen`, { method: "POST", headers: H, body: JSON.stringify({ konto: { ...konto, passwort: "falsch" } }) });
+s = await r.json(); ok(s.ok === false && s.art === "anmeldung", "Postfach prüfen meldet falsches Passwort");
+r = await fetch(`${T}/probelauf`, { method: "POST", headers: H, body: JSON.stringify({ regel: regeln[0] }) });
+s = await r.json();
+ok(r.status === 200 && s.musterdaten && s.ergebnisse[0].passt && s.ergebnisse[0].wuerde.length === 2, "Probelauf ohne Shopify: mit Musterbestellung, zeigt 2 Schritte");
+r = await fetch(`${BASE}/api/shopify/webhook`, { method: "POST", headers: { "X-Shopify-Hmac-Sha256": "AAAA", "X-Shopify-Shop-Domain": "x.myshopify.com" }, body: "{}" });
+ok(r.status === 401, "Webhook mit falscher Signatur → 401");
+const wb = JSON.stringify({ id: 1 });
+r = await fetch(`${BASE}/api/shopify/webhook`, { method: "POST", headers: { "X-Shopify-Hmac-Sha256": crypto.createHmac("sha256", "geheim").update(wb).digest("base64"), "X-Shopify-Shop-Domain": "unbekannt.myshopify.com" }, body: wb });
+ok(r.status === 200, "Webhook mit richtiger Signatur → 200 (unbekannter Shop wird still ignoriert)");
+r = await fetch(T, { method: "DELETE", headers: H });
+r = await fetch(T, { headers: H }); ok((await r.json()).aktiv === false, "Ausschalten löscht alles auf dem Hub");
+
+server.close(); fakeSmtp.close();
+console.log(`\nAutomatik-Tests: ${pass} ok, ${fail} fehlgeschlagen`);
+process.exit(fail ? 1 : 0);

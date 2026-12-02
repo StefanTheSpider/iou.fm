@@ -146,6 +146,10 @@ function ModuleConfig({ data, updateData }) {
   const toggleZahlung = (on) => updateData((d) => ({
     ...d, config: { ...(d.config || {}), modules: { ...((d.config || {}).modules || {}), rechnungZahlung: on } },
   }));
+  const kreislauf = !!data.config?.modules?.kreislauf;
+  const toggleKreislauf = (on) => updateData((d) => ({
+    ...d, config: { ...(d.config || {}), modules: { ...((d.config || {}).modules || {}), kreislauf: on } },
+  }));
   const setIopt = (k, v) => updateData((d) => ({
     ...d, config: { ...(d.config || {}), invoiceOpts: { ...((d.config || {}).invoiceOpts || {}), [k]: v } },
   }));
@@ -166,6 +170,10 @@ function ModuleConfig({ data, updateData }) {
       <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
         <input type="checkbox" checked={rechnungZahlung} onChange={(e) => toggleZahlung(e.target.checked)} />
         <span><strong>Rechnungen (Zahlungen)</strong> aktivieren – Rechnungs-PDFs einlesen (E-Rechnung/Mustererkennung + Lieferanten-Gedächtnis) und als SEPA-Datei auszahlen.</span>
+      </label>
+      <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+        <input type="checkbox" checked={kreislauf} onChange={(e) => toggleKreislauf(e.target.checked)} />
+        <span><strong>Angebote &amp; Rechnungen schreiben</strong> aktivieren – Kunden, Leistungen, Angebote, Rechnungen als E-Rechnung (XRechnung/ZUGFeRD) und Zahlungsabgleich mit dem Kontoauszug.</span>
       </label>
       {rechnungZahlung && (
         <div style={{ margin: "8px 0 0 30px", display: "flex", flexDirection: "column", gap: 6 }}>

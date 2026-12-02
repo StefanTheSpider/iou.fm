@@ -4,6 +4,8 @@ import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { parseInvoice } from "./invoiceParse.js";
 import { cleanIban, validateIban } from "./iban.js";
+import { parseEInvoice } from "./einvoice/parse.js";
+import { validateParsedEInvoice, validationLabel } from "./einvoiceValidate.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -60,8 +62,26 @@ function rootChildId(doc) {
   for (const el of Array.from(root.children || [])) if (el.localName === "ID" && (el.textContent || "").trim()) return el.textContent.trim();
   return "";
 }
+// Vollständig nach EN 16931 lesen und prüfen (src/lib/einvoice/parse.js). Liefert die
+// Zahlungsdaten wie bisher PLUS `einvoice` (alle Felder) und `validation` (Prüfergebnis).
+// Das Original-XML wird unverändert mitgegeben (`xml`) – es ist das steuerliche Original.
+function parseEInvoiceFull(xmlStr) {
+  const p = parseEInvoice(xmlStr);
+  const validation = validateParsedEInvoice(p);
+  validation.label = validationLabel(validation);
+  const iban = p.payment.iban && validateIban(cleanIban(p.payment.iban)).ok ? cleanIban(p.payment.iban) : "";
+  const amountCents = p.totals.dueCent ?? p.totals.grandCent ?? 0;
+  const skonto = p.payment.skonto?.[0];
+  return { source: "e-rechnung", iban, ibans: iban ? [iban] : [], noIban: !iban, paidHint: false,
+    bic: p.payment.bic || "", amountCents: amountCents > 0 ? amountCents : 0, dueDate: p.payment.dueDate || "",
+    invoiceNumber: p.invoiceNumber, creditorName: p.seller.name, hasText: true,
+    skontoPct: skonto ? String(skonto.prozent).replace(".", ",") : "",
+    einvoice: p, validation, xml: xmlStr };
+}
+
 // Unterstützt ZUGFeRD/Factur-X (CII) UND XRechnung (UBL).
 function parseEInvoiceXml(xmlStr) {
+  try { return parseEInvoiceFull(xmlStr); } catch { /* unbekannte Variante → einfacher Leser unten */ }
   let doc;
   try { doc = new DOMParser().parseFromString(xmlStr, "application/xml"); } catch { return null; }
   if (!doc || doc.getElementsByTagName("parsererror").length) return null;
