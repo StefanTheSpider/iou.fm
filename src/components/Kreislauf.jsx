@@ -107,7 +107,8 @@ function Firma({ data, updateData, canPay }) {
           const errs = validateMuster(s.muster, s.reset);
           return (
             <div key={s.id} className="row" style={{ alignItems: "flex-end" }}>
-              <label className="field"><span>{ARTEN[s.art]?.label || s.art}{s.id === "rechnung" ? " (auch Storno)" : ""}</span>
+              {s.zusatz && <label className="field" style={{ maxWidth: 200 }}><span>Name</span><input value={s.name || ""} placeholder="z. B. Reisen" onChange={(e) => setSerie(s.id, { name: e.target.value })} disabled={!canPay} /></label>}
+              <label className="field"><span>{s.zusatz ? "Weiterer Rechnungskreis" : ARTEN[s.art]?.label || s.art}{s.id === "rechnung" ? " (auch Storno)" : ""}</span>
                 <input value={s.muster} onChange={(e) => setSerie(s.id, { muster: e.target.value })} disabled={!canPay} /></label>
               <label className="field"><span>Neu beginnen</span>
                 <select value={s.reset || ""} onChange={(e) => setSerie(s.id, { reset: e.target.value })} disabled={!canPay}>
@@ -119,6 +120,12 @@ function Firma({ data, updateData, canPay }) {
             </div>
           );
         })}
+        {canPay && <button className="btn ghost small" onClick={() => updateData((d) => {
+          const cur = d.numberSeries?.length ? d.numberSeries : DEFAULT_SERIES;
+          const n = cur.filter((x) => x.zusatz).length + 2;
+          return { ...d, numberSeries: [...cur, { id: `rechnung-${Date.now().toString(36)}`, art: "rechnung", zusatz: true, name: `Rechnungen ${n}`, muster: `R${n}-{JJJJ}-{Zähler:5}`, reset: "jaehrlich", updatedAt: Date.now() }] };
+        })}>+ Weiteren Rechnungs-Nummernkreis anlegen</button>}
+        {series.some((x) => x.zusatz) && <p className="note">Weitere Nummernkreise wählst du in der Automatik im Schritt „Beleg erstellen“, z. B. eigene Nummern für Reisen und für Tickets. Die Muster müssen sich unterscheiden, damit jede Nummer eindeutig bleibt.</p>}
       </div>
     </>
   );

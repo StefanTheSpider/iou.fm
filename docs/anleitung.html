@@ -65,6 +65,8 @@
     <a href="#erstattung">4 · Kunden Geld zurückzahlen</a>
     <a href="#rechnungen">5 · Lieferantenrechnungen zahlen</a>
     <a href="#schreiben">5b · Angebote &amp; Rechnungen schreiben</a>
+    <a href="#regeln">5c · Automatik-Regeln verstehen</a>
+    <a href="#platzhalter">5d · Platzhalter richtig einsetzen</a>
     <a href="#shop">6 · Online-Shop verbinden</a>
     <a href="#rueck">7 · Rückbuchungen im Blick</a>
     <a href="#buchhalter">8 · Export für den Steuerberater</a>
@@ -155,6 +157,7 @@
   <ol>
   <li>Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".</li>
   <li>Nummernkreise prüfen. Vorgabe: <code>AN-{JJJJ}-{Zähler:4}</code> für Angebote, <code>RE-{JJJJ}-{Zähler:5}</code> für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.</li>
+  <li>Brauchst du getrennte Rechnungsnummern, z. B. für Reisen und für Tickets → klicke <strong>+ Weiteren Rechnungs-Nummernkreis anlegen</strong> und gib ihm einen Namen und ein eigenes Muster. Welche Rechnung welchen Kreis nutzt, legst du in der <strong>Automatik</strong> im Schritt <strong>Beleg erstellen</strong> fest.</li>
   </ol>
   <h3>Kunden und Leistungen anlegen</h3>
   <ul>
@@ -185,6 +188,7 @@
   <li><strong>Logo</strong> als PNG oder JPEG hochladen, Breite und Position wählen. Oder ein <strong>Briefpapier</strong> als PDF, PNG oder JPEG hochladen: Hat das PDF zwei Seiten, wird die zweite für die Folgeseiten genutzt. Mit Briefpapier entfallen Logo und Fußzeile, weil dein Briefpapier sie schon enthält.</li>
   <li>Spalten der Positionstabelle ein- oder ausblenden (z. B. Rabatt oder USt.-Satz), Linienart, Ränder, Falzmarken und Fußzeile einstellen.</li>
   <li>Unter <strong>Gilt für</strong> legst du fest, ob das Layout für alle Belege oder nur z. B. für Angebote gilt. <strong>Als Standard verwenden</strong> macht es zur Vorgabe.</li>
+  <li><strong>Feste Anhänge</strong>: Lade PDFs wie AGB, Widerrufsbelehrung oder den Sicherungsschein für Pauschalreisen hoch. Mit Haken bei <strong>mit E-Mail senden</strong> gehen sie bei jeder automatischen E-Mail mit einem Beleg in diesem Layout mit. So kannst du z. B. ein Layout „Reise“ mit Sicherungsschein und ein Layout „Tickets“ ohne anlegen.</li>
   </ol>
   <p>Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fensterumschlag passt. Pflichtangaben wie Steuernummer, Rechnungsdatum und Leistungszeitraum druckt die App immer mit. PDFs erzeugt nur die installierte App (Mac/Windows), nicht die Browser-Version.</p>
   <h3>Bankkonto verbinden (Bereich „Zahlungsabgleich", nur installierte App)</h3>
@@ -215,13 +219,19 @@
   <ol>
   <li>Ich möchte, dass jede Shopify-Bestellung automatisch eine Rechnung per E-Mail bekommt → öffne <strong>Angebote &amp; Rechnungen → Automatik</strong>. Lies den Kasten <strong>Bevor du einschaltest</strong>, setze den Haken und klicke <strong>Automatik einschalten</strong>. Ab dann arbeitet iou.fm auch, wenn die App geschlossen ist.</li>
   <li>Unter <strong>Fertige Abläufe zum Einschalten</strong> wählst du einen Ablauf, z. B. <strong>Shopify-Bestellung: Rechnung sofort mailen</strong> oder <strong>… erst nach Zahlung</strong>, und klickst <strong>Übernehmen und anpassen</strong>. Speichere ihn und setze in <strong>Meine Regeln</strong> den Haken davor. Erst dann läuft die Regel.</li>
-  <li>Jede Regel liest sich wie ein Satz: <strong>Wann</strong> (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, täglich um 8 Uhr), <strong>Nur wenn</strong> (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags) und <strong>Dann</strong> (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.</li>
-  <li><strong>Probelauf</strong>: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt.</li>
+  <li>Jede Regel liest sich wie ein Satz: <strong>Wann</strong> (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, neuer Kunde, Rechnung X Tage überfällig, täglich um 8 Uhr), <strong>Nur wenn</strong> (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags, Stückzahl, Versandkosten, teilweise bezahlt, Anzahl Bestellungen oder Umsatz des Kunden) und <strong>Dann</strong> (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Mahnung senden, Rechnungsnummer in Shopify speichern, andere Adresse benachrichtigen, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.</li>
+  <li><strong>Probelauf</strong>: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt. Bei Regeln für überfällige Rechnungen prüft der Probelauf deine offenen Rechnungen.</li>
+  <li><strong>Verschiedene Rechnungen für verschiedene Fälle</strong>: Im Schritt <strong>Beleg erstellen</strong> wählst du je Regel das Layout (z. B. „Reise noch nicht bezahlt“), die Sprache (Deutsch oder Englisch), das Zahlungsziel, den Nummernkreis und bei Bedarf die Steuer-Sonderregel (Reiseleistung § 25 oder Differenzbesteuerung § 25a; dann steht auf der Rechnung keine Umsatzsteuer, sondern der Pflichthinweis). Eine Regel „Vorkasse-Reisen“ kann so ein anderes Layout und andere Nummern bekommen als „Tickets bezahlt“.</li>
+  <li><strong>Reihenfolge</strong>: Die Regeln laufen von oben nach unten. Mit den Pfeilen in <strong>Meine Regeln</strong> änderst du die Reihenfolge. Hakst du in einer Regel <strong>danach keine weiteren Regeln ausführen</strong> an, laufen die Regeln darunter für dasselbe Ereignis nicht mehr, sobald diese greift. Unter <strong>Bemerkung</strong> notierst du, wofür die Regel da ist.</li>
+  <li><strong>Mahnungen automatisch</strong>: Übernimm den Ablauf <strong>Zahlungserinnerung nach 7 Tagen</strong>. Die Automatik nimmt die Stufen, Gebühren und Texte aus <strong>Mahnwesen → Mahnstufen einstellen</strong>, erstellt das Mahnschreiben als PDF und mailt es. Sie mahnt nur, wenn die App ihr in den letzten 3 Tagen den Zahlungsstand geschickt hat. Öffne iou.fm also regelmäßig und rufe die Kontoumsätze ab. Gemahnt wird nur zwischen 8 und 20 Uhr. Die Mahnung erscheint danach im <strong>Mahnwesen</strong> an der Rechnung.</li>
+  <li><strong>Rechnungsnummer in Shopify</strong>: Der Schritt speichert Rechnungsnummer und -datum an der Shopify-Bestellung (unter Metafelder). Dafür braucht iou.fm in Shopify das Recht „Bestellungen bearbeiten“. Fehlt es, steht im Protokoll, dass du Shopify neu verbinden sollst.</li>
+  <li><strong>Andere Adresse benachrichtigen</strong>: Meldet Bestellnummer, Rechnungsnummer und Beträge an eine Internetadresse, z. B. an Zapier oder dein eigenes System. Erlaubt sind nur https-Adressen.</li>
+  <li><strong>Exportieren und Importieren</strong>: Unter <strong>Meine Regeln</strong> speicherst du alle Regeln samt eigenen Vorlagen als Datei. Importierte Regeln sind zuerst ausgeschaltet.</li>
   <li><strong>Rechnungsformat</strong>: Bei <strong>passend zum Kunden</strong> bekommen Behörden mit Leitweg-ID eine XRechnung, Firmen eine ZUGFeRD-Rechnung und Privatkunden ein PDF. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.</li>
   <li><strong>E-Mail-Vorlagen</strong>: Unter <strong>E-Mail-Vorlagen → Bearbeiten &amp; testen</strong> änderst du Betreff und Text mit Platzhaltern wie <code>{Bestellung.Nummer}</code>. <strong>Test-E-Mail senden</strong> schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.</li>
   <li>Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.</li>
   <li><strong>Was ist passiert?</strong> zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".</li>
-  <li>Erstellte Rechnungen holt die App automatisch ab, sobald du sie öffnest. Sie erscheinen festgeschrieben in <strong>Angebote &amp; Rechnungen</strong> und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.</li>
+  <li>Erstellte Rechnungen und Mahnungen holt die App automatisch ab, sobald sie geöffnet ist, egal in welchem Bereich du bist. Sie erscheinen festgeschrieben in <strong>Angebote &amp; Rechnungen</strong> und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.</li>
   <li><strong>Ausschalten</strong> löscht alle Daten der Automatik auf dem Server sofort.</li>
   </ol>
   <blockquote>Ändern sich Firmendaten, Gestaltung oder Kunden, klicke in der Automatik auf <strong>Daten erneut an Server senden</strong>. Regeln und Vorlagen schickt die App bei jedem Speichern selbst.</blockquote>
@@ -235,7 +245,109 @@
   </ol>
   <blockquote>Der Bereich DATEV funktioniert erst, wenn die DATEV-Anbindung auf dem Server eingerichtet ist. Bis dahin steht dort „Noch nicht eingerichtet". Der DATEV-Buchungsstapel im <strong>Archiv</strong> geht weiterhin.</blockquote>
   <blockquote>Eingehende E-Rechnungen im Tab <strong>Rechnungen</strong> zeigen jetzt ein Prüfsiegel <strong>„EN 16931 ✓"</strong> oder die Zahl der Fehler. Fährst du mit der Maus darüber, siehst du die gefundenen Fehler.</blockquote>
-  <h3>Platzhalter</h3>
+  <h3 id="regeln">Regeln verstehen: der Leitfaden mit Beispielen</h3>
+  <p>Eine Regel ist ein Satz mit drei Teilen. Wenn du den Satz laut vorlesen kannst, stimmt die Regel.</p>
+  <p><strong>Hilfe direkt in der App:</strong> Unter <strong>Automatik</strong> klappst du <strong>So funktionieren Regeln</strong> auf, dort steht diese Anleitung in kurz. Im Regel-Editor erklärt unter Wann, Nur wenn und Dann jeweils ein 💡-Hinweis, was hier hineingehört.</p>
+  <blockquote><strong>Wenn</strong> eine Shopify-Bestellung bezahlt ist <strong>und</strong> die Zahlart Vorkasse ist: <strong>dann</strong> Rechnung im Layout „Reise bezahlt“ erstellen, dann E-Mail „Rechnung an Kunden“ senden.</blockquote>
+  <table class="ph"><thead><tr><th>Teil</th><th>Frage</th><th>Beispiele</th></tr></thead><tbody>
+  <tr><td><strong>Wann?</strong> (Auslöser)</td><td>Bei welchem Ereignis soll iou.fm nachsehen?</td><td>neue Bestellung, Bestellung bezahlt, versendet, storniert, Geld erstattet, neuer Kunde, Rechnung erstellt, Rechnung X Tage überfällig, Zeitplan, von Hand</td></tr>
+  <tr><td><strong>Nur wenn …</strong> (Bedingungen)</td><td>Für welche Fälle gilt die Regel? Leer lassen heißt: immer.</td><td>Zahlart ist Vorkasse, Lieferland ist nicht DE, Kunde ist Firmenkunde, Artikel enthält „Ticket“, Summe mindestens 500 €</td></tr>
+  <tr><td><strong>Dann …</strong> (Schritte)</td><td>Was soll der Reihe nach passieren?</td><td>Rechnung erstellen, E-Mail an Kunden, Mahnung senden, Tag setzen, warten</td></tr>
+  </tbody></table>
+  <p>Unter dem Editor steht immer der fertige Satz („So liest sich die Regel“). Lies ihn, bevor du speicherst. Er zeigt genau, was passieren wird.</p>
+  <h4>So legst du eine Regel an</h4>
+  <ol>
+  <li>Ich möchte eine neue Regel → öffne <strong>Angebote &amp; Rechnungen → Automatik</strong>. Nimm am besten einen <strong>fertigen Ablauf</strong> und klicke <strong>Übernehmen und anpassen</strong>. Für etwas ganz Eigenes klickst du <strong>+ Eigene Regel</strong>.</li>
+  <li>Gib der Regel einen Namen, den du in einem Jahr noch verstehst, z. B. „Vorkasse Reisen: Rechnung bei Zahlung“. In <strong>Bemerkung</strong> schreibst du, warum es sie gibt.</li>
+  <li>Wähle bei <strong>Wann?</strong> das Ereignis.</li>
+  <li>Füge bei <strong>Nur wenn …</strong> Bedingungen hinzu. Bei mehreren Bedingungen wählst du <strong>alle Punkte passen</strong> (und) oder <strong>mindestens ein Punkt passt</strong> (oder).</li>
+  <li>Füge bei <strong>Dann …</strong> die Schritte in der richtigen Reihenfolge hinzu. Erst <strong>Beleg erstellen</strong>, dann <strong>E-Mail an Kunden</strong>. Mit den Pfeilen verschiebst du Schritte.</li>
+  <li>Klicke <strong>Probelauf</strong>. Du siehst für echte Bestellungen bzw. offene Rechnungen „greift: ja/nein“ und warum. Dabei passiert nichts.</li>
+  <li>Klicke <strong>Speichern</strong> und setze in <strong>Meine Regeln</strong> den Haken davor. Erst dann läuft die Regel.</li>
+  </ol>
+  <h4>Welche Regel läuft zuerst? Welche hebt welche auf?</h4>
+  <ul>
+  <li><strong>Pro Ereignis werden alle passenden Regeln ausgeführt</strong>, von oben nach unten in der Reihenfolge von <strong>Meine Regeln</strong>. Zwei Regeln für „Bestellung bezahlt“ laufen also beide, wenn beide passen.</li>
+  <li>Die Reihenfolge änderst du mit den Pfeilen <strong>↑ ↓</strong> neben jeder Regel.</li>
+  <li><strong>„Danach keine weiteren Regeln ausführen“</strong> ist der Stopp-Schalter. Greift eine Regel mit diesem Haken, laufen die Regeln darunter für dasselbe Ereignis nicht mehr. Greift sie nicht (weil eine Bedingung nicht passt), geht es ganz normal mit der nächsten Regel weiter.</li>
+  <li>Damit baust du „Sonderfall zuerst, Normalfall danach“:</li>
+  </ul>
+  <table class="ph"><thead><tr><th>Platz</th><th>Regel</th><th>Bedingung</th><th>Stopp</th></tr></thead><tbody>
+  <tr><td>1</td><td>Firmenkunden: E-Rechnung</td><td>Kundenart ist Firmenkunde</td><td>✓</td></tr>
+  <tr><td>2</td><td>Alle anderen: PDF-Rechnung</td><td>(keine)</td><td></td></tr>
+  </tbody></table>
+  <p>Eine Firma bekommt nur die E-Rechnung aus Regel 1. Regel 2 läuft für sie nicht. Alle anderen Kunden bekommen die PDF-Rechnung aus Regel 2.</p>
+  <ul>
+  <li><strong>Doppelt passiert nichts</strong>: Jede Bestellung bekommt höchstens eine Rechnung, auch wenn zwei Regeln „Rechnung erstellen“ enthalten oder Shopify eine Meldung zweimal schickt. Die zweite Regel überspringt den Schritt mit „gibt es schon“ und macht mit ihren übrigen Schritten weiter.</li>
+  <li><strong>Eine Rechnung löst neue Regeln aus</strong>: Erstellt eine Regel eine Rechnung, laufen danach die Regeln mit dem Auslöser <strong>Rechnung erstellt</strong> (z. B. „Kopie an Buchhaltung“). So musst du die Buchhaltungs-Kopie nicht in jede Regel einbauen.</li>
+  <li><strong>Fehler stoppen nur die eigene Regel</strong>: Scheitert ein Schritt (z. B. Postfach nicht erreichbar), laufen die übrigen Schritte dieser Regel nicht. Andere Regeln laufen trotzdem. Den Grund siehst du unter <strong>Was ist passiert?</strong>.</li>
+  </ul>
+  <h4>Fertige Beispiele zum Nachbauen</h4>
+  <p><strong>1. Vorkasse: Rechnung erst nach Zahlung</strong><br>Wann: Bestellung bezahlt · Nur wenn: Zahlart enthält „Vorkasse“, Rechnung wurde schon erstellt = nein · Dann: Beleg erstellen (Layout „Rechnung bezahlt“), E-Mail „Rechnung an Kunden“.</p>
+  <p><strong>2. Andere Rechnung für Reisen als für Tickets</strong><br>Regel A „Reisen“ (Platz 1, Stopp ✓): Wann: neue Bestellung · Nur wenn: ein Artikel enthält „Reise“ · Dann: Beleg erstellen (Layout „Reise“, Nummernkreis „Reisen“, Steuer: Reiseleistung § 25), E-Mail an Kunden. Im Layout „Reise“ hängt der Sicherungsschein als fester Anhang.<br>Regel B „Tickets“ (Platz 2): Wann: neue Bestellung · Nur wenn: ein Artikel enthält „Ticket“ · Dann: Beleg erstellen (Layout „Tickets“), E-Mail an Kunden.</p>
+  <p><strong>3. Englische Rechnung fürs Ausland</strong><br>Wann: neue Bestellung · Nur wenn: Lieferland ist nicht DE, AT, CH · Dann: Beleg erstellen (Sprache Englisch), E-Mail an Kunden mit einer englischen Vorlage.</p>
+  <p><strong>4. Zahlungserinnerung und Mahnung</strong><br>Wann: Rechnung 7 Tage überfällig · Nur wenn: Rechnung ist noch offen, erreichte Mahnstufe ist genau 0 · Dann: Mahnung senden, 14 Tage warten (danach nur weiter, wenn die Rechnung noch offen ist), Mahnung senden. Die erste Mahnung ist die Zahlungserinnerung, die zweite die 1. Mahnung, mit Gebühren und Texten aus <strong>Mahnwesen → Mahnstufen einstellen</strong>.</p>
+  <p><strong>5. Stammkunden danken</strong><br>Wann: neue Bestellung · Nur wenn: Anzahl Bestellungen des Kunden mindestens 5 · Dann: Tag „Stammkunde“ setzen, E-Mail „Danke“ an Kunden.</p>
+  <p><strong>6. Jede Rechnung an die Buchhaltung</strong><br>Wann: Rechnung erstellt · Dann: E-Mail „Kopie an Buchhaltung“ an deine DATEV-Belegadresse.</p>
+  <h4>Was du wissen solltest</h4>
+  <ul>
+  <li><strong>Warten</strong> ist ein normaler Schritt. Nach dem Warten prüft iou.fm auf Wunsch noch einmal mit frischen Daten, ob es weitergehen soll (z. B. „nur wenn noch offen“).</li>
+  <li><strong>Bestellungen von vor dem Einschalten</strong> bleiben unberührt. Mit <strong>Jetzt echt ausführen</strong> startest du eine Regel bei Bedarf gezielt für einzelne Bestell- oder Rechnungsnummern.</li>
+  <li><strong>Mahnungen</strong> gehen nur zwischen 8 und 20 Uhr raus und nur, wenn die App in den letzten 3 Tagen den Zahlungsstand geschickt hat. Eine sehr alte Rechnung, deren Stichtag mehr als 7 Tage zurückliegt, mahnt die Automatik nicht plötzlich nach dem Einschalten.</li>
+  <li><strong>Testen ohne Risiko</strong>: <strong>Probelauf</strong> ändert nichts. <strong>Test-E-Mail</strong> geht nur an deine eigene Adresse, mit [TEST] im Betreff und der Nummer TEST-0001.</li>
+  <li><strong>Umzug von Billbee</strong>: Billbee-Platzhalter wie <code>{OrderRef}</code> funktionieren auch hier (Tabelle unten). Kopiere deine Vorlagentexte einfach in <strong>E-Mail-Vorlagen</strong>.</li>
+  </ul>
+  <h3 id="platzhalter">Platzhalter richtig einsetzen</h3>
+  <p>Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den echten Wert ersetzt wird. Aus <code>Ihre Rechnung {Beleg.Nummer}</code> wird „Ihre Rechnung RE-2026-00042“.</p>
+  <p><strong>Am schnellsten in der App:</strong> Im Editor einer E-Mail-Vorlage steht unter dem Text <strong>Platzhalter: so setzt du sie ein</strong>. Klick in den Betreff oder Text an die Stelle, wo der Wert hin soll, und dann bei einem Beispiel auf <strong>Einfügen</strong>. Der Reiter <strong>Alle Platzhalter</strong> zeigt jeden Platzhalter mit Beispielwert, der Reiter <strong>Von Billbee umsteigen</strong> die Billbee-Namen, die iou.fm versteht.</p>
+  <table class="ph"><thead><tr><th>Ich möchte …</th><th>So schreibst du es</th><th>Ergebnis</th></tr></thead><tbody>
+  <tr><td>den Kunden anreden</td><td><code>{Kunde.AnredeFoermlich},</code></td><td>Sehr geehrte Frau Dr. Müller,</td></tr>
+  <tr><td>die Rechnungsnummer nennen</td><td><code>Rechnung {Beleg.Nummer} vom {Beleg.Datum}</code></td><td>Rechnung RE-2026-00042 vom 02.12.2026</td></tr>
+  <tr><td>die Bestellung nennen</td><td><code>Ihre Bestellung {Bestellung.Nummer}</code></td><td>Ihre Bestellung 1001</td></tr>
+  <tr><td>aufzählen, was gekauft wurde</td><td><code>{Bestellung.Artikel}</code></td><td>2 × Ticket Konzert, 1 × Hotel</td></tr>
+  <tr><td>den offenen Betrag und die Frist</td><td><code>Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.</code></td><td>Bitte überweisen Sie 54,89 € bis 16.12.2026.</td></tr>
+  <tr><td>eine Frist ab heute</td><td><code>bis {Heute+7T}</code></td><td>bis 09.12.2026</td></tr>
+  <tr><td>etwas nur bei offenen Rechnungen sagen</td><td><code>{wenn Betrag.Offen}Bitte zahlen Sie bis {Zahlung.Faellig}.{sonst}Vielen Dank, schon bezahlt.{/wenn}</code></td><td>je nach Fall der eine oder andere Satz</td></tr>
+  <tr><td>Firmen anders ansprechen als Privatleute</td><td><code>{wenn Kunde.Firma}Sehr geehrte Damen und Herren,{sonst}Hallo {Kunde.Vorname},{/wenn}</code></td><td>je nach Kunde</td></tr>
+  <tr><td>einen Dateinamen bauen</td><td><code>Rechnung {Beleg.Nummer} {Kunde.Nachname}</code></td><td>Rechnung RE-2026-00042 Müller.pdf</td></tr>
+  </tbody></table>
+  <p><strong>Wo welcher Platzhalter geht</strong>: In <strong>E-Mail-Vorlagen</strong> und <strong>Texten auf dem Beleg</strong> gehen alle. In <strong>Dateinamen</strong> nur kurze Werte wie Nummer, Datum, Name. In <strong>Mahn-Texten</strong> zusätzlich <code>{Mahnung.…}</code>, z. B. <code>{Mahnung.Frist}</code>. In <strong>Nummernkreisen</strong> nur <code>{JJJJ}</code>, <code>{MM}</code>, <code>{Zähler:5}</code> und Ähnliche.</p>
+  <p><strong>Tippfehler?</strong> Der Editor unterstreicht unbekannte Platzhalter und schlägt den richtigen vor. Groß- und Kleinschreibung ist egal.</p>
+  <h4>Billbee-Platzhalter, die iou.fm versteht</h4>
+  <table class="ph"><thead><tr><th>Billbee</th><th>iou.fm</th></tr></thead><tbody>
+  <tr><td><code>{OrderRef}</code></td><td><code>{Bestellung.Nummer}</code></td></tr>
+  <tr><td><code>{OrderNumber}</code></td><td><code>{Bestellung.Nummer}</code></td></tr>
+  <tr><td><code>{ExternalOrderNumber}</code></td><td><code>{Bestellung.Nummer}</code></td></tr>
+  <tr><td><code>{OrderDate}</code></td><td><code>{Bestellung.Datum}</code></td></tr>
+  <tr><td><code>{ShopName}</code></td><td><code>{Bestellung.Shop}</code></td></tr>
+  <tr><td><code>{PaymentMethod}</code></td><td><code>{Bestellung.Zahlart}</code></td></tr>
+  <tr><td><code>{SoldArticles}</code></td><td><code>{Bestellung.Artikel}</code></td></tr>
+  <tr><td><code>{SoldArticlesWithoutSku}</code></td><td><code>{Bestellung.Artikel}</code></td></tr>
+  <tr><td><code>{InvoiceNumber}</code></td><td><code>{Beleg.Nummer}</code></td></tr>
+  <tr><td><code>{InvoiceDate}</code></td><td><code>{Beleg.Datum}</code></td></tr>
+  <tr><td><code>{BuyerFirstname}</code></td><td><code>{Kunde.Vorname}</code></td></tr>
+  <tr><td><code>{InvoiceFirstname}</code></td><td><code>{Kunde.Vorname}</code></td></tr>
+  <tr><td><code>{DeliveryFirstname}</code></td><td><code>{Kunde.Vorname}</code></td></tr>
+  <tr><td><code>{BuyerLastname}</code></td><td><code>{Kunde.Nachname}</code></td></tr>
+  <tr><td><code>{InvoiceLastname}</code></td><td><code>{Kunde.Nachname}</code></td></tr>
+  <tr><td><code>{DeliveryLastname}</code></td><td><code>{Kunde.Nachname}</code></td></tr>
+  <tr><td><code>{BuyerName}</code></td><td><code>{Kunde.Name}</code></td></tr>
+  <tr><td><code>{BuyerCompany}</code></td><td><code>{Kunde.Firma}</code></td></tr>
+  <tr><td><code>{InvoiceCompany}</code></td><td><code>{Kunde.Firma}</code></td></tr>
+  <tr><td><code>{BuyerEmail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{BuyerMail}</code></td><td><code>{Kunde.EMail}</code></td></tr>
+  <tr><td><code>{DeliveryTitle}</code></td><td><code>{Kunde.Titel}</code></td></tr>
+  <tr><td><code>{InvoiceTitle}</code></td><td><code>{Kunde.Titel}</code></td></tr>
+  <tr><td><code>{OrderTotal}</code></td><td><code>{Betrag.Brutto}</code></td></tr>
+  <tr><td><code>{TotalCost}</code></td><td><code>{Betrag.Brutto}</code></td></tr>
+  <tr><td><code>{OrderNetAmount}</code></td><td><code>{Betrag.Netto}</code></td></tr>
+  <tr><td><code>{PaidAmount}</code></td><td><code>{Betrag.Bezahlt}</code></td></tr>
+  <tr><td><code>{OpenAmount}</code></td><td><code>{Betrag.Offen}</code></td></tr>
+  <tr><td><code>{PaymentDueDate}</code></td><td><code>{Zahlung.Faellig}</code></td></tr>
+  <tr><td><code>{CurrentDate}</code></td><td><code>{Heute}</code></td></tr>
+  </tbody></table>
+  <p>Nicht übernommen werden Billbee-Platzhalter für Sendungsnummern, Lager und Lieferscheine, weil iou.fm diese Bereiche nicht hat.</p>
+  <h3>Alle Platzhalter zum Nachschlagen</h3>
   <p>Platzhalter stehen in geschweiften Klammern. Du kannst sie in Texten, E-Mail-Vorlagen und Dateinamen verwenden.</p>
   <ul>
   <li><strong>Format:</strong> <code>{Beleg.Datum:TT.MM.JJJJ}</code>, <code>{Beleg.Datum:MMMM JJJJ}</code>. Kürzel: TT, T, MM, M, MMMM, JJJJ, JJ, KW, WT.</li>
@@ -315,6 +427,7 @@
   <tr><td><code>{Bestellung.Shop}</code></td><td>Shop, aus dem die Bestellung kommt</td><td>falcon-merch.myshopify.com</td></tr>
   <tr><td><code>{Bestellung.Zahlart}</code></td><td>Zahlart der Bestellung, z. B. PayPal</td><td>PayPal</td></tr>
   <tr><td><code>{Bestellung.Tags}</code></td><td>Tags der Bestellung, mit Komma getrennt</td><td>Merch, VIP</td></tr>
+  <tr><td><code>{Bestellung.Artikel}</code></td><td>Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand)</td><td>2 × Ticket Konzert, 1 × Hotel</td></tr>
   </tbody></table>
   <h4>Beträge</h4>
   <table class="ph"><thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Beispiel</th></tr></thead><tbody>

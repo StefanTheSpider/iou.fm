@@ -20,6 +20,8 @@ COPY server/*.mjs ./
 # Gemeinsame, abhängigkeitsfreie Module (Regeln, Belege, E-Rechnung, Platzhalter).
 COPY src/lib/kreislauf /app/src/lib/kreislauf
 COPY src/lib/einvoice /app/src/lib/einvoice
+# Mahnwesen rechnet offene Beträge mit dem Zahlungsabgleich (abhängigkeitsfrei).
+COPY src/lib/matching.js /app/src/lib/matching.js
 COPY --from=pdf /build/kreislauf-pdf/target/release/kreislauf-pdf-cli /usr/local/bin/kreislauf-pdf-cli
 ENV KREISLAUF_PDF_BIN=/usr/local/bin/kreislauf-pdf-cli
 ENV NODE_ENV=production

@@ -14,9 +14,10 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { REZEPTE, STANDARD_VORLAGEN, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE } from "../src/lib/kreislauf/regeln.js";
+import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln } from "../src/lib/kreislauf/regeln.js";
 import { ORDER_INVOICE_FIELDS, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
-import { festschreiben, stornieren } from "../src/lib/kreislauf/documents.js";
+import { festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/documents.js";
+import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
 import { counterScope, formatNumber, serieForArt, DEFAULT_SERIES } from "../src/lib/kreislauf/numbers.js";
 import { renderTemplate } from "../src/lib/kreislauf/placeholders.js";
 import { belegZuPdfDaten, pdfDateiname } from "../src/lib/kreislauf/pdfModel.js";
@@ -31,6 +32,14 @@ const EMAIL = /^[^\s@<>"(),;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const datei = (h, id) => path.join(h.DATA_DIR, "automatik", `${id}.json`);
 const iso = () => new Date().toISOString();
 const b64 = (u8) => Buffer.from(u8).toString("base64");
+const TAG = 86400000;
+// Mahnungen nur, wenn die App den Zahlungsstand (Bank/EBICS läuft nur in der App) vor höchstens so vielen Tagen geschickt hat.
+export const ZAHLSTAND_MAX_TAGE = 3;
+const heuteBerlin = (d = new Date()) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+const stundeBerlin = (d = new Date()) => Number(new Date(d).toLocaleString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hour12: false })) % 24;
+const tageZwischen = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / TAG);
+const de = (isoTag) => (isoTag ? isoTag.split("-").reverse().join(".") : "");
+const euro = (c) => (Number(c || 0) / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 
 // ------------------------------------------------------------------ Speicher ---
 export async function lade(h, id) {
@@ -46,7 +55,7 @@ export async function speichere(h, id, st) {
   const enc = h.enc(text);
   await h.writeJson(datei(h, id), enc && enc !== text ? { enc } : st);
 }
-const leer = () => ({ v: 1, aktiv: false, paket: null, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {}, letzterAbruf: null });
+const leer = () => ({ v: 1, aktiv: false, paket: null, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {}, letzterAbruf: null, posten: null, mahnungen: {} });
 
 function log(st, e) {
   st.protokoll.push({ at: iso(), ...e });
@@ -84,6 +93,22 @@ export async function holeLetzte(zugang, n = 20, fetchImpl) {
   const d = await gql(zugang, `query($n: Int!) { orders(first: $n, reverse: true, sortKey: CREATED_AT) { edges { node { ${ORDER_INVOICE_FIELDS} } } } }`, { n }, fetchImpl);
   return (d?.orders?.edges || []).map((e) => bestellungAusShopify(e.node, { shop: zugang.domain }));
 }
+/** Rechnungsnummer und -datum als Metafelder an die Bestellung schreiben (braucht write_orders). */
+export async function rechnungAnBestellung(zugang, orderId, { nummer, datum }, fetchImpl) {
+  const gid = String(orderId).startsWith("gid://") ? orderId : `gid://shopify/Order/${orderId}`;
+  const m = `mutation($mf: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $mf) { userErrors { field message } } }`;
+  const mf = [{ ownerId: gid, namespace: "iou_fm", key: "rechnungsnummer", type: "single_line_text_field", value: String(nummer) }];
+  if (datum) mf.push({ ownerId: gid, namespace: "iou_fm", key: "rechnungsdatum", type: "date", value: String(datum) });
+  let d;
+  try { d = await gql(zugang, m, { mf }, fetchImpl); }
+  catch (e) {
+    if (/access|scope|write_orders|403/i.test(e.message)) throw new Error("Shopify erlaubt iou.fm noch nicht, Bestellungen zu ergänzen. Bitte Shopify in der App neu verbinden und dabei „Bestellungen bearbeiten“ erlauben.");
+    throw e;
+  }
+  const ue = d?.metafieldsSet?.userErrors || [];
+  if (ue.length) throw new Error(`Shopify: ${ue[0].message}`);
+}
+
 const WEBHOOK_THEMEN = ["ORDERS_CREATE", "ORDERS_PAID", "ORDERS_FULFILLED", "ORDERS_CANCELLED", "REFUNDS_CREATE"];
 export async function webhooksEinrichten(zugang, url, fetchImpl) {
   const m = `mutation($t: WebhookSubscriptionTopic!, $u: URL!) { webhookSubscriptionCreate(topic: $t, webhookSubscription: { callbackUrl: $u, format: JSON }) { userErrors { message } } }`;
@@ -103,7 +128,15 @@ export function neueEreignisse(st, b) {
   const g = (st.gesehen[b.id] = st.gesehen[b.id] || { e: [], r: [] });
   const ev = [];
   const neu = (typ) => { if (!g.e.includes(typ)) { g.e.push(typ); ev.push({ typ }); } };
+  const warNeu = !g.e.includes("bestellung.neu");
   neu("bestellung.neu");
+  // „Neuer Kunde“: erste Bestellung einer Person, die es in den Kunden noch nicht gibt.
+  if (warNeu) {
+    const kunden = [...(st.paket?.kunden || []), ...(st.neueKunden || [])];
+    const schluessel = b.kundeShopifyId || String(b.email || "").toLowerCase();
+    st.gesehenKunden = st.gesehenKunden || {};
+    if (schluessel && !st.gesehenKunden[schluessel] && kundeAusBestellung(b, kunden).neu) { st.gesehenKunden[schluessel] = iso(); ev.push({ typ: "kunde.neu" }); }
+  }
   if (b.zahlstatus === "paid" || b.zahlstatus === "partially_refunded" || b.zahlstatus === "refunded") neu("bestellung.bezahlt");
   if (b.versandstatus === "fulfilled") neu("bestellung.versendet");
   if (b.storniertAm) neu("bestellung.storniert");
@@ -114,17 +147,46 @@ export function neueEreignisse(st, b) {
 // ---------------------------------------------------------------- Ausführung ---
 // deps: { naechsteNummer(serieId, scope, {start, ref}) → Zahl, renderPdf(args) → Uint8Array,
 //         sendeMail(konto, nachricht) → { weg }, jetzt: Date }
+/** Ist der Zahlungsstand aus der App frisch genug für Mahnungen? */
+export function zahlstandFrisch(st, jetzt = new Date()) {
+  return !!st.posten?.stand && jetzt - new Date(st.posten.stand) <= ZAHLSTAND_MAX_TAGE * TAG;
+}
+
+/**
+ * Rechnung mit dem aktuellen Zahlungsstand: offener Betrag aus der App (Zahlungsabgleich),
+ * Mahnungen aus der App plus die, die der Hub selbst schon geschickt hat.
+ */
+export function rechnungFuer(st, id) {
+  if (!id) return null;
+  const p = (st.posten?.liste || []).find((x) => x.doc?.id === id);
+  const eigen = Object.values(st.belege || {}).map((e) => e.rechnung).find((r) => r?.id === id) || null;
+  const basis = p?.doc || eigen;
+  if (!basis) return null;
+  const stand = st.posten?.stand ? Date.parse(st.posten.stand) : 0;
+  // Nicht in der Liste offener Posten, obwohl die App die Rechnung schon kannte → bezahlt.
+  const offenCent = p ? p.offenCent : !stand || (basis.lockedAt || 0) > stand ? basis.summen?.offenCent ?? 0 : 0;
+  const hub = st.mahnungen?.[id] || [];
+  const mahnungen = [...(basis.mahnungen || []), ...hub.filter((m) => !(basis.mahnungen || []).some((x) => x.id === m.id))];
+  return { ...basis, summen: { ...(basis.summen || {}), offenCent }, mahnungen, faelligAm: p?.faellig || basis.faelligAm || faelligAm(basis) };
+}
+
 function kontext(st, b, extra = {}) {
   const p = st.paket || {};
   const kunden = [...(p.kunden || []), ...(st.neueKunden || [])];
-  const { kunde } = b ? kundeAusBestellung(b, kunden) : { kunde: extra.kunde };
+  const { kunde } = b ? kundeAusBestellung(b, kunden) : { kunde: extra.kunde || extra.rechnung?.kunde || null };
   const tags = b ? [...new Set([...(b.tags || []), ...(st.markierungen[b.id] || [])])] : [];
-  return { bestellung: b ? { ...b, tags } : null, kunde, rechnung: b ? st.belege[b.id]?.rechnung || null : extra.rechnung || null, jetzt: extra.jetzt || new Date(), ...extra };
+  const rechnung = b ? rechnungFuer(st, st.belege[b.id]?.rechnung?.id) : extra.rechnung || null;
+  // Kunden-Statistik: Bestellungen/Umsatz aus Shopify, offene Rechnungen aus dem Zahlungsstand der App.
+  const mail = String(kunde?.email || b?.email || "").toLowerCase();
+  const offene = (st.posten?.liste || []).filter((x) => x.offenCent > 0 && x.doc?.id !== rechnung?.id
+    && ((kunde?.id && x.doc?.kundeId === kunde.id) || (mail && String(x.doc?.kunde?.email || "").toLowerCase() === mail))).length;
+  const kundeStatistik = b?.kundeStatistik || st.posten ? { ...(b?.kundeStatistik || {}), offeneBestellungen: offene } : null;
+  return { bestellung: b ? { ...b, tags } : null, kunde, rechnung, kundeStatistik, jetzt: extra.jetzt || new Date(), ...extra };
 }
 
-async function nummerFuer(st, doc, deps) {
+async function nummerFuer(st, doc, deps, serieId = "") {
   const serien = st.paket?.numberSeries?.length ? st.paket.numberSeries : DEFAULT_SERIES;
-  const id = serieForArt(doc.art);
+  const id = serieId && serien.some((x) => x.id === serieId) ? serieId : serieForArt(doc.art);
   const s = serien.find((x) => x.id === id) || DEFAULT_SERIES.find((x) => x.id === id);
   const value = await deps.naechsteNummer(id, counterScope(s, doc.datum), { start: Number(s.start) || 1, ref: doc.id });
   return formatNumber(s.muster, value, doc.datum);
@@ -171,7 +233,16 @@ async function mailSchritt(st, s, ctx, deps, { an, test = false } = {}) {
   const text = renderTemplate(v.text || "", tctx);
   const html = v.html ? renderTemplate(v.html, tctx, { mode: "html" }) : undefined;
   const bcc = String(s.bcc || "").split(/[,;\s]+/).filter(Boolean);
-  return deps.sendeMail(p.mailKonto, { an, bcc, betreff, text, html, anhaenge: anhaengeFuer(ctx.beleg, v.anhang === "beleg"), antwortAn: p.firma?.email });
+  const anhaenge = anhaengeFuer(ctx.beleg, v.anhang === "beleg");
+  // Feste Anhänge des Layouts (AGB, Sicherungsschein …) – wie bei Billbee je Layout.
+  if (anhaenge.length) {
+    const layout = layoutFuer(st, ctx.beleg.doc, ctx.beleg.doc.layoutId);
+    for (const a of (layout.anhaenge || []).filter((x) => x.mitEmail !== false)) {
+      const b64daten = a.ref?.hash && p.bilder?.[a.ref.hash];
+      if (b64daten) anhaenge.push({ dateiname: String(a.name || "Anhang.pdf").replace(/[\\/:*?"<>|]+/g, "-"), bytes: Buffer.from(b64daten, "base64") });
+    }
+  }
+  return deps.sendeMail(p.mailKonto, { an, bcc, betreff, text, html, anhaenge, antwortAn: p.firma?.email });
 }
 
 async function belegSchritt(st, s, ctx, ereignis, deps) {
@@ -181,7 +252,8 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
   let doc;
   if (art === "rechnung") {
     if (eintrag.rechnung) return { text: `Rechnung ${eintrag.rechnung.nummer} gibt es schon`, uebersprungen: true };
-    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: Number(p.zahlungszielTage) || 0, layoutId: s.layoutId || "", now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
+    const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
+    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
     if (r.abweichungCent) {
       st.eingang.push({ id: crypto.randomUUID(), art: "entwurf", at: iso(), doc: r.doc, warnungen: r.warnungen });
       throw new Error(`Rechnung als Entwurf abgelegt, bitte prüfen: ${r.warnungen.join(" ")}`);
@@ -198,7 +270,7 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
     doc = stornieren(eintrag.rechnung, { now: Date.now() });
   } else throw new Error(`${art} kann die Automatik noch nicht erstellen.`);
 
-  doc = festschreiben(doc, { nummer: await nummerFuer(st, doc, deps) });
+  doc = festschreiben(doc, { nummer: await nummerFuer(st, doc, deps, s.serieId) });
   const format = formatFuerKunde(doc.kunde || ctx.kunde, s.format || "auto");
   const { pdf, xml, format: fmt } = await pdfUndXml(st, doc, format, deps, s.layoutId);
   const leicht = { ...doc, blobs: undefined };
@@ -241,9 +313,80 @@ async function schritt(st, regel, s, ctx, ereignis, deps) {
       if (e?.rechnung) e.rechnung.status = s.status;
       return { text: `Status „${s.status}“ gesetzt` };
     }
+    case "mahnung": return mahnungSchritt(st, s, ctx, deps);
+    case "webhook": {
+      if (!webhookErlaubt(s.url)) throw new Error("Diese Webhook-Adresse ist nicht erlaubt (nur öffentliche https-Adressen).");
+      const doc = ctx.beleg?.doc || ctx.rechnung;
+      const daten = {
+        ereignis: ereignis.typ, regel: regel.name, zeit: iso(),
+        bestellung: ctx.bestellung ? { id: ctx.bestellung.id, nummer: ctx.bestellung.nummer, shop: ctx.bestellung.shop, zahlstatus: ctx.bestellung.zahlstatus, summeCent: ctx.bestellung.summeCent } : null,
+        beleg: doc ? { art: doc.art, nummer: doc.nummer, datum: doc.datum, bruttoCent: doc.summen?.bruttoCent, offenCent: doc.summen?.offenCent } : null,
+        kunde: ctx.kunde ? { nummer: ctx.kunde.nr || "", email: ctx.kunde.email || "" } : null,
+      };
+      const r = await (deps.fetch || fetch)(s.url, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "iou.fm-Automatik" }, body: JSON.stringify(daten), signal: AbortSignal.timeout(10000), redirect: "error" });
+      if (!r.ok) throw new Error(`Webhook antwortet mit ${r.status}.`);
+      return { text: `Daten an ${new URL(s.url).host} gemeldet` };
+    }
+    case "shopify.anhaengen": {
+      const b = ctx.bestellung, doc = ctx.beleg?.doc || ctx.rechnung;
+      if (!b || !doc?.nummer) return { uebersprungen: true, text: "keine Bestellung oder noch keine Rechnung" };
+      if (!deps.shopifySchreiben) throw new Error("Shopify ist nicht verbunden.");
+      await deps.shopifySchreiben(b.id, { nummer: doc.nummer, datum: doc.datum });
+      return { text: `Rechnungsnummer ${doc.nummer} an Bestellung ${b.nummer} gespeichert` };
+    }
     default:
       return { uebersprungen: true, text: `„${SCHRITTE[s.typ]?.label || s.typ}“ läuft noch nicht auf dem Server` };
   }
+}
+
+/** Nur öffentliche https-Ziele (kein localhost, keine internen Netze), damit der Hub nichts Internes aufruft. */
+export function webhookErlaubt(url) {
+  let u; try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || /\.(internal|local|localhost|lan|home|intranet)$/.test(h) || !h.includes(".") && !h.includes(":")) return false;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(":")) return false; // keine IP-Adressen, nur Namen
+  return true;
+}
+
+// Nächste Mahnstufe (Einstellungen aus „Mahnwesen“) erstellen, als PDF rendern und mailen.
+async function mahnungSchritt(st, s, ctx, deps) {
+  const jetzt = ctx.jetzt || new Date();
+  const doc = rechnungFuer(st, ctx.rechnung?.id) || ctx.rechnung;
+  if (!doc || doc.art !== "rechnung" || !doc.lockedAt) return { uebersprungen: true, text: "keine festgeschriebene Rechnung" };
+  if (["storniert", "bezahlt"].includes(doc.status) || !(doc.summen?.offenCent > 0)) return { uebersprungen: true, text: `Rechnung ${doc.nummer} ist bezahlt` };
+  if (!zahlstandFrisch(st, jetzt)) return { nochmal: `Mahnung zu ${doc.nummer} angehalten: Der Zahlungsstand aus der App ist älter als ${ZAHLSTAND_MAX_TAGE} Tage. Bitte iou.fm öffnen und Kontoumsätze abrufen.` };
+  if (doc.bestellung?.quelle === "shopify" && deps.holeBestellung) {
+    const b = await deps.holeBestellung(doc.bestellung.id).catch(() => null);
+    if (b && ["paid", "refunded", "partially_refunded", "voided"].includes(b.zahlstatus)) return { uebersprungen: true, text: `Bestellung ${b.nummer} ist in Shopify bezahlt` };
+  }
+  const firma = st.paket?.firma || {};
+  const cfg = mahnwesenConfig(firma);
+  const heute = heuteBerlin(jetzt);
+  const bisher = [...(doc.mahnungen || [])].sort((a, b) => a.stufe - b.stufe);
+  const letzte = bisher[bisher.length - 1] || null;
+  const naechste = cfg.stufen[letzte ? letzte.stufe + 1 : 0];
+  if (!naechste) return { uebersprungen: true, text: `Für ${doc.nummer} ist keine weitere Mahnstufe eingerichtet` };
+  if (letzte?.frist && letzte.frist >= heute) return { uebersprungen: true, text: `Frist der ${letzte.name} zu ${doc.nummer} läuft noch bis ${de(letzte.frist)}` };
+  const an = doc.kunde?.eRechnungEmail || doc.kunde?.email;
+  if (!an || !EMAIL.test(an)) return { uebersprungen: true, text: "Kunde hat keine E-Mail-Adresse" };
+  const faellig = doc.faelligAm || faelligAm(doc);
+  const m = mahnungErstellen({ doc, offenCent: doc.summen.offenCent, faellig, tageUeberfaellig: tageZwischen(faellig, heute), letzte, naechste, mahnbarAb: heute, mahnbar: true }, firma, { heute, now: jetzt.getTime(), von: "Automatik" });
+  const layout = layoutFuer(st, { ...doc, art: "mahnung" });
+  const bilder = st.paket?.bilder || {};
+  const bild = (ref) => (ref?.hash && bilder[ref.hash]) || undefined;
+  const pdf = await deps.renderPdf({ data: mahnungZuPdfDaten({ ...doc, sprache: "de" }, m, { company: firma, layout, heute }), logo: bild(layout.logo), briefpapier: bild(layout.briefpapier?.seite1), briefpapierFolge: bild(layout.briefpapier?.folge), zeit: jetzt.toISOString().slice(0, 19) });
+  const stufe = cfg.stufen[m.stufe] || {};
+  const tctx = mahnTextKontext(doc, m, heute);
+  const betreff = renderTemplate(stufe.betreff || `${m.name} zu Rechnung {Beleg.Nummer}`, tctx).replace(/[\r\n]+/g, " ");
+  const text = renderTemplate(stufe.text || "", tctx) + `\n\nGesamtforderung: ${euro(m.summeCent)}, zahlbar bis ${de(m.frist)}.\n\nMit freundlichen Grüßen\n${firma.name || ""}`;
+  const bcc = String(s.bcc || "").split(/[,;\s]+/).filter(Boolean);
+  const r = await deps.sendeMail(st.paket?.mailKonto, { an: [an], bcc, betreff, text, anhaenge: [{ dateiname: mahnDateiname(doc, m), bytes: pdf }], antwortAn: firma.email });
+  const fertig = { ...m, versand: { am: iso(), an, art: "email", weg: r.weg } };
+  (st.mahnungen[doc.id] = st.mahnungen[doc.id] || []).push(fertig);
+  st.eingang.push({ id: crypto.randomUUID(), art: "mahnung", at: iso(), docId: doc.id, nummer: doc.nummer, mahnung: fertig, pdf: b64(pdf) });
+  ctx.rechnung = { ...doc, mahnungen: [...doc.mahnungen, fertig] };
+  return { text: `${m.name} zu ${doc.nummer} an den Kunden gesendet${r.weg === "resend" ? " (über iou.fm)" : ""}` };
 }
 
 // Für Mail-Schritte ohne frisch erzeugten Beleg (z. B. „Kopie an Buchhaltung“): PDF neu rendern.
@@ -262,7 +405,7 @@ async function fuehreRegelAus(st, regel, ctx, ereignis, deps, { abSchritt = 0, m
   const plan = wartend ? fortsetzen(regel, wartend, ctx) : plane(regel, ctx, { abSchritt });
   if (!plan.passt) {
     if (manuell || wartend) log(st, { ergebnis: "uebersprungen", regelId: regel.id, regelName: regel.name, objekt, text: (plan.details.find((d) => !d.ok)?.satz || "Bedingung trifft nicht zu") + " trifft nicht zu" });
-    return { neueBelege: [] };
+    return { neueBelege: [], passt: false };
   }
   const suffix = ereignis.erstattung ? `|${ereignis.erstattung.id}` : ereignis.typ === "zeitplan" ? `|${(ctx.jetzt || new Date()).toISOString().slice(0, 16)}` : "";
   const neueBelege = [];
@@ -271,34 +414,46 @@ async function fuehreRegelAus(st, regel, ctx, ereignis, deps, { abSchritt = 0, m
     if (st.erledigt[key] && !manuell) continue;
     try {
       const r = await schritt(st, regel, s, ctx, ereignis, deps);
+      if (r.nochmal) {
+        // Später noch einmal versuchen (höchstens 14-mal, einmal am Tag), Folge-Schritte warten.
+        const versuche = (wartend?.versuche || 0) + 1;
+        if (versuche <= 14) {
+          st.warteschlange.push({ regelId: regel.id, objektId, bestellungId: ctx.bestellung?.id || null, rechnungId: ctx.rechnung?.id || null, ereignis: { typ: ereignis.typ, erstattung: ereignis.erstattung || null }, abSchritt: s.index, faelligAm: new Date((ctx.jetzt || new Date()).getTime() + TAG).toISOString(), nurWenn: null, versuche });
+          log(st, { ergebnis: "hinweis", regelId: regel.id, regelName: regel.name, objekt, schritt: s.index + 1, text: `${r.nochmal} Neuer Versuch morgen.` });
+        } else log(st, { ergebnis: "fehler", regelId: regel.id, regelName: regel.name, objekt, schritt: s.index + 1, text: `${r.nochmal} Nach 14 Versuchen aufgegeben.` });
+        return { neueBelege, passt: true };
+      }
       st.erledigt[key] = iso();
       if (r.neuerBeleg) neueBelege.push(r.neuerBeleg);
       log(st, { ergebnis: r.uebersprungen ? "uebersprungen" : "ok", regelId: regel.id, regelName: regel.name, objekt, schritt: s.index + 1, text: r.text });
     } catch (e) {
       log(st, { ergebnis: "fehler", regelId: regel.id, regelName: regel.name, objekt, schritt: s.index + 1, text: e.message });
-      return { neueBelege, fehler: e.message }; // Folge-Schritte nicht ausführen
+      return { neueBelege, fehler: e.message, passt: true }; // Folge-Schritte nicht ausführen
     }
   }
   if (plan.spaeter) {
     st.warteschlange.push({ regelId: regel.id, objektId, bestellungId: ctx.bestellung?.id || null, rechnungId: ctx.rechnung?.id || null, ereignis: { typ: ereignis.typ, erstattung: ereignis.erstattung || null }, ...plan.spaeter });
     log(st, { ergebnis: "ok", regelId: regel.id, regelName: regel.name, objekt, text: `wartet bis ${plan.spaeter.faelligAm.slice(0, 10).split("-").reverse().join(".")}` });
   }
-  return { neueBelege };
+  return { neueBelege, passt: true };
 }
 
 /** Ein Ereignis (z. B. neue Bestellung) gegen alle aktiven Regeln prüfen. */
 export async function verarbeite(st, ereignis, b, deps, { nurRegelId = null } = {}) {
-  const regeln = (st.paket?.regeln || []).filter((r) => (nurRegelId ? r.id === nurRegelId : ausloeserPasst(r, ereignis)));
+  const regeln = sortiereRegeln(st.paket?.regeln || []).filter((r) => (nurRegelId ? r.id === nurRegelId : ausloeserPasst(r, ereignis)));
   const ctx0 = kontext(st, b, { jetzt: deps.jetzt || new Date() });
   for (const regel of regeln) {
-    const ctx = { ...ctx0, rechnung: b ? st.belege[b.id]?.rechnung || null : ctx0.rechnung };
-    const { neueBelege } = await fuehreRegelAus(st, nurRegelId ? { ...regel, aktiv: true } : regel, ctx, ereignis, deps, { manuell: !!nurRegelId });
+    const ctx = { ...ctx0, rechnung: b ? rechnungFuer(st, st.belege[b.id]?.rechnung?.id) : ctx0.rechnung };
+    const { neueBelege, passt } = await fuehreRegelAus(st, nurRegelId ? { ...regel, aktiv: true } : regel, ctx, ereignis, deps, { manuell: !!nurRegelId });
     // Folge-Ereignis „Rechnung erstellt“ (eine Ebene, keine Endlosschleifen).
     if (ereignis.typ !== "rechnung.erstellt") for (const doc of neueBelege) {
       for (const r2 of (st.paket?.regeln || []).filter((r) => ausloeserPasst(r, { typ: "rechnung.erstellt" }))) {
-        await fuehreRegelAus(st, r2, { ...kontext(st, b, { jetzt: ctx.jetzt }), rechnung: doc, beleg: null }, { typ: "rechnung.erstellt" }, deps);
+        const x = await fuehreRegelAus(st, r2, { ...kontext(st, b, { jetzt: ctx.jetzt }), rechnung: doc, beleg: null }, { typ: "rechnung.erstellt" }, deps);
+        if (x.passt && r2.stopp) break;
       }
     }
+    // „Danach keine weiteren Regeln“ (wie bei Billbee): nur wenn diese Regel gegriffen hat.
+    if (passt && regel.stopp) break;
   }
 }
 
@@ -313,7 +468,7 @@ export async function takt(st, deps, { holeBestellung: hole } = {}) {
     let b = null;
     if (w.bestellungId && hole) { try { b = await hole(w.bestellungId); } catch { b = null; } }
     const ctx = kontext(st, b, { jetzt });
-    if (!b && w.rechnungId) ctx.rechnung = Object.values(st.belege).map((e) => e.rechnung).find((r) => r?.id === w.rechnungId) || null;
+    if (w.rechnungId) { const r = rechnungFuer(st, w.rechnungId); if (r) { ctx.rechnung = r; if (!b) ctx.kunde = ctx.kunde || r.kunde || null; } }
     await fuehreRegelAus(st, regel, ctx, w.ereignis || { typ: regel.ausloeser.typ }, deps, { wartend: w });
   }
   for (const regel of (st.paket?.regeln || []).filter((r) => r.aktiv && r.ausloeser?.typ === "zeitplan")) {
@@ -321,15 +476,48 @@ export async function takt(st, deps, { holeBestellung: hole } = {}) {
     st.zeitplanLetzter[regel.id] = jetzt.getTime();
     await fuehreRegelAus(st, regel, kontext(st, null, { jetzt }), { typ: "zeitplan" }, deps);
   }
+  await ueberfaelligePruefen(st, deps);
+}
+
+/**
+ * Auslöser „Rechnung X Tage überfällig“: einmal je Regel und Rechnung, tagsüber (8–20 Uhr),
+ * höchstens 7 Tage nach dem Stichtag nachgeholt (sonst bekäme eine uralte Rechnung beim
+ * Einschalten plötzlich eine Erinnerung).
+ */
+export async function ueberfaelligePruefen(st, deps) {
+  const jetzt = deps.jetzt || new Date();
+  const regeln = (st.paket?.regeln || []).filter((r) => r.aktiv && r.ausloeser?.typ === "rechnung.ueberfaellig");
+  if (!regeln.length) return;
+  const h = stundeBerlin(jetzt);
+  if (h < 8 || h >= 20) return;
+  const heute = heuteBerlin(jetzt);
+  const ids = new Set([...(st.posten?.liste || []).map((p) => p.doc?.id), ...Object.values(st.belege || {}).map((e) => e.rechnung?.id)].filter(Boolean));
+  for (const id of ids) {
+    const doc = rechnungFuer(st, id);
+    if (!doc || doc.art !== "rechnung" || !(doc.summen?.offenCent > 0) || !doc.faelligAm) continue;
+    const ueber = tageZwischen(doc.faelligAm, heute);
+    for (const regel of regeln) {
+      const n = Number(regel.ausloeser.tage) || 1;
+      if (ueber < n || ueber > n + 7) continue;
+      const start = `${regel.id}|${id}|start`;
+      if (st.erledigt[start] || st.warteschlange.some((w) => w.regelId === regel.id && w.objektId === id)) continue;
+      const r = await fuehreRegelAus(st, regel, kontext(st, null, { jetzt, rechnung: doc }), { typ: "rechnung.ueberfaellig", tageUeberfaellig: ueber }, deps);
+      if (r.passt) st.erledigt[start] = iso();
+    }
+  }
 }
 
 // ------------------------------------------------------------- Abhängigkeiten ---
 function deps(h, id, t) {
+  const zugang = h.shopifyZugang?.(t);
   return {
+    holeBestellung: zugang ? (oid) => (h.holeBestellung || holeBestellung)(zugang, oid, h.fetch) : null,
+    shopifySchreiben: zugang ? (oid, w) => (h.rechnungAnBestellung || rechnungAnBestellung)(zugang, oid, w, h.fetch) : null,
     jetzt: new Date(),
     naechsteNummer: (serie, scope, o) => h.zaehlerWeiter(id, serie, scope, o),
     renderPdf: (args) => (h.renderPdf || renderPdfCli)({ ...args, logo: args.logo, briefpapier: args.briefpapier, briefpapierFolge: args.briefpapierFolge }),
     sendeMail: (konto, n) => mailSenden(h, id, t, konto, n),
+    fetch: h.fetch,
   };
 }
 
@@ -376,6 +564,7 @@ export async function handleAutomatik(req, res, parts, h) {
       postfach: st.paket?.mailKonto ? { email: st.paket.mailKonto.email, host: st.paket.mailKonto.host } : null,
       protokoll: st.protokoll.slice(-300).reverse(), wartend: st.warteschlange.length, eingang: st.eingang.length,
       pdf: (h.pdfVerfuegbar || pdfVerfuegbar)(), webhooks: st.webhooks || null,
+      zahlstand: st.posten?.stand || null, zahlstandFrisch: zahlstandFrisch(st), offenePosten: (st.posten?.liste || []).length,
     } : { aktiv: false, pdf: (h.pdfVerfuegbar || pdfVerfuegbar)() });
     return true;
   }
@@ -407,6 +596,29 @@ export async function handleAutomatik(req, res, parts, h) {
       await speichere(h, id, st);
     });
     h.send(res, 200, { ok: true, webhooks });
+    return true;
+  }
+  // PUT /automatik/offene { posten: [{ doc, offenCent, faellig }] } – Zahlungsstand aus der App,
+  // nur nötig für Mahn-Regeln. Ersetzt den vorigen Stand vollständig.
+  if (sub === "offene" && req.method === "PUT") {
+    const b = await h.body(req, 20 * 1024 * 1024);
+    if (b.__err) { h.send(res, 400, { error: b.__err }); return true; }
+    if (!Array.isArray(b.posten)) { h.send(res, 400, { error: "posten_fehlen" }); return true; }
+    let fehler = null;
+    await lock(async () => {
+      const st = await lade(h, id);
+      if (!st?.aktiv) { fehler = "automatik_aus"; return; }
+      st.mahnungen = st.mahnungen || {};
+      st.posten = { stand: iso(), liste: b.posten.slice(0, 5000).filter((p) => p?.doc?.id).map((p) => ({ doc: p.doc, offenCent: Math.round(Number(p.offenCent) || 0), faellig: String(p.faellig || "") })) };
+      // Mahnungen, die die App schon übernommen hat, nicht doppelt halten.
+      for (const [docId, ms] of Object.entries(st.mahnungen)) {
+        const p = st.posten.liste.find((x) => x.doc.id === docId);
+        const rest = p ? ms.filter((m) => !(p.doc.mahnungen || []).some((x) => x.id === m.id)) : ms;
+        if (rest.length) st.mahnungen[docId] = rest; else delete st.mahnungen[docId];
+      }
+      await speichere(h, id, st);
+    });
+    h.send(res, fehler ? 400 : 200, fehler ? { error: fehler } : { ok: true });
     return true;
   }
   // GET /automatik/eingang – erzeugte Belege/Kunden zum Übernehmen in die App
@@ -443,6 +655,16 @@ export async function handleAutomatik(req, res, parts, h) {
     const b = await h.body(req);
     if (!b.regel) { h.send(res, 400, { error: "regel_fehlt" }); return true; }
     const st = (await lade(h, id)) || leer();
+    if (AUSLOESER[b.regel.ausloeser?.typ]?.objekt === "rechnung") {
+      const jetzt = new Date();
+      let faelle = (st.posten?.liste || []).map((p) => rechnungFuer(st, p.doc.id)).filter((d) => d && d.summen.offenCent > 0)
+        .sort((a, c) => String(a.faelligAm).localeCompare(String(c.faelligAm))).slice(0, 20)
+        .map((doc) => kontext(st, null, { jetzt, rechnung: doc }));
+      const musterdaten = !faelle.length;
+      if (musterdaten) faelle = [kontext(st, null, { jetzt, rechnung: beispielRechnung(st.paket?.firma || {}, jetzt) })];
+      h.send(res, 200, { musterdaten, ergebnisse: probelauf({ ...b.regel, aktiv: true }, faelle, { vorlagen: [...(b.vorlagen || []), ...STANDARD_VORLAGEN] }) });
+      return true;
+    }
     const zugang = h.shopifyZugang?.(t);
     let liste = [];
     try {
@@ -461,6 +683,23 @@ export async function handleAutomatik(req, res, parts, h) {
   if (sub === "manuell" && req.method === "POST") {
     const b = await h.body(req);
     const zugang = h.shopifyZugang?.(t);
+    if (Array.isArray(b.rechnungsnummern) && b.rechnungsnummern.length) {
+      let ergebnis = null;
+      await lock(async () => {
+        const st = await lade(h, id);
+        if (!st?.aktiv) { ergebnis = { error: "automatik_aus" }; return; }
+        const regel = (st.paket?.regeln || []).find((r) => r.id === b.regelId);
+        if (!regel) { ergebnis = { error: "regel_fehlt" }; return; }
+        const vorher = st.protokoll.length;
+        const ids = new Set([...(st.posten?.liste || []).map((p) => p.doc?.id), ...Object.values(st.belege || {}).map((e) => e.rechnung?.id)].filter(Boolean));
+        const docs = [...ids].map((x) => rechnungFuer(st, x)).filter((d) => d && b.rechnungsnummern.slice(0, 50).includes(d.nummer));
+        for (const doc of docs) await fuehreRegelAus(st, { ...regel, aktiv: true }, kontext(st, null, { jetzt: new Date(), rechnung: doc }), { typ: "manuell" }, deps(h, id, t), { manuell: true });
+        await speichere(h, id, st);
+        ergebnis = { ok: true, gefunden: docs.map((d) => d.nummer), protokoll: st.protokoll.slice(vorher) };
+      });
+      h.send(res, ergebnis?.error ? 400 : 200, ergebnis);
+      return true;
+    }
     if (!zugang) { h.send(res, 400, { error: "shopify_fehlt" }); return true; }
     const nummern = (Array.isArray(b.bestellnummern) ? b.bestellnummern : []).slice(0, 50);
     let ergebnis = null;
@@ -478,6 +717,14 @@ export async function handleAutomatik(req, res, parts, h) {
   }
   h.send(res, 405, { error: "method_not_allowed" });
   return true;
+}
+
+/** Offene Beispiel-Rechnung (fällig vor 10 Tagen) für den Probelauf ohne echte Daten. */
+function beispielRechnung(firma, jetzt = new Date()) {
+  const datum = heuteBerlin(new Date(jetzt.getTime() - 24 * TAG));
+  const r = rechnungAusBestellung({ ...beispielBestellung(), zahlstatus: "pending", offenCent: 0 }, { firma, zahlungszielTage: 14, datum, now: jetzt.getTime() });
+  const doc = festschreiben({ ...r.doc, id: "beispiel-rechnung" }, { nummer: "RE-BEISPIEL" });
+  return { ...doc, summen: { ...doc.summen, offenCent: doc.summen.bruttoCent }, faelligAm: faelligAm(doc), mahnungen: [] };
 }
 
 async function testMail(h, id, t, b) {

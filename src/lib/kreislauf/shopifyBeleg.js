@@ -28,7 +28,7 @@ export const ORDER_INVOICE_FIELDS = `
   tags note paymentGatewayNames
   totalPriceSet { ${MONEY} } totalTaxSet { ${MONEY} } totalOutstandingSet { ${MONEY} }
   billingAddress { ${ADR} } shippingAddress { ${ADR} }
-  customer { id email firstName lastName displayName }
+  customer { id email firstName lastName displayName numberOfOrders amountSpent { amount } }
   lineItems(first: 250) { edges { node {
     id title variantTitle sku quantity requiresShipping
     originalUnitPriceSet { ${MONEY} } originalTotalSet { ${MONEY} }
@@ -109,6 +109,7 @@ export function bestellungAusShopify(node, { shop = "" } = {}) {
     tags: Array.isArray(node.tags) ? node.tags : String(node.tags || "").split(",").map((t) => t.trim()).filter(Boolean),
     notiz: node.note || "",
     kundeShopifyId: gid(node.customer?.id),
+    kundeStatistik: node.customer ? { auftraege: Number(node.customer.numberOfOrders) || 0, umsatzCent: Math.round((Number(node.customer.amountSpent?.amount) || 0) * 100) } : null,
     rechnungsadresse: rechnung,
     lieferadresse: liefer,
     positionen,
@@ -181,7 +182,8 @@ function fallFuer(rate, kunde) {
  * @param opts.standardSatz Steuersatz, wenn Shopify keine Steuerzeilen liefert (z. B. Kleinunternehmer: "KU")
  * Liefert { doc, warnungen[], abweichungCent }.
  */
-export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszielTage = 0, layoutId = "", now = Date.now(), standardFall = "" } = {}) {
+export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszielTage = 0, layoutId = "", now = Date.now(), standardFall = "", sprache = "", steuerfallFest = "" } = {}) {
+  const en = (sprache || b.sprache) === "en";
   const warnungen = [];
   const zeilen = [
     ...b.positionen.filter((p) => p.menge > 0).map((p) => ({ ...p, art: "artikel" })),
@@ -190,14 +192,15 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
   // Gruppen je Steuersatz bilden und Netto exakt bestimmen.
   const gruppen = new Map();
   for (const z of zeilen) {
-    const fall = firma.kleinunternehmer ? "KU" : (fallFuer(z.steuersatz, kunde) || standardFall || "S19");
-    if (z.steuersatz == null && !firma.kleinunternehmer) warnungen.push(`„${z.titel}“ hat in Shopify keinen Steuersatz, verwendet: ${fall}.`);
+    // steuerfallFest: Sonderregelung für die ganze Rechnung (z. B. Reiseleistung § 25 UStG), Preise sind dann Endpreise ohne ausgewiesene Steuer.
+    const fall = firma.kleinunternehmer ? "KU" : steuerfallFest || (fallFuer(z.steuersatz, kunde) || standardFall || "S19");
+    if (z.steuersatz == null && !firma.kleinunternehmer && !steuerfallFest) warnungen.push(`„${z.titel}“ hat in Shopify keinen Steuersatz, verwendet: ${fall}.`);
     if (!gruppen.has(fall)) gruppen.set(fall, []);
     gruppen.get(fall).push(z);
   }
   const positionen = [];
   for (const [fall, zs] of gruppen) {
-    const rate = fall === "KU" || fall === "G" || fall === "K" || fall === "Z0" ? 0 : (zs[0].steuersatz ?? 19);
+    const rate = ["KU", "G", "K", "Z0", "R25", "D25A"].includes(fall) ? 0 : (zs[0].steuersatz ?? 19);
     let nettoZeilen;
     if (b.preiseBrutto) {
       const brutto = summe(zs, (z) => z.summeCent);
@@ -225,8 +228,10 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
     lieferadresse: b.lieferadresse && JSON.stringify(b.lieferadresse) !== JSON.stringify(b.rechnungsadresse) ? b.lieferadresse : null,
     positionen, rabattProzent: "", zahlungszielTage, skonto: { tage: "", prozent: "" },
     bereitsGezahltCent: b.zahlstatus === "paid" || b.zahlstatus === "partially_refunded" || b.zahlstatus === "refunded" ? b.summeCent - Math.max(0, b.offenCent) : 0,
-    bezug: `Bestellung ${b.nummer}`, sprache: b.sprache === "en" ? "en" : "de", layoutId,
-    texte: { vor: "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Bestellung {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.{sonst}Der Betrag wurde bereits über {Bestellung.Zahlart} bezahlt.{/wenn}" },
+    bezug: `${en ? "Order" : "Bestellung"} ${b.nummer}`, sprache: en ? "en" : "de", layoutId,
+    texte: en
+      ? { vor: "Dear customer,\nthank you for your order {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Please transfer {Betrag.Offen} by {Zahlung.Faellig}.{sonst}The amount has already been paid via {Bestellung.Zahlart}.{/wenn}" }
+      : { vor: "{Kunde.AnredeFoermlich},\nvielen Dank für Ihre Bestellung {Bestellung.Nummer}.", nach: "{wenn Betrag.Offen}Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.{sonst}Der Betrag wurde bereits über {Bestellung.Zahlart} bezahlt.{/wenn}" },
     bestellung: { quelle: "shopify", shop: b.shop, id: b.id, nummer: b.nummer, datum: b.erstelltAm, zahlart: zahlartText(b.zahlarten), tags: b.tags },
     createdAt: now, updatedAt: now,
   };
@@ -277,7 +282,7 @@ export function beispielBestellung() {
     totalPriceSet: { shopMoney: { amount: "54.89" } }, totalTaxSet: { shopMoney: { amount: "8.76" } }, totalOutstandingSet: { shopMoney: { amount: "0.00" } },
     billingAddress: { firstName: "Anna", lastName: "Muster", address1: "Musterweg 1", zip: "10115", city: "Berlin", countryCodeV2: "DE" },
     shippingAddress: { firstName: "Anna", lastName: "Muster", address1: "Musterweg 1", zip: "10115", city: "Berlin", countryCodeV2: "DE" },
-    customer: { id: "gid://shopify/Customer/77", email: "kundin@example.com" },
+    customer: { id: "gid://shopify/Customer/77", email: "kundin@example.com", numberOfOrders: "3", amountSpent: { amount: "112.40" } },
     lineItems: { edges: [
       { node: { id: "gid://shopify/LineItem/1", title: "Tour-Shirt", variantTitle: "M / Schwarz", sku: "TS-M-BLK", quantity: 2, requiresShipping: true, originalTotalSet: { shopMoney: { amount: "49.90" } }, discountAllocations: [], taxLines: [{ rate: 0.19, priceSet: { shopMoney: { amount: "7.97" } } }] } },
     ] },

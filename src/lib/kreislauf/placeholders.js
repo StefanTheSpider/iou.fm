@@ -106,6 +106,7 @@ export const REGISTRY = [
   P("Bestellung.Shop", "Bestellung", "text", "Shop, aus dem die Bestellung kommt", "falcon-merch.myshopify.com", (c) => c.doc?.bestellung?.shop, TEXTE),
   P("Bestellung.Zahlart", "Bestellung", "text", "Zahlart der Bestellung, z. B. PayPal", "PayPal", (c) => c.doc?.bestellung?.zahlart, TEXTE),
   P("Bestellung.Tags", "Bestellung", "text", "Tags der Bestellung, mit Komma getrennt", "Merch, VIP", (c) => (c.doc?.bestellung?.tags || []).join(", "), TEXTE),
+  P("Bestellung.Artikel", "Bestellung", "text", "Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand)", "2 × Ticket Konzert, 1 × Hotel", (c) => (c.doc?.positionen || []).filter((p) => (p.typ || "artikel") === "artikel" && p.quelle !== "versand" && p.bezeichnung).map((p) => `${String(p.menge ?? 1).replace(".", ",")} × ${p.bezeichnung}`).join(", "), TEXTE),
 
   // Beträge
   P("Betrag.Netto", "Beträge", "betrag", "Nettobetrag (nach Rabatt)", "968,74 €", (c) => summen(c).nettoCent, TEXTE, ["Rechnung.Netto"]),
@@ -174,6 +175,31 @@ export const REGISTRY = [
   P("TT", "Nummernkreis", "text", "Tag zweistellig (nur im Nummernkreis)", "29", () => "", [N]),
   P("Zähler", "Nummernkreis", "text", "Fortlaufender Zähler; {Zähler:5} füllt auf 5 Stellen mit Nullen auf (nur im Nummernkreis)", "00042", () => "", [N], ["Zaehler"]),
 ];
+
+// Billbee-Platzhalter als Zweitnamen: Vorlagen aus Billbee funktionieren nach dem Kopieren direkt.
+export const BILLBEE_PLATZHALTER = {
+  "Bestellung.Nummer": ["OrderRef", "OrderNumber", "ExternalOrderNumber"],
+  "Bestellung.Datum": ["OrderDate"],
+  "Bestellung.Shop": ["ShopName"],
+  "Bestellung.Zahlart": ["PaymentMethod"],
+  "Bestellung.Artikel": ["SoldArticles", "SoldArticlesWithoutSku"],
+  "Beleg.Nummer": ["InvoiceNumber"],
+  "Beleg.Datum": ["InvoiceDate"],
+  "Kunde.Vorname": ["BuyerFirstname", "InvoiceFirstname", "DeliveryFirstname"],
+  "Kunde.Nachname": ["BuyerLastname", "InvoiceLastname", "DeliveryLastname"],
+  "Kunde.Name": ["BuyerName"],
+  "Kunde.Firma": ["BuyerCompany", "InvoiceCompany"],
+  "Kunde.EMail": ["BuyerEmail", "BuyerMail"],
+  "Kunde.Titel": ["DeliveryTitle", "InvoiceTitle"],
+  "Betrag.Brutto": ["OrderTotal", "TotalCost"],
+  "Betrag.Netto": ["OrderNetAmount"],
+  "Betrag.Bezahlt": ["PaidAmount"],
+  "Betrag.Offen": ["OpenAmount"],
+  "Zahlung.Faellig": ["PaymentDueDate"],
+  "Heute": ["CurrentDate"],
+};
+const BILLBEE_ALLE = new Set(Object.values(BILLBEE_PLATZHALTER).flat());
+for (const [name, al] of Object.entries(BILLBEE_PLATZHALTER)) { const e = REGISTRY.find((x) => x.name === name); if (e) e.alias = [...e.alias, ...al]; }
 
 const BY_NAME = new Map();
 for (const e of REGISTRY) { BY_NAME.set(e.name.toLowerCase(), e); for (const a of e.alias) BY_NAME.set(a.toLowerCase(), e); }
@@ -423,10 +449,16 @@ export function placeholderDocsMarkdown() {
   for (const g of GRUPPEN) {
     out.push(`#### ${g}`, "", "| Platzhalter | Bedeutung | Beispiel |", "|---|---|---|");
     for (const e of REGISTRY.filter((x) => x.gruppe === g)) {
-      const alias = e.alias.length ? ` (auch ${e.alias.map((a) => `\`{${a}}\``).join(", ")})` : "";
+      const eigene = e.alias.filter((a) => !BILLBEE_ALLE.has(a));
+      const alias = eigene.length ? ` (auch ${eigene.map((a) => `\`{${a}}\``).join(", ")})` : "";
       out.push(`| \`{${e.name}}\`${alias} | ${e.beschreibung} | ${String(e.beispiel).replace(/\n/g, " / ")} |`);
     }
     out.push("");
   }
   return out.join("\n");
+}
+
+/** Tabelle der Billbee-Platzhalter, die iou.fm versteht (für die Anleitung). */
+export function billbeeDocsMarkdown() {
+  return ["| Billbee | iou.fm |", "|---|---|", ...Object.entries(BILLBEE_PLATZHALTER).flatMap(([n, al]) => al.map((a) => `| \`{${a}}\` | \`{${n}}\` |`))].join("\n");
 }

@@ -58,3 +58,21 @@ plan-kreislauf.md
 spikes/*/target/
 /src-tauri/kreislauf-pdf/target/
 /src-tauri/kreislauf-pdf/Cargo.lock
+
+# Hilfsdateien von Claude (nicht committen)
+/.claude-tmp/
+/src-tauri/.mail_patch.rs
+
+# Zahlungs- und Buchhaltungsdateien NIE ins Repo (echte IBANs/Namen/Beträge).
+# Die App legt sie im eigenen Archiv ab; hier landen nur Downloads.
+/*.xml
+!/pain001_testdatei_anonym.xml
+*_SEPA*.xml
+*Erstattung*.xml
+*Rechnungen_SEPA*.xml
+/*.csv
+DATEV_Buchungsstapel_*.csv
+Historie_*.csv
+Stornos_Erstattungen_*.csv
+Versand-Archiv_*.csv
+/12_10_26_Erstattung_SEPA_komplett.xml

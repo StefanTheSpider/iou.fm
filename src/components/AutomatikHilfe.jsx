@@ -1,0 +1,130 @@
+// Hilfe-Bausteine für die Automatik: verständliche Erklärungen direkt dort, wo man sie braucht.
+// Inhalt passt zur Bedienungsanleitung (Abschnitte „Regeln verstehen“ und „Platzhalter richtig einsetzen“).
+import { useState } from "react";
+import { placeholdersFor, GRUPPEN, BILLBEE_PLATZHALTER } from "../lib/kreislauf/placeholders.js";
+
+const box = { background: "var(--bg2, #f6f7f9)", borderRadius: 8, padding: "10px 12px", marginTop: 8 };
+const tab = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
+const td = { padding: "4px 6px", borderTop: "1px solid var(--line, #e3e6ea)", verticalAlign: "top" };
+
+// Kleine Erklärung unter einer Überschrift im Regel-Editor.
+export function Tipp({ children }) {
+  return <p className="note" style={{ marginTop: -4 }}>💡 {children}</p>;
+}
+
+// Große, aufklappbare Erklärung oben in der Automatik.
+export function RegelnErklaert() {
+  return (
+    <details className="card">
+      <summary style={{ cursor: "pointer" }}><b>So funktionieren Regeln</b> <span className="note">(in 2 Minuten verstanden, mit Beispielen)</span></summary>
+
+      <p>Jede Regel ist ein ganzer Satz mit drei Teilen:</p>
+      <div style={box}>
+        <b>Wann</b> passiert etwas? → <b>Nur wenn</b> das zutrifft … → <b>Dann</b> mach das.
+        <p className="note" style={{ margin: "6px 0 0" }}>Beispiel: <i>Wenn eine Shopify-Bestellung bezahlt wurde, nur wenn das Lieferland Deutschland ist, dann Rechnung erstellen und per E-Mail senden.</i></p>
+      </div>
+
+      <h4>Die drei Teile</h4>
+      <table style={tab}><tbody>
+        <tr><td style={td}><b>Wann?</b></td><td style={td}>Der Auslöser. Genau einer pro Regel, z. B. „neue Bestellung“, „Bestellung bezahlt“, „Rechnung überfällig (14 Tage)“ oder „jeden Montag um 8 Uhr“.</td></tr>
+        <tr><td style={td}><b>Nur wenn …</b></td><td style={td}>Filter. Leer lassen heißt: gilt immer. Mehrere Punkte: wähle „alle Punkte passen“ (UND) oder „mindestens ein Punkt passt“ (ODER).</td></tr>
+        <tr><td style={td}><b>Dann …</b></td><td style={td}>Die Schritte, von oben nach unten. Ein Schritt kann warten („3 Tage warten“), danach geht es automatisch weiter.</td></tr>
+      </tbody></table>
+
+      <h4>Welche Regel zuerst? Welche hebt welche auf?</h4>
+      <ul style={{ margin: "4px 0 0 18px" }}>
+        <li><b>Reihenfolge:</b> Passieren mehrere Regeln beim selben Ereignis, laufen sie in der Reihenfolge der Liste, oben zuerst. Mit ↑ ↓ änderst du sie.</li>
+        <li><b>Alle passenden Regeln laufen.</b> Eine Regel hebt eine andere nicht von selbst auf.</li>
+        <li><b>„Danach keine weiteren Regeln“:</b> Hakst du das bei einer Regel an und sie greift, laufen die Regeln darunter für dieses Ereignis nicht mehr. Greift sie nicht (Bedingung passt nicht), geht es normal mit der nächsten weiter.</li>
+        <li><b>Nie doppelt:</b> Jeder Schritt läuft pro Bestellung bzw. Rechnung höchstens einmal, auch wenn Shopify ein Ereignis zweimal meldet.</li>
+        <li><b>Ausgeschaltete Regeln</b> werden einfach übersprungen.</li>
+      </ul>
+
+      <div style={box}>
+        <b>Faustregel für unterschiedliche Rechnungen:</b> die speziellen Fälle nach oben, mit Haken bei „Danach keine weiteren Regeln“. Die allgemeine Regel ganz nach unten, ohne Bedingung.
+        <table style={{ ...tab, marginTop: 6 }}><tbody>
+          <tr><td style={td}>1.</td><td style={td}>Wenn bezahlt, nur wenn Tags der Bestellung enthalten „Reise“ → Rechnung mit § 25 UStG, <b>danach keine weiteren Regeln</b></td></tr>
+          <tr><td style={td}>2.</td><td style={td}>Wenn bezahlt, nur wenn Lieferland ist nicht Deutschland → Rechnung auf Englisch, <b>danach keine weiteren Regeln</b></td></tr>
+          <tr><td style={td}>3.</td><td style={td}>Wenn bezahlt → normale Rechnung (für alles Übrige)</td></tr>
+        </tbody></table>
+        <p className="note" style={{ margin: "6px 0 0" }}>Eine Reise-Bestellung bekommt nur Regel 1. Eine Bestellung aus Österreich nur Regel 2. Alles andere landet bei Regel 3.</p>
+      </div>
+
+      <h4>Beispiele zum Nachbauen</h4>
+      <ul style={{ margin: "4px 0 0 18px" }}>
+        <li><b>Rechnung sofort:</b> Wann: Bestellung bezahlt. Dann: Rechnung erstellen, E-Mail mit Rechnung senden.</li>
+        <li><b>Firmenkunden mit Zahlungsziel:</b> Wann: neue Bestellung. Nur wenn: Kundenart ist Firmenkunde. Dann: Rechnung erstellen (Zahlungsziel 30 Tage), E-Mail senden.</li>
+        <li><b>Mahnen:</b> Wann: Rechnung 14 Tage überfällig. Dann: nächste Mahnstufe erstellen und mailen. Läuft nur, wenn die App deinen Zahlungsstand geschickt hat. Bezahlte Rechnungen werden nicht gemahnt.</li>
+        <li><b>Erstattung:</b> Wann: Geld erstattet. Dann: Gutschrift erstellen und mailen.</li>
+        <li><b>Stammkunden danken:</b> Wann: Bestellung bezahlt. Nur wenn: Anzahl Bestellungen des Kunden ist mindestens 5. Dann: E-Mail „Danke“ senden.</li>
+      </ul>
+
+      <h4>Sicher ausprobieren</h4>
+      <p className="note" style={{ marginTop: 0 }}>Mit <b>„Probelauf“</b> siehst du, was eine Regel mit einer echten Bestellung tun würde, ohne etwas zu senden oder eine Nummer zu verbrauchen. Jede E-Mail-Vorlage hat eine <b>Test-E-Mail</b> an dich selbst. Neue Regeln laufen nur für Ereignisse ab dem Einschalten, nie rückwirkend.</p>
+    </details>
+  );
+}
+
+const ANWENDUNGEN = [
+  ["den Kunden anreden", "{Kunde.AnredeFoermlich},", "Sehr geehrte Frau Dr. Müller,"],
+  ["locker anreden, Firmen förmlich", "{wenn Kunde.Firma}Sehr geehrte Damen und Herren,{sonst}Hallo {Kunde.Vorname},{/wenn}", "je nach Kunde der eine oder andere Gruß"],
+  ["die Rechnung nennen", "Rechnung {Beleg.Nummer} vom {Beleg.Datum}", "Rechnung RE-2026-00042 vom 02.12.2026"],
+  ["die Bestellung nennen", "Ihre Bestellung {Bestellung.Nummer}", "Ihre Bestellung 1001"],
+  ["aufzählen, was gekauft wurde", "{Bestellung.Artikel}", "2 × Ticket Konzert, 1 × Hotel"],
+  ["Betrag und Frist", "Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.", "Bitte überweisen Sie 54,89 € bis 16.12.2026."],
+  ["eine Frist ab heute", "bis {Heute+7T}", "bis 09.12.2026"],
+  ["nur bei offenem Betrag zur Zahlung auffordern", "{wenn Betrag.Offen}Bitte zahlen Sie bis {Zahlung.Faellig}.{sonst}Vielen Dank, schon bezahlt.{/wenn}", "je nach Zahlungsstand"],
+  ["Datum anders schreiben", "{Beleg.Datum:TT. MMMM JJJJ}", "2. Dezember 2026"],
+  ["Betrag ohne €-Zeichen", "{Betrag.Brutto:ohneWährung}", "54,89"],
+];
+
+// Platzhalter-Hilfe im Vorlagen-Editor: Anwendungsfälle zum Einfügen, alle Platzhalter, Billbee-Namen.
+export function PlatzhalterHilfe({ onEinfuegen, kontext = "email" }) {
+  const [reiter, setReiter] = useState("faelle");
+  const alle = placeholdersFor(kontext);
+  const knopf = (x) => <button key={x[0]} className={`btn small ${reiter === x[0] ? "" : "ghost"}`} onClick={() => setReiter(x[0])}>{x[1]}</button>;
+  return (
+    <details style={{ marginTop: 8 }} open>
+      <summary className="note" style={{ cursor: "pointer" }}><b>Platzhalter: so setzt du sie ein</b></summary>
+      <p className="note" style={{ margin: "4px 0" }}>Ein Platzhalter ist ein Wort in geschweiften Klammern. Beim Senden wird er durch den echten Wert ersetzt: aus <code>{"{Beleg.Nummer}"}</code> wird „RE-2026-00042“. Klick auf „Einfügen“ setzt ihn an die Stelle, an der dein Cursor im Text steht. Groß- und Kleinschreibung ist egal, Tippfehler werden rot angezeigt.</p>
+      <div className="row" style={{ gap: 6, margin: "6px 0" }}>{[["faelle", "Was möchtest du schreiben?"], ["alle", "Alle Platzhalter"], ["billbee", "Von Billbee umsteigen"]].map(knopf)}</div>
+      {reiter === "faelle" && (
+        <table style={tab}><tbody>
+          {ANWENDUNGEN.map(([wozu, code, ergebnis]) => (
+            <tr key={wozu}>
+              <td style={td}>{wozu}</td>
+              <td style={td}><code>{code}</code><div className="note">→ {ergebnis}</div></td>
+              <td style={td}>{onEinfuegen && <button className="btn ghost small" onClick={() => onEinfuegen(code)}>Einfügen</button>}</td>
+            </tr>
+          ))}
+        </tbody></table>
+      )}
+      {reiter === "alle" && GRUPPEN.map((g) => {
+        const xs = alle.filter((p) => p.gruppe === g);
+        if (!xs.length) return null;
+        return (
+          <div key={g} style={{ marginTop: 6 }}>
+            <b className="note">{g}</b>
+            {xs.map((p) => (
+              <div key={p.name} className="row" style={{ alignItems: "center", gap: 6 }}>
+                <code style={{ minWidth: 200 }}>{`{${p.name}}`}</code>
+                <span className="note" style={{ flex: 1 }}>{p.beschreibung}{p.beispiel ? ` (z. B. ${p.beispiel})` : ""}</span>
+                {onEinfuegen && <button className="btn ghost small" onClick={() => onEinfuegen(`{${p.name}}`)}>Einfügen</button>}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {reiter === "billbee" && (
+        <>
+          <p className="note">Du kannst deine Billbee-Texte einfach hineinkopieren. Diese Billbee-Platzhalter versteht iou.fm automatisch:</p>
+          <table style={tab}><tbody>
+            {Object.entries(BILLBEE_PLATZHALTER).flatMap(([iou, bb]) => bb.map((b) => (
+              <tr key={b}><td style={td}><code>{`{${b}}`}</code></td><td style={td}>wird zu <code>{`{${iou}}`}</code></td></tr>
+            )))}
+          </tbody></table>
+        </>
+      )}
+    </details>
+  );
+}

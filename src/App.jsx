@@ -40,6 +40,7 @@ import { DEMO_DATA } from "./lib/demoData.js";
 import BRANDING from "./branding.js";
 import { applyTheme } from "./lib/theme.js";
 import { useOpenBankingAuto } from "./components/OpenBanking.jsx";
+import AutomatikHintergrund from "./components/AutomatikHintergrund.jsx";
 
 export default function App() {
   const [session, setSession] = useState(null); // { data, key, salt }
@@ -673,6 +674,7 @@ export default function App() {
             {tab === "erstattung" && <Erstattungen data={data} updateData={effUpdateData} profile={payoutMode} canPay={isAdmin} feed={feed} onAppRefunds={demoMode ? null : bookAppRefunds} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} />}
             {tab === "rechnung" && rechnungOn && <Rechnungspruefung data={data} updateData={effUpdateData} />}
             {tab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : sendBelegeRouted} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} />}
+            {kreislaufOn && !demoMode && <AutomatikHintergrund session={session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} />}
             {tab === "kreislauf" && kreislaufOn && <Kreislauf data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} onNextNumber={nextNumber} blobs={kreislaufBlobs} pruefeKosit={demoMode ? null : (xml) => validateWithKosit(sessionRef.current, xml)} sendeMail={demoMode ? null : (p) => sendeMail(sessionRef.current, p)} session={demoMode ? null : session} />}
             {tab === "anfragen" && <Anfragen feed={feed} onRefresh={refreshFeed} busy={feedBusy} />}
             {tab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}

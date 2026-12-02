@@ -1,7 +1,10 @@
 // App-Seite der Automatik (Wenn-Dann-Regeln auf dem Hub, server/automatik.mjs):
 // Paket für den Hub bauen, hochladen, Status/Protokoll holen, Test-E-Mail, Eingang übernehmen.
 import { HUB_URL } from "../../config.js";
-import { STANDARD_VORLAGEN } from "./regeln.js";
+import { STANDARD_VORLAGEN, brauchtZahlstand } from "./regeln.js";
+export { brauchtZahlstand };
+import { mahnUebersicht } from "./mahnung.js";
+import { aendern as belegAendern } from "./documents.js";
 
 const api = (s, p) => HUB_URL.replace(/\/+$/, "") + `/api/tenants/${s.tenantId}/automatik${p}`;
 async function call(session, pfad, { method = "GET", body } = {}, fetchImpl = fetch) {
@@ -28,6 +31,47 @@ export const probelaufServer = (s, regel, extra = {}, f) => call(s, "/probelauf"
 export const manuell = (s, regelId, bestellnummern, f) => call(s, "/manuell", { method: "POST", body: { regelId, bestellnummern } }, f);
 export const holeEingang = (s, f) => call(s, "/eingang", {}, f);
 export const quittieren = (s, ids, f) => call(s, "/eingang/quittung", { method: "POST", body: { ids } }, f);
+export const offeneSenden = (s, posten, f) => call(s, "/offene", { method: "PUT", body: { posten } }, f);
+export const manuellRechnungen = (s, regelId, rechnungsnummern, f) => call(s, "/manuell", { method: "POST", body: { regelId, rechnungsnummern } }, f);
+
+/**
+ * Offene Rechnungen mit Zahlungsstand aus dem Zahlungsabgleich – nur das, was der Hub für
+ * Mahnungen braucht (Beleg ohne Archiv-Verweise, offener Betrag, Fälligkeit).
+ */
+export function offenePosten(data = {}, heute) {
+  return mahnUebersicht(data.documents || [], data.matches || [], data.company || {}, heute)
+    .map((e) => ({ doc: { ...e.doc, blobs: undefined, mahnungen: (e.doc.mahnungen || []).map((m) => ({ ...m, blobs: undefined })) }, offenCent: e.offenCent, faellig: e.faellig }));
+}
+
+let letzterStand = { hash: "", at: 0 };
+/** Zahlungsstand an den Hub, wenn eine Regel ihn braucht und er sich geändert hat (sonst alle 6 Stunden). */
+export async function zahlstandSenden(session, data = {}, { erzwingen = false } = {}, fetchImpl) {
+  if (!brauchtZahlstand((data.automatikRegeln || []).filter((r) => !r.deleted))) return false;
+  const posten = offenePosten(data);
+  const hash = JSON.stringify(posten.map((p) => [p.doc.id, p.offenCent, (p.doc.mahnungen || []).length, p.doc.status]));
+  if (!erzwingen && hash === letzterStand.hash && Date.now() - letzterStand.at < 6 * 3600000) return false;
+  await offeneSenden(session, posten, fetchImpl);
+  letzterStand = { hash, at: Date.now() };
+  return true;
+}
+
+let laeuft = null;
+/**
+ * Eingang abholen, ins eigene Dokument übernehmen und quittieren. Läuft nie doppelt (Hintergrund
+ * und Automatik-Tab teilen sich das). Liefert { anzahl, mahnungen }.
+ */
+export function eingangUebernehmen(session, { data, updateData, blobs }, fetchImpl) {
+  if (laeuft) return laeuft;
+  laeuft = (async () => {
+    const { eingang } = await holeEingang(session, fetchImpl);
+    if (!eingang?.length) return { anzahl: 0, mahnungen: 0 };
+    const v = await eingangVorbereiten(eingang, blobs?.put, data);
+    updateData((d) => v.aendern(d));
+    if (v.ids.length) await quittieren(session, v.ids, fetchImpl);
+    return { anzahl: v.anzahl, mahnungen: v.mahnungen };
+  })().finally(() => { laeuft = null; });
+  return laeuft;
+}
 
 const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -45,7 +89,7 @@ export function alleVorlagen(data = {}) {
 export async function paketBauen(data = {}, getBlob) {
   const layouts = (data.layouts || []).filter((l) => !l.deleted);
   const bilder = {};
-  for (const l of layouts) for (const ref of [l.logo, l.briefpapier?.seite1, l.briefpapier?.folge]) {
+  for (const l of layouts) for (const ref of [l.logo, l.briefpapier?.seite1, l.briefpapier?.folge, ...(l.anhaenge || []).filter((a) => a.mitEmail !== false).map((a) => a.ref)]) {
     if (ref?.hash && !bilder[ref.hash] && getBlob) { try { bilder[ref.hash] = b64(await getBlob(ref)); } catch { /* fehlt → ohne Bild */ } }
   }
   const K = ["id", "nr", "typ", "firma", "anrede", "titel", "vorname", "nachname", "strasse", "zusatz", "plz", "ort", "land", "email", "eRechnungEmail", "telefon", "ustId", "leitwegId", "sprache", "format", "zahlungszielTage", "shopifyId"];
@@ -66,8 +110,9 @@ export async function hochladen(session, data, getBlob, fetchImpl) {
  * Vom Hub erzeugte Belege und Kunden ins eigene (E2E-)Dokument übernehmen. PDFs/XML gehen
  * verschlüsselt in den Blob-Speicher. Liefert { aendern(data) → data, ids, anzahl }.
  */
-export async function eingangVorbereiten(eingang = [], putBlob) {
-  const docs = [], kunden = [], ids = [];
+export async function eingangVorbereiten(eingang = [], putBlob, data = null) {
+  const docs = [], kunden = [], ids = [], mahnungen = [];
+  const bekannt = new Set((data?.documents || []).map((d) => d.id));
   for (const e of eingang) {
     if (e.art === "kunde" && e.kunde) { kunden.push(e.kunde); ids.push(e.id); continue; }
     if ((e.art === "beleg" || e.art === "entwurf") && e.doc) {
@@ -79,12 +124,25 @@ export async function eingangVorbereiten(eingang = [], putBlob) {
         doc = { ...doc, blobs };
       }
       docs.push(doc); ids.push(e.id);
+      continue;
+    }
+    if (e.art === "mahnung" && e.docId && e.mahnung) {
+      // Nur quittieren, wenn die Rechnung in der App existiert (oder gerade mitkommt).
+      const da = !data || bekannt.has(e.docId) || docs.some((d) => d.id === e.docId);
+      let m = { ...e.mahnung };
+      if (e.pdf && putBlob) m.blobs = { pdf: await putBlob(unb64(e.pdf), { mime: "application/pdf", name: `${m.name} ${e.nummer || ""}.pdf`.trim() }) };
+      mahnungen.push({ docId: e.docId, m });
+      if (da) ids.push(e.id);
     }
   }
   const aendern = (d) => ({
     ...d,
     customers: [...(d.customers || []), ...kunden.filter((k) => !(d.customers || []).some((x) => x.id === k.id))],
-    documents: [...(d.documents || []).filter((x) => !docs.some((n) => n.id === x.id && !x.lockedAt)), ...docs.filter((n) => !(d.documents || []).some((x) => x.id === n.id && x.lockedAt))],
+    documents: [...(d.documents || []).filter((x) => !docs.some((n) => n.id === x.id && !x.lockedAt)), ...docs.filter((n) => !(d.documents || []).some((x) => x.id === n.id && x.lockedAt))]
+      .map((x) => {
+        const neu = mahnungen.filter((n) => n.docId === x.id && !(x.mahnungen || []).some((y) => y.id === n.m.id)).map((n) => n.m);
+        return neu.length ? belegAendern(x, { mahnungen: [...(x.mahnungen || []), ...neu] }) : x;
+      }),
   });
-  return { aendern, ids, anzahl: docs.length };
+  return { aendern, ids, anzahl: docs.length, mahnungen: mahnungen.length };
 }

@@ -88,6 +88,7 @@ Nur sichtbar, wenn ein Admin unter **Stammdaten → Module** „Angebote & Rechn
 **Einmal einrichten (Bereich „Firma & Nummernkreise")**
 1. Firmendaten eintragen: Name, Anschrift, Steuernummer oder USt-IdNr., Bankverbindung (Auftraggeberkonto aus den Stammdaten wählen). Kleinunternehmer setzen den Haken „§ 19 UStG".
 2. Nummernkreise prüfen. Vorgabe: `AN-{JJJJ}-{Zähler:4}` für Angebote, `RE-{JJJJ}-{Zähler:5}` für Rechnungen, Neubeginn jedes Jahr. Du kannst Muster, erste Nummer und Rücksetzung (jedes Jahr, jeden Monat, nie) ändern.
+3. Brauchst du getrennte Rechnungsnummern, z. B. für Reisen und für Tickets → klicke **+ Weiteren Rechnungs-Nummernkreis anlegen** und gib ihm einen Namen und ein eigenes Muster. Welche Rechnung welchen Kreis nutzt, legst du in der **Automatik** im Schritt **Beleg erstellen** fest.
 
 **Kunden und Leistungen anlegen**
 - **Kunden:** Firmenkunde, Privatkunde oder Behörde. Bei Behörden ist die **Leitweg-ID** Pflicht, sonst wird die XRechnung abgelehnt. Pro Kunde wählst du das bevorzugte E-Rechnungsformat.
@@ -114,6 +115,7 @@ Nur sichtbar, wenn ein Admin unter **Stammdaten → Module** „Angebote & Rechn
 3. **Logo** als PNG oder JPEG hochladen, Breite und Position wählen. Oder ein **Briefpapier** als PDF, PNG oder JPEG hochladen: Hat das PDF zwei Seiten, wird die zweite für die Folgeseiten genutzt. Mit Briefpapier entfallen Logo und Fußzeile, weil dein Briefpapier sie schon enthält.
 4. Spalten der Positionstabelle ein- oder ausblenden (z. B. Rabatt oder USt.-Satz), Linienart, Ränder, Falzmarken und Fußzeile einstellen.
 5. Unter **Gilt für** legst du fest, ob das Layout für alle Belege oder nur z. B. für Angebote gilt. **Als Standard verwenden** macht es zur Vorgabe.
+6. **Feste Anhänge**: Lade PDFs wie AGB, Widerrufsbelehrung oder den Sicherungsschein für Pauschalreisen hoch. Mit Haken bei **mit E-Mail senden** gehen sie bei jeder automatischen E-Mail mit einem Beleg in diesem Layout mit. So kannst du z. B. ein Layout „Reise“ mit Sicherungsschein und ein Layout „Tickets“ ohne anlegen.
 
 Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fensterumschlag passt. Pflichtangaben wie Steuernummer, Rechnungsdatum und Leistungszeitraum druckt die App immer mit. PDFs erzeugt nur die installierte App (Mac/Windows), nicht die Browser-Version.
 
@@ -142,14 +144,20 @@ Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt
 **Rechnungen automatisch erstellen und senden (Bereich „Automatik")**
 1. Ich möchte, dass jede Shopify-Bestellung automatisch eine Rechnung per E-Mail bekommt → öffne **Angebote & Rechnungen → Automatik**. Lies den Kasten **Bevor du einschaltest**, setze den Haken und klicke **Automatik einschalten**. Ab dann arbeitet iou.fm auch, wenn die App geschlossen ist.
 2. Unter **Fertige Abläufe zum Einschalten** wählst du einen Ablauf, z. B. **Shopify-Bestellung: Rechnung sofort mailen** oder **… erst nach Zahlung**, und klickst **Übernehmen und anpassen**. Speichere ihn und setze in **Meine Regeln** den Haken davor. Erst dann läuft die Regel.
-3. Jede Regel liest sich wie ein Satz: **Wann** (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, täglich um 8 Uhr), **Nur wenn** (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags) und **Dann** (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.
-4. **Probelauf**: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt.
-5. **Rechnungsformat**: Bei **passend zum Kunden** bekommen Behörden mit Leitweg-ID eine XRechnung, Firmen eine ZUGFeRD-Rechnung und Privatkunden ein PDF. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.
-6. **E-Mail-Vorlagen**: Unter **E-Mail-Vorlagen → Bearbeiten & testen** änderst du Betreff und Text mit Platzhaltern wie `{Bestellung.Nummer}`. **Test-E-Mail senden** schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.
-7. Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.
-8. **Was ist passiert?** zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".
-9. Erstellte Rechnungen holt die App automatisch ab, sobald du sie öffnest. Sie erscheinen festgeschrieben in **Angebote & Rechnungen** und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.
-10. **Ausschalten** löscht alle Daten der Automatik auf dem Server sofort.
+3. Jede Regel liest sich wie ein Satz: **Wann** (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, neuer Kunde, Rechnung X Tage überfällig, täglich um 8 Uhr), **Nur wenn** (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags, Stückzahl, Versandkosten, teilweise bezahlt, Anzahl Bestellungen oder Umsatz des Kunden) und **Dann** (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Mahnung senden, Rechnungsnummer in Shopify speichern, andere Adresse benachrichtigen, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.
+4. **Probelauf**: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt. Bei Regeln für überfällige Rechnungen prüft der Probelauf deine offenen Rechnungen.
+5. **Verschiedene Rechnungen für verschiedene Fälle**: Im Schritt **Beleg erstellen** wählst du je Regel das Layout (z. B. „Reise noch nicht bezahlt“), die Sprache (Deutsch oder Englisch), das Zahlungsziel, den Nummernkreis und bei Bedarf die Steuer-Sonderregel (Reiseleistung § 25 oder Differenzbesteuerung § 25a; dann steht auf der Rechnung keine Umsatzsteuer, sondern der Pflichthinweis). Eine Regel „Vorkasse-Reisen“ kann so ein anderes Layout und andere Nummern bekommen als „Tickets bezahlt“.
+6. **Reihenfolge**: Die Regeln laufen von oben nach unten. Mit den Pfeilen in **Meine Regeln** änderst du die Reihenfolge. Hakst du in einer Regel **danach keine weiteren Regeln ausführen** an, laufen die Regeln darunter für dasselbe Ereignis nicht mehr, sobald diese greift. Unter **Bemerkung** notierst du, wofür die Regel da ist.
+7. **Mahnungen automatisch**: Übernimm den Ablauf **Zahlungserinnerung nach 7 Tagen**. Die Automatik nimmt die Stufen, Gebühren und Texte aus **Mahnwesen → Mahnstufen einstellen**, erstellt das Mahnschreiben als PDF und mailt es. Sie mahnt nur, wenn die App ihr in den letzten 3 Tagen den Zahlungsstand geschickt hat. Öffne iou.fm also regelmäßig und rufe die Kontoumsätze ab. Gemahnt wird nur zwischen 8 und 20 Uhr. Die Mahnung erscheint danach im **Mahnwesen** an der Rechnung.
+8. **Rechnungsnummer in Shopify**: Der Schritt speichert Rechnungsnummer und -datum an der Shopify-Bestellung (unter Metafelder). Dafür braucht iou.fm in Shopify das Recht „Bestellungen bearbeiten“. Fehlt es, steht im Protokoll, dass du Shopify neu verbinden sollst.
+9. **Andere Adresse benachrichtigen**: Meldet Bestellnummer, Rechnungsnummer und Beträge an eine Internetadresse, z. B. an Zapier oder dein eigenes System. Erlaubt sind nur https-Adressen.
+10. **Exportieren und Importieren**: Unter **Meine Regeln** speicherst du alle Regeln samt eigenen Vorlagen als Datei. Importierte Regeln sind zuerst ausgeschaltet.
+11. **Rechnungsformat**: Bei **passend zum Kunden** bekommen Behörden mit Leitweg-ID eine XRechnung, Firmen eine ZUGFeRD-Rechnung und Privatkunden ein PDF. Steuersätze, Rabatte und Versandkosten übernimmt iou.fm aus Shopify, auch ausländische Sätze (OSS). Der Rechnungsbetrag stimmt auf den Cent mit Shopify überein.
+12. **E-Mail-Vorlagen**: Unter **E-Mail-Vorlagen → Bearbeiten & testen** änderst du Betreff und Text mit Platzhaltern wie `{Bestellung.Nummer}`. **Test-E-Mail senden** schickt dir die Mail an deine Firmenadresse, mit Musterdaten oder einer echten Bestellnummer. Der Betreff beginnt mit [TEST], die Rechnung heißt TEST-0001 und verbraucht keine echte Nummer.
+13. Die Mails gehen über dein eigenes Postfach (wie beim Belegversand an DATEV). Ist keins verbunden oder nicht erreichbar, verschickt iou.fm sie mit deiner Firmenadresse als Antwort-Adresse.
+14. **Was ist passiert?** zeigt jede Ausführung mit Zeit, Regel, Bestellung und Ergebnis. Fehler stehen dort in Klartext, z. B. „Anmeldung am Postfach fehlgeschlagen".
+15. Erstellte Rechnungen und Mahnungen holt die App automatisch ab, sobald sie geöffnet ist, egal in welchem Bereich du bist. Sie erscheinen festgeschrieben in **Angebote & Rechnungen** und sind im Archiv. Jede Bestellung bekommt höchstens eine Rechnung, auch wenn Shopify eine Meldung doppelt schickt. Bestellungen von vor dem Einschalten bleiben unberührt.
+16. **Ausschalten** löscht alle Daten der Automatik auf dem Server sofort.
 
 > Ändern sich Firmendaten, Gestaltung oder Kunden, klicke in der Automatik auf **Daten erneut an Server senden**. Regeln und Vorlagen schickt die App bei jedem Speichern selbst.
 
@@ -164,7 +172,139 @@ Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt
 
 > Eingehende E-Rechnungen im Tab **Rechnungen** zeigen jetzt ein Prüfsiegel **„EN 16931 ✓"** oder die Zahl der Fehler. Fährst du mit der Maus darüber, siehst du die gefundenen Fehler.
 
-### Platzhalter
+### Regeln verstehen: der Leitfaden mit Beispielen
+
+Eine Regel ist ein Satz mit drei Teilen. Wenn du den Satz laut vorlesen kannst, stimmt die Regel.
+
+**Hilfe direkt in der App:** Unter **Automatik** klappst du **So funktionieren Regeln** auf, dort steht diese Anleitung in kurz. Im Regel-Editor erklärt unter Wann, Nur wenn und Dann jeweils ein 💡-Hinweis, was hier hineingehört.
+
+> **Wenn** eine Shopify-Bestellung bezahlt ist **und** die Zahlart Vorkasse ist: **dann** Rechnung im Layout „Reise bezahlt“ erstellen, dann E-Mail „Rechnung an Kunden“ senden.
+
+| Teil | Frage | Beispiele |
+|---|---|---|
+| **Wann?** (Auslöser) | Bei welchem Ereignis soll iou.fm nachsehen? | neue Bestellung, Bestellung bezahlt, versendet, storniert, Geld erstattet, neuer Kunde, Rechnung erstellt, Rechnung X Tage überfällig, Zeitplan, von Hand |
+| **Nur wenn …** (Bedingungen) | Für welche Fälle gilt die Regel? Leer lassen heißt: immer. | Zahlart ist Vorkasse, Lieferland ist nicht DE, Kunde ist Firmenkunde, Artikel enthält „Ticket“, Summe mindestens 500 € |
+| **Dann …** (Schritte) | Was soll der Reihe nach passieren? | Rechnung erstellen, E-Mail an Kunden, Mahnung senden, Tag setzen, warten |
+
+Unter dem Editor steht immer der fertige Satz („So liest sich die Regel“). Lies ihn, bevor du speicherst. Er zeigt genau, was passieren wird.
+
+#### So legst du eine Regel an
+
+1. Ich möchte eine neue Regel → öffne **Angebote & Rechnungen → Automatik**. Nimm am besten einen **fertigen Ablauf** und klicke **Übernehmen und anpassen**. Für etwas ganz Eigenes klickst du **+ Eigene Regel**.
+2. Gib der Regel einen Namen, den du in einem Jahr noch verstehst, z. B. „Vorkasse Reisen: Rechnung bei Zahlung“. In **Bemerkung** schreibst du, warum es sie gibt.
+3. Wähle bei **Wann?** das Ereignis.
+4. Füge bei **Nur wenn …** Bedingungen hinzu. Bei mehreren Bedingungen wählst du **alle Punkte passen** (und) oder **mindestens ein Punkt passt** (oder).
+5. Füge bei **Dann …** die Schritte in der richtigen Reihenfolge hinzu. Erst **Beleg erstellen**, dann **E-Mail an Kunden**. Mit den Pfeilen verschiebst du Schritte.
+6. Klicke **Probelauf**. Du siehst für echte Bestellungen bzw. offene Rechnungen „greift: ja/nein“ und warum. Dabei passiert nichts.
+7. Klicke **Speichern** und setze in **Meine Regeln** den Haken davor. Erst dann läuft die Regel.
+
+#### Welche Regel läuft zuerst? Welche hebt welche auf?
+
+- **Pro Ereignis werden alle passenden Regeln ausgeführt**, von oben nach unten in der Reihenfolge von **Meine Regeln**. Zwei Regeln für „Bestellung bezahlt“ laufen also beide, wenn beide passen.
+- Die Reihenfolge änderst du mit den Pfeilen **↑ ↓** neben jeder Regel.
+- **„Danach keine weiteren Regeln ausführen“** ist der Stopp-Schalter. Greift eine Regel mit diesem Haken, laufen die Regeln darunter für dasselbe Ereignis nicht mehr. Greift sie nicht (weil eine Bedingung nicht passt), geht es ganz normal mit der nächsten Regel weiter.
+- Damit baust du „Sonderfall zuerst, Normalfall danach“:
+
+| Platz | Regel | Bedingung | Stopp |
+|---|---|---|---|
+| 1 | Firmenkunden: E-Rechnung | Kundenart ist Firmenkunde | ✓ |
+| 2 | Alle anderen: PDF-Rechnung | (keine) | |
+
+Eine Firma bekommt nur die E-Rechnung aus Regel 1. Regel 2 läuft für sie nicht. Alle anderen Kunden bekommen die PDF-Rechnung aus Regel 2.
+
+- **Doppelt passiert nichts**: Jede Bestellung bekommt höchstens eine Rechnung, auch wenn zwei Regeln „Rechnung erstellen“ enthalten oder Shopify eine Meldung zweimal schickt. Die zweite Regel überspringt den Schritt mit „gibt es schon“ und macht mit ihren übrigen Schritten weiter.
+- **Eine Rechnung löst neue Regeln aus**: Erstellt eine Regel eine Rechnung, laufen danach die Regeln mit dem Auslöser **Rechnung erstellt** (z. B. „Kopie an Buchhaltung“). So musst du die Buchhaltungs-Kopie nicht in jede Regel einbauen.
+- **Fehler stoppen nur die eigene Regel**: Scheitert ein Schritt (z. B. Postfach nicht erreichbar), laufen die übrigen Schritte dieser Regel nicht. Andere Regeln laufen trotzdem. Den Grund siehst du unter **Was ist passiert?**.
+
+#### Fertige Beispiele zum Nachbauen
+
+**1. Vorkasse: Rechnung erst nach Zahlung**
+Wann: Bestellung bezahlt · Nur wenn: Zahlart enthält „Vorkasse“, Rechnung wurde schon erstellt = nein · Dann: Beleg erstellen (Layout „Rechnung bezahlt“), E-Mail „Rechnung an Kunden“.
+
+**2. Andere Rechnung für Reisen als für Tickets**
+Regel A „Reisen“ (Platz 1, Stopp ✓): Wann: neue Bestellung · Nur wenn: ein Artikel enthält „Reise“ · Dann: Beleg erstellen (Layout „Reise“, Nummernkreis „Reisen“, Steuer: Reiseleistung § 25), E-Mail an Kunden. Im Layout „Reise“ hängt der Sicherungsschein als fester Anhang.
+Regel B „Tickets“ (Platz 2): Wann: neue Bestellung · Nur wenn: ein Artikel enthält „Ticket“ · Dann: Beleg erstellen (Layout „Tickets“), E-Mail an Kunden.
+
+**3. Englische Rechnung fürs Ausland**
+Wann: neue Bestellung · Nur wenn: Lieferland ist nicht DE, AT, CH · Dann: Beleg erstellen (Sprache Englisch), E-Mail an Kunden mit einer englischen Vorlage.
+
+**4. Zahlungserinnerung und Mahnung**
+Wann: Rechnung 7 Tage überfällig · Nur wenn: Rechnung ist noch offen, erreichte Mahnstufe ist genau 0 · Dann: Mahnung senden, 14 Tage warten (danach nur weiter, wenn die Rechnung noch offen ist), Mahnung senden. Die erste Mahnung ist die Zahlungserinnerung, die zweite die 1. Mahnung, mit Gebühren und Texten aus **Mahnwesen → Mahnstufen einstellen**.
+
+**5. Stammkunden danken**
+Wann: neue Bestellung · Nur wenn: Anzahl Bestellungen des Kunden mindestens 5 · Dann: Tag „Stammkunde“ setzen, E-Mail „Danke“ an Kunden.
+
+**6. Jede Rechnung an die Buchhaltung**
+Wann: Rechnung erstellt · Dann: E-Mail „Kopie an Buchhaltung“ an deine DATEV-Belegadresse.
+
+#### Was du wissen solltest
+
+- **Warten** ist ein normaler Schritt. Nach dem Warten prüft iou.fm auf Wunsch noch einmal mit frischen Daten, ob es weitergehen soll (z. B. „nur wenn noch offen“).
+- **Bestellungen von vor dem Einschalten** bleiben unberührt. Mit **Jetzt echt ausführen** startest du eine Regel bei Bedarf gezielt für einzelne Bestell- oder Rechnungsnummern.
+- **Mahnungen** gehen nur zwischen 8 und 20 Uhr raus und nur, wenn die App in den letzten 3 Tagen den Zahlungsstand geschickt hat. Eine sehr alte Rechnung, deren Stichtag mehr als 7 Tage zurückliegt, mahnt die Automatik nicht plötzlich nach dem Einschalten.
+- **Testen ohne Risiko**: **Probelauf** ändert nichts. **Test-E-Mail** geht nur an deine eigene Adresse, mit [TEST] im Betreff und der Nummer TEST-0001.
+- **Umzug von Billbee**: Billbee-Platzhalter wie `{OrderRef}` funktionieren auch hier (Tabelle unten). Kopiere deine Vorlagentexte einfach in **E-Mail-Vorlagen**.
+
+### Platzhalter richtig einsetzen
+
+Ein Platzhalter ist ein Wort in geschweiften Klammern, das beim Senden durch den echten Wert ersetzt wird. Aus `Ihre Rechnung {Beleg.Nummer}` wird „Ihre Rechnung RE-2026-00042“.
+
+**Am schnellsten in der App:** Im Editor einer E-Mail-Vorlage steht unter dem Text **Platzhalter: so setzt du sie ein**. Klick in den Betreff oder Text an die Stelle, wo der Wert hin soll, und dann bei einem Beispiel auf **Einfügen**. Der Reiter **Alle Platzhalter** zeigt jeden Platzhalter mit Beispielwert, der Reiter **Von Billbee umsteigen** die Billbee-Namen, die iou.fm versteht.
+
+| Ich möchte … | So schreibst du es | Ergebnis |
+|---|---|---|
+| den Kunden anreden | `{Kunde.AnredeFoermlich},` | Sehr geehrte Frau Dr. Müller, |
+| die Rechnungsnummer nennen | `Rechnung {Beleg.Nummer} vom {Beleg.Datum}` | Rechnung RE-2026-00042 vom 02.12.2026 |
+| die Bestellung nennen | `Ihre Bestellung {Bestellung.Nummer}` | Ihre Bestellung 1001 |
+| aufzählen, was gekauft wurde | `{Bestellung.Artikel}` | 2 × Ticket Konzert, 1 × Hotel |
+| den offenen Betrag und die Frist | `Bitte überweisen Sie {Betrag.Offen} bis {Zahlung.Faellig}.` | Bitte überweisen Sie 54,89 € bis 16.12.2026. |
+| eine Frist ab heute | `bis {Heute+7T}` | bis 09.12.2026 |
+| etwas nur bei offenen Rechnungen sagen | `{wenn Betrag.Offen}Bitte zahlen Sie bis {Zahlung.Faellig}.{sonst}Vielen Dank, schon bezahlt.{/wenn}` | je nach Fall der eine oder andere Satz |
+| Firmen anders ansprechen als Privatleute | `{wenn Kunde.Firma}Sehr geehrte Damen und Herren,{sonst}Hallo {Kunde.Vorname},{/wenn}` | je nach Kunde |
+| einen Dateinamen bauen | `Rechnung {Beleg.Nummer} {Kunde.Nachname}` | Rechnung RE-2026-00042 Müller.pdf |
+
+**Wo welcher Platzhalter geht**: In **E-Mail-Vorlagen** und **Texten auf dem Beleg** gehen alle. In **Dateinamen** nur kurze Werte wie Nummer, Datum, Name. In **Mahn-Texten** zusätzlich `{Mahnung.…}`, z. B. `{Mahnung.Frist}`. In **Nummernkreisen** nur `{JJJJ}`, `{MM}`, `{Zähler:5}` und Ähnliche.
+
+**Tippfehler?** Der Editor unterstreicht unbekannte Platzhalter und schlägt den richtigen vor. Groß- und Kleinschreibung ist egal.
+
+#### Billbee-Platzhalter, die iou.fm versteht
+
+| Billbee | iou.fm |
+|---|---|
+| `{OrderRef}` | `{Bestellung.Nummer}` |
+| `{OrderNumber}` | `{Bestellung.Nummer}` |
+| `{ExternalOrderNumber}` | `{Bestellung.Nummer}` |
+| `{OrderDate}` | `{Bestellung.Datum}` |
+| `{ShopName}` | `{Bestellung.Shop}` |
+| `{PaymentMethod}` | `{Bestellung.Zahlart}` |
+| `{SoldArticles}` | `{Bestellung.Artikel}` |
+| `{SoldArticlesWithoutSku}` | `{Bestellung.Artikel}` |
+| `{InvoiceNumber}` | `{Beleg.Nummer}` |
+| `{InvoiceDate}` | `{Beleg.Datum}` |
+| `{BuyerFirstname}` | `{Kunde.Vorname}` |
+| `{InvoiceFirstname}` | `{Kunde.Vorname}` |
+| `{DeliveryFirstname}` | `{Kunde.Vorname}` |
+| `{BuyerLastname}` | `{Kunde.Nachname}` |
+| `{InvoiceLastname}` | `{Kunde.Nachname}` |
+| `{DeliveryLastname}` | `{Kunde.Nachname}` |
+| `{BuyerName}` | `{Kunde.Name}` |
+| `{BuyerCompany}` | `{Kunde.Firma}` |
+| `{InvoiceCompany}` | `{Kunde.Firma}` |
+| `{BuyerEmail}` | `{Kunde.EMail}` |
+| `{BuyerMail}` | `{Kunde.EMail}` |
+| `{DeliveryTitle}` | `{Kunde.Titel}` |
+| `{InvoiceTitle}` | `{Kunde.Titel}` |
+| `{OrderTotal}` | `{Betrag.Brutto}` |
+| `{TotalCost}` | `{Betrag.Brutto}` |
+| `{OrderNetAmount}` | `{Betrag.Netto}` |
+| `{PaidAmount}` | `{Betrag.Bezahlt}` |
+| `{OpenAmount}` | `{Betrag.Offen}` |
+| `{PaymentDueDate}` | `{Zahlung.Faellig}` |
+| `{CurrentDate}` | `{Heute}` |
+
+Nicht übernommen werden Billbee-Platzhalter für Sendungsnummern, Lager und Lieferscheine, weil iou.fm diese Bereiche nicht hat.
+
+### Alle Platzhalter zum Nachschlagen
 
 Platzhalter stehen in geschweiften Klammern. Du kannst sie in Texten, E-Mail-Vorlagen und Dateinamen verwenden.
 
@@ -256,6 +396,7 @@ Nur bei Rechnungen, die aus einer Shopify-Bestellung entstanden sind.
 | `{Bestellung.Shop}` | Shop, aus dem die Bestellung kommt | falcon-merch.myshopify.com |
 | `{Bestellung.Zahlart}` | Zahlart der Bestellung, z. B. PayPal | PayPal |
 | `{Bestellung.Tags}` | Tags der Bestellung, mit Komma getrennt | Merch, VIP |
+| `{Bestellung.Artikel}` | Gekaufte Artikel mit Menge, z. B. „2 × Ticket Konzert“ (ohne Versand) | 2 × Ticket Konzert, 1 × Hotel |
 
 #### Beträge
 

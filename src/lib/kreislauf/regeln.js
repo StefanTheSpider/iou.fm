@@ -84,6 +84,11 @@ export const BEDINGUNGEN = [
   B("bestellalter", "Alter der Bestellung (Tage)", "tage", (c) => (b(c).erstelltAm ? Math.floor(((c.jetzt || new Date()) - new Date(b(c).erstelltAm)) / TAG) : null)),
   B("tags", "Tags der Bestellung", "liste", (c) => b(c).tags),
   B("positionen.anzahl", "Anzahl Positionen", "zahl", (c) => (b(c).positionen || []).length),
+  B("artikel.menge", "Anzahl Artikel (Stückzahl)", "zahl", (c) => (b(c).positionen || []).reduce((n, p) => n + (Number(p.menge) || 0), 0)),
+  B("versandkosten", "Versandkosten (brutto)", "betrag", (c) => (b(c).versand ? b(c).versand.reduce((n, v) => n + (Number(v.bruttoCent ?? v.summeCent ?? v.preisCent) || 0), 0) : null)),
+  B("teilbezahlt", "Bestellung ist nur teilweise bezahlt", "ja", (c) => b(c).zahlstatus === "partially_paid" || (b(c).offenCent > 0 && b(c).offenCent < b(c).summeCent && b(c).zahlstatus !== "pending")),
+  B("hatZahldatum", "Bestellung hat ein Zahldatum", "ja", (c) => !!b(c).bezahltAm),
+  B("physisch", "Bestellung enthält physische Artikel", "ja", (c) => (b(c).positionen || []).some((p) => !p.digital)),
   B("artikel.text", "Ein Artikel (Titel oder SKU)", "liste", (c) => (b(c).positionen || []).flatMap((p) => [p.titel, p.sku])),
   B("nurDigital", "Bestellung enthält nur digitale Artikel", "ja", (c) => (b(c).positionen || []).length > 0 && b(c).positionen.every((p) => p.digital)),
   B("waehrung", "Währung", "auswahl", (c) => b(c).waehrung),
@@ -100,7 +105,7 @@ export const BEDINGUNGEN = [
   B("kunde.sprache", "Sprache des Kunden", "auswahl", (c) => c.kunde?.sprache || b(c).sprache || "de"),
   B("kunde.auftraege", "Anzahl Bestellungen des Kunden", "zahl", (c) => c.kundeStatistik?.auftraege ?? null),
   B("kunde.umsatz", "Umsatz des Kunden (brutto)", "betrag", (c) => c.kundeStatistik?.umsatzCent ?? null),
-  B("kunde.offen", "Kunde hat weitere offene Bestellungen", "ja", (c) => (c.kundeStatistik?.offeneBestellungen || 0) > 0),
+  B("kunde.offen", "Kunde hat weitere offene Rechnungen", "ja", (c) => (c.kundeStatistik?.offeneBestellungen || 0) > 0),
   B("kunde.email", "Kunde hat E-Mail-Adresse", "ja", (c) => !!(c.kunde?.email || b(c).email)),
   // Rechnung
   B("rechnung.vorhanden", "Rechnung wurde schon erstellt", "ja", (c) => !!c.rechnung),
@@ -197,15 +202,16 @@ function istText(def, ist) {
 // ------------------------------------------------------------------- Schritte ---
 export const FORMATE_TEXT = { auto: "passend zum Kunden", pdf: "PDF", "zugferd-en16931": "ZUGFeRD", "xrechnung-cii": "XRechnung", "xrechnung-ubl": "XRechnung (UBL)" };
 export const SCHRITTE = {
-  "beleg.erstellen": { label: "Beleg erstellen", satz: (s) => `${{ rechnung: "Rechnung", gutschrift: "Gutschrift", storno: "Stornorechnung", auftrag: "Auftragsbestätigung" }[s.art || "rechnung"]} erstellen (${FORMATE_TEXT[s.format || "auto"]})` },
+  "beleg.erstellen": { label: "Beleg erstellen", satz: (s) => `${{ rechnung: "Rechnung", gutschrift: "Gutschrift", storno: "Stornorechnung", auftrag: "Auftragsbestätigung" }[s.art || "rechnung"]} erstellen (${[FORMATE_TEXT[s.format || "auto"], s.sprache === "en" ? "auf Englisch" : "", s.steuerfall === "R25" ? "als Reiseleistung § 25" : s.steuerfall === "D25A" ? "differenzbesteuert § 25a" : "", s.zahlungszielTage !== "" && s.zahlungszielTage != null ? `zahlbar in ${s.zahlungszielTage} Tagen` : "", s.serieId ? `Nummernkreis ${s.serieId}` : ""].filter(Boolean).join(", ")})` },
   "mail.kunde": { label: "E-Mail an Kunden", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an den Kunden senden${s.bcc ? ` (Kopie an ${s.bcc})` : ""}` },
   "mail.adresse": { label: "E-Mail an Adresse", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an ${s.an || "?"} senden` },
+  webhook: { label: "Andere Adresse benachrichtigen (Webhook)", satz: (s) => `Daten an ${s.url || "?"} melden` },
   "status.setzen": { label: "Status ändern", satz: (s) => `Status auf „${s.status}“ setzen` },
   "tag.hinzu": { label: "Tag setzen", satz: (s) => `Tag „${s.tag}“ setzen` },
   "tag.weg": { label: "Tag entfernen", satz: (s) => `Tag „${s.tag}“ entfernen` },
   warten: { label: "Warten", satz: (s) => `${s.tage || 0} Tag${s.tage == 1 ? "" : "e"} warten${s.nurWenn?.liste?.length ? `, dann nur weiter, wenn ${s.nurWenn.liste.map(bedingungSatz).join(s.nurWenn.modus === "eine" ? " oder " : " und ")}` : ""}` },
-  mahnung: { label: "Mahnung senden", satz: () => "nächste Mahnstufe erstellen und senden" },
-  "shopify.anhaengen": { label: "Rechnung an Shopify-Bestellung hängen", satz: () => "Rechnungslink an der Shopify-Bestellung speichern" },
+  mahnung: { label: "Mahnung senden", satz: (s) => `nächste Mahnstufe (Erinnerung, 1. Mahnung …) erstellen und an den Kunden mailen${s.bcc ? ` (Kopie an ${s.bcc})` : ""}` },
+  "shopify.anhaengen": { label: "Rechnungsnummer in Shopify speichern", satz: () => "Rechnungsnummer und -datum an der Shopify-Bestellung speichern" },
 };
 const vorlageName = (vorlagen = [], id) => vorlagen.find((v) => v.id === id)?.name || "?";
 
@@ -225,7 +231,7 @@ export function regelSatz(r, { vorlagen = [] } = {}) {
   const wenn = a ? a.satz(r.ausloeser || {}) : "?";
   const bed = (r.bedingungen?.liste || []).length ? ` und ${r.bedingungen.liste.map(bedingungSatz).join(r.bedingungen.modus === "eine" ? " oder " : " und ")}` : "";
   const dann = (r.schritte || []).map((s) => SCHRITTE[s.typ]?.satz(s, vorlagen) || s.typ).join(", dann ");
-  return `Wenn ${wenn}${bed}: ${dann}.`;
+  return `Wenn ${wenn}${bed}: ${dann}.${r.stopp ? " Danach keine weiteren Regeln." : ""}`;
 }
 
 /** Fehler, die das Speichern verhindern (deutsch, für den Editor). */
@@ -255,6 +261,8 @@ export function validiereRegel(r, { vorlagen = [], layouts = [] } = {}) {
     if (s.typ === "warten" && !(Number(s.tage) > 0 || Number(s.stunden) > 0)) fehler.push(`${n}: Wie lange soll gewartet werden?`);
     if ((s.typ === "tag.hinzu" || s.typ === "tag.weg") && !String(s.tag || "").trim()) fehler.push(`${n}: Welcher Tag?`);
     if (s.typ === "beleg.erstellen" && s.layoutId && !layouts.some((l) => l.id === s.layoutId)) fehler.push(`${n}: Das gewählte Layout gibt es nicht mehr.`);
+    if (s.typ === "webhook" && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.url || "")) fehler.push(`${n}: Bitte eine Internetadresse mit https:// eintragen.`);
+    if (s.typ === "beleg.erstellen" && s.zahlungszielTage !== "" && s.zahlungszielTage != null && !(Number(s.zahlungszielTage) >= 0 && Number(s.zahlungszielTage) <= 365)) fehler.push(`${n}: Das Zahlungsziel muss zwischen 0 und 365 Tagen liegen.`);
     if (s.typ === "shopify.anhaengen" && !belegDa && AUSLOESER[r.ausloeser?.typ]?.objekt === "bestellung") fehler.push(`${n}: Vorher muss ein Beleg erstellt werden.`);
   });
   return fehler;
@@ -348,6 +356,29 @@ export const REZEPTE = [
     regel: { name: "Kopie an Buchhaltung", ausloeser: { typ: "rechnung.erstellt" }, bedingungen: { modus: "alle", liste: [] },
       schritte: [{ typ: "mail.adresse", vorlageId: "v-buchhaltung", an: "" }] } },
 ];
+
+/** Regeln in der festgelegten Reihenfolge (pos, sonst Anlagedatum). */
+export const sortiereRegeln = (regeln = []) => [...regeln].sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9) || (a.createdAt || 0) - (b.createdAt || 0));
+
+/** Regeln als Datei (ohne IDs der Umgebung): Export/Import zwischen Konten oder als Sicherung. */
+export function regelnExport(regeln = [], vorlagen = []) {
+  const genutzt = new Set(regeln.flatMap((r) => (r.schritte || []).map((s) => s.vorlageId)).filter(Boolean));
+  return { format: "iou.fm-regeln", version: 1, regeln: regeln.map(({ deleted, updatedAt, ...r }) => r), vorlagen: vorlagen.filter((v) => genutzt.has(v.id) && !STANDARD_VORLAGEN.some((x) => x.id === v.id)) };
+}
+export function regelnImport(datei, { jetzt = Date.now(), neueId = () => `r-${Math.random().toString(36).slice(2, 10)}` } = {}) {
+  if (datei?.format !== "iou.fm-regeln" || !Array.isArray(datei.regeln)) throw new Error("Das ist keine Regel-Datei von iou.fm.");
+  const vMap = new Map();
+  const vorlagen = (datei.vorlagen || []).map((v) => { const id = `v-${Math.random().toString(36).slice(2, 10)}`; vMap.set(v.id, id); return { ...v, id, createdAt: jetzt, updatedAt: jetzt }; });
+  const regeln = datei.regeln.map((r) => ({ ...r, id: neueId(), aktiv: false, createdAt: jetzt, updatedAt: jetzt,
+    schritte: (r.schritte || []).map((s) => (s.vorlageId && vMap.has(s.vorlageId) ? { ...s, vorlageId: vMap.get(s.vorlageId) } : s)) }));
+  return { regeln, vorlagen };
+}
+
+/** Braucht eine der aktiven Regeln den Zahlungsstand aus der App (Mahnungen, „Rechnung offen“)? */
+export function brauchtZahlstand(regeln = []) {
+  const nutzt = (g) => (g?.liste || []).some((x) => (x.liste ? nutzt(x) : /^rechnung\.(offen|mahnstufe)$|^kunde\.offen$/.test(x.feld)));
+  return regeln.some((r) => r.aktiv && !r.deleted && (r.ausloeser?.typ === "rechnung.ueberfaellig" || (r.schritte || []).some((s) => s.typ === "mahnung" || nutzt(s.nurWenn)) || nutzt(r.bedingungen)));
+}
 
 /** Rezept → neue Regel (aus). */
 export function regelAusRezept(rezeptId, { id = `r-${rezeptId}-${Date.now().toString(36)}` } = {}) {

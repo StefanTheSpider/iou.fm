@@ -13,6 +13,11 @@ export const STEUERFAELLE = {
     hinweis: "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a UStG)." },
   KU: { code: "E", rate: 0, label: "Kleinunternehmer (§ 19 UStG)",
     hinweis: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." },
+  // § 14a Abs. 6 UStG schreibt genau diese Angaben vor; die Steuer steckt in der Marge und wird nicht ausgewiesen.
+  R25: { code: "E", rate: 0, label: "Reiseleistung (§ 25 UStG, Margenbesteuerung)", vatex: "VATEX-EU-D",
+    hinweis: "Sonderregelung für Reisebüros." },
+  D25A: { code: "E", rate: 0, label: "Differenzbesteuerung (§ 25a UStG)", vatex: "VATEX-EU-F",
+    hinweis: "Gebrauchtgegenstände/Sonderregelung." },
 };
 
 // Zusätzlich: frei wählbarer Normalsatz „S:20“ (z. B. OSS-Verkäufe in andere EU-Länder,

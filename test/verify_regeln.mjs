@@ -147,5 +147,51 @@ ok(!zeitplanFaellig({ rhythmus: "taeglich", uhrzeit: "08:00" }, new Date(2026, 1
 ok(zeitplanFaellig({ rhythmus: "woechentlich", wochentag: 1, uhrzeit: "08:00" }, null, mo) && !zeitplanFaellig({ rhythmus: "woechentlich", wochentag: 2 }, null, mo), "wöchentlich nur am richtigen Tag");
 ok(zeitplanFaellig({ rhythmus: "monatlich", tag: 31, uhrzeit: "06:00" }, null, new Date(2026, 10, 30, 7, 0)), "monatlich am 31. → im November am 30.");
 
+
+// --- Billbee-Extras ---
+{
+  const R = await import("../src/lib/kreislauf/regeln.js");
+  const A = await import("../src/lib/kreislauf/automatik.js");
+  const P = await import("../src/lib/kreislauf/placeholders.js");
+  const T = await import("../src/lib/kreislauf/tax.js");
+  const best = { positionen: [{ menge: 2, digital: false }, { menge: 3, digital: true }], versand: [{ summeCent: 490 }], zahlstatus: "partially_paid", summeCent: 5000, offenCent: 2000, bezahltAm: "2026-11-01" };
+  const c = { bestellung: best };
+  ok(R.bedingung("artikel.menge").get(c) === 5 && R.bedingung("versandkosten").get(c) === 490, "neue Bedingungen: Stückzahl und Versandkosten");
+  ok(R.bedingung("teilbezahlt").get(c) === true && R.bedingung("hatZahldatum").get(c) === true && R.bedingung("physisch").get(c) === true, "neue Bedingungen: teilweise bezahlt, Zahldatum, physische Artikel");
+  ok(R.sortiereRegeln([{ id: "b", pos: 1 }, { id: "a", pos: 0 }, { id: "c" }]).map((x) => x.id).join() === "a,b,c", "Regeln laufen in der festgelegten Reihenfolge");
+  ok(R.brauchtZahlstand([R.regelAusRezept("zahlungserinnerung")].map((x) => ({ ...x, aktiv: true }))) && !R.brauchtZahlstand([{ ...R.regelAusRezept("shopify-rechnung-sofort"), aktiv: true }]), "Zahlungsstand wird nur für Mahn-Regeln übertragen");
+  const eigene = { id: "v-x", name: "Meine", betreff: "B", text: "T" };
+  const exp = R.regelnExport([{ ...R.regelAusRezept("shopify-rechnung-sofort"), schritte: [{ typ: "mail.kunde", vorlageId: "v-x" }], aktiv: true }], [eigene]);
+  const imp = R.regelnImport(JSON.parse(JSON.stringify(exp)));
+  ok(imp.regeln.length === 1 && imp.regeln[0].aktiv === false && imp.vorlagen.length === 1 && imp.regeln[0].schritte[0].vorlageId === imp.vorlagen[0].id && imp.vorlagen[0].id !== "v-x", "Regeln exportieren/importieren: ausgeschaltet, Vorlage mit neuer ID verknüpft");
+  let fe = null; try { R.regelnImport({ foo: 1 }); } catch (e) { fe = e; } ok(/keine Regel-Datei/.test(fe?.message || ""), "fremde Datei wird abgelehnt");
+  const rw = { name: "W", ausloeser: { typ: "bestellung.neu" }, bedingungen: { liste: [] }, schritte: [{ typ: "webhook", url: "http://x.de" }] };
+  ok(R.validiereRegel(rw).some((f) => /https/.test(f)), "Webhook ohne https wird abgelehnt");
+  ok(/Danach keine weiteren Regeln/.test(R.regelSatz({ ...rw, stopp: true, schritte: [] })), "Regel-Stopp steht im Satz");
+  ok(P.renderTemplate("{BuyerLastname} {OrderRef} {InvoiceNumber}", { kunde: { nachname: "Muster" }, doc: { nummer: "RE-1", bestellung: { nummer: "1001" } } }) === "Muster 1001 RE-1", "Billbee-Platzhalter funktionieren");
+  ok(T.steuerfall("R25").hinweis === "Sonderregelung für Reisebüros." && T.steuerfall("D25A").vatex === "VATEX-EU-F", "Steuerfälle § 25 und § 25a mit Pflichthinweis");
+  {
+    const SB = await import("../src/lib/kreislauf/shopifyBeleg.js");
+    const D = await import("../src/lib/kreislauf/documents.js");
+    const E = await import("../src/lib/einvoice/index.js");
+    const firma = { name: "Tix & Travel GmbH", strasse: "Gertigstr. 4", plz: "22303", ort: "Hamburg", land: "DE", ustId: "DE327336243", telefon: "040 1", email: "info@example.com", bank: { iban: "DE02120300000000202051" } };
+    const r = SB.rechnungAusBestellung(SB.beispielBestellung(), { firma, steuerfallFest: "R25", kunde: { id: "k", nachname: "Muster", strasse: "Weg 1", plz: "10115", ort: "Berlin", land: "DE", email: "k@example.com" } });
+    const doc = D.festschreiben(r.doc, { nummer: "RE-1" });
+    const x = E.buildEInvoice(doc, "xrechnung-cii").xml;
+    ok(r.abweichungCent === 0 && doc.summen.steuerCent === 0 && /VATEX-EU-D/.test(x) && /Sonderregelung für Reisebüros/.test(x), "Reiseleistung § 25: Endpreis wie in Shopify, keine USt, Pflichthinweis auch in der E-Rechnung");
+    const en = SB.rechnungAusBestellung(SB.beispielBestellung(), { firma, sprache: "en" }).doc;
+    ok(en.sprache === "en" && /^Dear customer/.test(en.texte.vor) && en.bezug === "Order 1001", "englische Rechnung mit englischen Texten");
+  }
+  // App: Eingang mit Mahnung übernehmen
+  const doc = { id: "re-1", nummer: "RE-1", art: "rechnung", lockedAt: 1, status: "festgeschrieben", mahnungen: [] };
+  const put = async () => ({ hash: "h" });
+  const v = await A.eingangVorbereiten([{ id: "e1", art: "mahnung", docId: "re-1", nummer: "RE-1", mahnung: { id: "m1", stufe: 0, name: "Zahlungserinnerung" }, pdf: "JVBERg==" }, { id: "e2", art: "mahnung", docId: "fehlt", mahnung: { id: "m2" } }], put, { documents: [doc] });
+  const d2 = v.aendern({ documents: [doc] });
+  ok(d2.documents[0].mahnungen[0]?.id === "m1" && d2.documents[0].mahnungen[0].blobs?.pdf && v.ids.join() === "e1", "Mahnung vom Server wird an die Rechnung gehängt; unbekannte Rechnung bleibt im Eingang");
+  ok(v.aendern(d2).documents[0].mahnungen.length === 1, "doppelte Übernahme hängt nichts doppelt an");
+  const posten = A.offenePosten({ documents: [{ ...doc, datum: "2026-10-01", zahlungszielTage: 14, summen: { bruttoCent: 1000, offenCent: 1000 }, blobs: { pdf: { hash: "x" } } }], matches: [] }, "2026-11-01");
+  ok(posten.length === 1 && posten[0].offenCent === 1000 && !posten[0].doc.blobs && posten[0].faellig === "2026-10-15", "offene Posten für den Hub: ohne Archiv-Verweise, mit Fälligkeit");
+}
+
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

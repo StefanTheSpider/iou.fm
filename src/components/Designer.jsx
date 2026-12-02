@@ -70,6 +70,21 @@ export default function Designer({ data, updateData, blobs, canEdit }) {
     } catch (e) { toastError(e.message); } finally { setBusy(false); }
   }
 
+  async function anhangHochladen(file) {
+    if (!file) return;
+    if (!blobs) return toastError("Anhänge können im Demo-Modus nicht gespeichert werden.");
+    setBusy(true);
+    try {
+      if (file.type !== "application/pdf") throw new Error("Bitte eine PDF-Datei wählen.");
+      if (file.size > 5 * 1024 * 1024) throw new Error("Die PDF ist größer als 5 MB.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") throw new Error("Die Datei ist keine gültige PDF.");
+      const ref = await blobs.put(bytes, { mime: "application/pdf", name: file.name });
+      save({ anhaenge: [...(sel.anhaenge || []), { id: uid(), name: file.name, ref, mitEmail: true }] });
+      toast(`„${file.name}“ als fester Anhang gespeichert`);
+    } catch (e) { toastError(e.message); } finally { setBusy(false); }
+  }
+
   return (
     <div className="card">
       <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
@@ -157,6 +172,17 @@ function LayoutEditor({ layout, save, fonts, canEdit, busy, hochladen, entfernen
           {layout.briefpapier && <button className="btn ghost small" onClick={() => save({ briefpapier: null })} disabled={dis}>Briefpapier entfernen</button>}
         </div>
         {layout.briefpapier && <p className="note">Aktuell: {layout.briefpapier.quelle || "Briefpapier"}{layout.briefpapier.folge ? " (mit eigener Folgeseite)" : ""}</p>}
+
+        <h3>Feste Anhänge</h3>
+        <p className="note">PDFs, die bei jeder E-Mail mit einem Beleg in diesem Layout mitgehen, z. B. AGB, Widerrufsbelehrung oder der Sicherungsschein für Pauschalreisen.</p>
+        {(layout.anhaenge || []).map((a) => (
+          <div key={a.id} className="row" style={{ alignItems: "center", gap: 8 }}>
+            <span style={{ flex: 1 }}>{a.name}</span>
+            <label className="note"><input type="checkbox" checked={a.mitEmail !== false} disabled={dis} onChange={(e) => save({ anhaenge: (layout.anhaenge || []).map((x) => (x.id === a.id ? { ...x, mitEmail: e.target.checked } : x)) })} /> mit E-Mail senden</label>
+            <button className="btn ghost small" disabled={dis} onClick={() => save({ anhaenge: (layout.anhaenge || []).filter((x) => x.id !== a.id) })}>Entfernen</button>
+          </div>
+        ))}
+        {(layout.anhaenge || []).length < 5 && <label className="field"><span>PDF hinzufügen (höchstens 5 MB)</span><input type="file" accept="application/pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; anhangHochladen(f); }} disabled={dis || busy} /></label>}
 
         <h3>Tabelle</h3>
         <div className="toolbar" style={{ flexWrap: "wrap" }}>

@@ -94,6 +94,77 @@ ok(!(st3.markierungen[b.id] || []).length, "vor Ablauf passiert nichts");
 await takt(st3, { ...deps, jetzt: new Date("2026-12-04T12:00:00Z") }, { holeBestellung: async () => b });
 ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.length, "nach Ablauf: Tag gesetzt, Warteschlange leer");
 
+// --- Mahnung auf dem Server ------------------------------------------------------
+{
+  const { rechnungFuer, zahlstandFrisch, ueberfaelligePruefen, webhookErlaubt } = await import("../automatik.mjs");
+  const reDoc = st.belege[b.id].rechnung;
+  // Rechnung von vor 40 Tagen, 14 Tage Ziel → seit 26 Tagen fällig; App meldet 57,47 € offen.
+  const alt = { ...reDoc, id: "re-alt", nummer: "RE-2026-00077", datum: "2026-10-21", zahlungszielTage: 14, kunde: { ...reDoc.kunde, email: "kundin@example.com" }, mahnungen: [], bestellung: null };
+  const stM = { ...JSON.parse(JSON.stringify(st)), paket: { ...st.paket, regeln: [an("zahlungserinnerung", { tage: undefined })] }, protokoll: [], erledigt: {}, warteschlange: [], eingang: [], mahnungen: {}, posten: null };
+  stM.paket.regeln[0].ausloeser = { typ: "rechnung.ueberfaellig", tage: 20 };
+  const mm = []; const dM = { ...deps, jetzt: new Date("2026-11-30T10:00:00Z"), sendeMail: async (k, n) => { mm.push(n); return { weg: "smtp" }; } };
+  stM.posten = { stand: "2026-11-15T10:00:00Z", liste: [{ doc: alt, offenCent: 5747, faellig: "2026-11-04" }] };
+  ok(!zahlstandFrisch(stM, dM.jetzt), "Zahlungsstand von vor 15 Tagen gilt als veraltet");
+  await ueberfaelligePruefen(stM, dM);
+  ok(!mm.length && stM.warteschlange.length === 1 && stM.protokoll.some((p) => p.ergebnis === "hinweis" && /älter als 3 Tage/.test(p.text)), "veralteter Zahlungsstand → keine Mahnung, Hinweis und neuer Versuch morgen");
+  await ueberfaelligePruefen(stM, dM);
+  ok(stM.warteschlange.length === 1, "kein doppelter Start, solange ein Versuch wartet");
+  stM.posten.stand = "2026-11-30T08:00:00Z";
+  await takt(stM, { ...dM, jetzt: new Date("2026-12-01T10:00:00Z") });
+  ok(mm.length === 1 && /^Zahlungserinnerung zu Rechnung RE-2026-00077/.test(mm[0].betreff) && /\.pdf$/.test(mm[0].anhaenge[0].dateiname), "frischer Zahlungsstand → Zahlungserinnerung mit PDF: " + mm[0]?.betreff);
+  ok(stM.eingang.some((e) => e.art === "mahnung" && e.docId === "re-alt" && e.pdf), "Mahnung liegt zum Übernehmen in der App bereit");
+  ok(rechnungFuer(stM, "re-alt").mahnungen.length === 1, "Hub merkt sich die gesendete Stufe");
+  ok(stM.warteschlange.length === 1 && stM.warteschlange[0].faelligAm.startsWith("2026-12-15"), "zweite Stufe in 14 Tagen eingeplant");
+  // bezahlt laut App (nicht mehr in der Liste) → zweite Stufe entfällt
+  stM.posten = { stand: "2026-12-15T07:00:00Z", liste: [] };
+  await takt(stM, { ...dM, jetzt: new Date("2026-12-15T10:00:00Z") });
+  ok(mm.length === 1 && stM.protokoll.some((p) => /trifft nicht zu/.test(p.text || "")), "inzwischen bezahlt → keine 1. Mahnung");
+  // noch offen → 1. Mahnung
+  const stM2 = JSON.parse(JSON.stringify(stM)); stM2.protokoll = [];
+  stM2.posten = { stand: "2026-12-15T07:00:00Z", liste: [{ doc: alt, offenCent: 5747, faellig: "2026-11-04" }] };
+  stM2.warteschlange = [{ regelId: stM.paket.regeln[0].id, objektId: "re-alt", rechnungId: "re-alt", bestellungId: null, ereignis: { typ: "rechnung.ueberfaellig" }, abSchritt: 2, faelligAm: "2026-12-15T09:00:00Z", nurWenn: { modus: "alle", liste: [{ feld: "rechnung.offen", op: "ja" }] } }];
+  await takt(stM2, { ...dM, jetzt: new Date("2026-12-15T10:00:00Z") });
+  ok(mm.length === 2 && /^1\. Mahnung/.test(mm[1].betreff), "noch offen → 1. Mahnung: " + mm[1]?.betreff);
+  ok(/Gesamtforderung: 62,47/.test(mm[1].text.replace(/ /g, " ")), "1. Mahnung enthält Mahngebühr 5 € in der Gesamtforderung");
+  // Nachts nichts
+  const stN = JSON.parse(JSON.stringify(stM)); stN.erledigt = {}; stN.warteschlange = []; stN.posten = { stand: "2026-11-30T08:00:00Z", liste: [{ doc: alt, offenCent: 5747, faellig: "2026-11-04" }] };
+  const vorN = mm.length;
+  await ueberfaelligePruefen(stN, { ...dM, jetzt: new Date("2026-11-30T02:00:00Z") });
+  ok(mm.length === vorN, "nachts (3 Uhr) gehen keine Mahnungen raus");
+  // uralte Rechnung beim Einschalten: nicht plötzlich mahnen
+  await ueberfaelligePruefen(stN, { ...dM, jetzt: new Date("2027-02-01T10:00:00Z") });
+  ok(mm.length === vorN, "Rechnung weit über dem Stichtag (+7 Tage) wird nicht nachträglich gemahnt");
+  ok(webhookErlaubt("https://hooks.zapier.com/x") && !webhookErlaubt("http://example.com") && !webhookErlaubt("https://localhost/x") && !webhookErlaubt("https://10.0.0.1/x") && !webhookErlaubt("https://ioufm.railway.internal/x"), "Webhook nur an öffentliche https-Adressen");
+}
+
+// --- Billbee-Extras: Reihenfolge + Stopp, Beleg-Optionen, Webhook, Shopify, neuer Kunde -----
+{
+  const stB = { v: 1, aktiv: true, paket: { firma, vorlagen: [], kunden: [], mailKonto: konto, numberSeries: [...(await import("../../src/lib/kreislauf/numbers.js")).DEFAULT_SERIES, { id: "rechnung-reise", art: "rechnung", muster: "REISE-{JJJJ}-{Zähler:3}", reset: "jaehrlich" }],
+    layouts: [{ id: "l1", istStandard: true, anhaenge: [{ id: "a1", name: "Sicherungsschein.pdf", ref: { hash: "h1" }, mitEmail: true }] }], bilder: { h1: Buffer.from("%PDF-1.4 sicherungsschein").toString("base64") },
+    regeln: [
+      { id: "z2", pos: 1, name: "Zweite", aktiv: true, ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [] }, schritte: [{ typ: "tag.hinzu", tag: "zweite" }] },
+      { id: "z1", pos: 0, name: "Erste", aktiv: true, stopp: true, ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [{ feld: "kunde.auftraege", op: "min", wert: 2 }] },
+        schritte: [{ typ: "beleg.erstellen", art: "rechnung", sprache: "en", zahlungszielTage: 30, serieId: "rechnung-reise" }, { typ: "mail.kunde", vorlageId: "v-rechnung" }, { typ: "shopify.anhaengen" }, { typ: "webhook", url: "https://hooks.example.com/iou" }] },
+      { id: "k1", name: "Willkommen", aktiv: true, ausloeser: { typ: "kunde.neu" }, bedingungen: { modus: "alle", liste: [] }, schritte: [{ typ: "tag.hinzu", tag: "neukunde" }] },
+    ] }, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {} };
+  const mB = [], hooks = [], meta = [];
+  const dB = { ...deps, sendeMail: async (k, n) => { mB.push(n); return { weg: "smtp" }; }, shopifySchreiben: async (id, w) => { meta.push([id, w]); },
+    fetch: async (url, o) => { hooks.push([url, JSON.parse(o.body)]); return { ok: true, status: 200 }; } };
+  const bb = { ...beispielBestellung(), id: "5001", nummer: "5001" };
+  for (const ev of neueEreignisse(stB, bb)) await verarbeite(stB, ev, bb, dB);
+  const rb = stB.belege[bb.id]?.rechnung;
+  ok(rb?.nummer?.startsWith("REISE-2026-") && rb.sprache === "en" && rb.zahlungszielTage === 30, "Beleg-Optionen: eigener Nummernkreis, Englisch, 30 Tage Ziel: " + rb?.nummer);
+  ok(!(stB.markierungen[bb.id] || []).includes("zweite"), "„Danach keine weiteren Regeln“ stoppt die nächste Regel (Reihenfolge nach pos)");
+  ok(mB[0]?.anhaenge.some((a) => a.dateiname === "Sicherungsschein.pdf"), "fester Layout-Anhang (Sicherungsschein) geht mit der Rechnung raus");
+  ok(meta[0]?.[0] === "5001" && meta[0][1].nummer === rb.nummer, "Rechnungsnummer an Shopify-Bestellung geschrieben");
+  ok(hooks[0]?.[0] === "https://hooks.example.com/iou" && hooks[0][1].beleg.nummer === rb.nummer && hooks[0][1].bestellung.nummer === "5001", "Webhook bekommt Bestellung und Rechnungsnummer");
+  ok((stB.markierungen[bb.id] || []).includes("neukunde"), "Auslöser „Neuer Kunde“ greift bei der ersten Bestellung");
+  // Bedingung Kunden-Statistik greift nicht → nächste Regel läuft
+  const bb2 = { ...beispielBestellung(), id: "5002", nummer: "5002", kundeStatistik: { auftraege: 1, umsatzCent: 100 }, email: "neu@example.com", kundeShopifyId: "88" };
+  for (const ev of neueEreignisse(stB, bb2)) await verarbeite(stB, ev, bb2, dB);
+  ok((stB.markierungen[bb2.id] || []).includes("zweite") && !stB.belege[bb2.id], "Kunden-Statistik: erste Bestellung → Regel 1 greift nicht, Regel 2 läuft");
+}
+
 // --- HTTP: Freigabe, Status, Test-E-Mail, Webhook ---------------------------------
 const PORT = 4626, BASE = `http://127.0.0.1:${PORT}`;
 process.env.PORT = String(PORT);
@@ -135,6 +206,20 @@ s = await r.json(); ok(s.ok === false && s.art === "anmeldung", "Postfach prüfe
 r = await fetch(`${T}/probelauf`, { method: "POST", headers: H, body: JSON.stringify({ regel: regeln[0] }) });
 s = await r.json();
 ok(r.status === 200 && s.musterdaten && s.ergebnisse[0].passt && s.ergebnisse[0].wuerde.length === 2, "Probelauf ohne Shopify: mit Musterbestellung, zeigt 2 Schritte");
+{
+  const regelR = { ...an("zahlungserinnerung") };
+  r = await fetch(`${T}/probelauf`, { method: "POST", headers: H, body: JSON.stringify({ regel: regelR }) }); s = await r.json();
+  ok(r.status === 200 && s.musterdaten && s.ergebnisse[0].objekt === "Rechnung RE-BEISPIEL" && s.ergebnisse[0].passt, "Probelauf für Mahn-Regel ohne Zahlungsstand: Musterrechnung");
+  const offen = { id: "re-x", art: "rechnung", nummer: "RE-2026-00099", datum: "2026-10-01", zahlungszielTage: 14, lockedAt: 1, status: "festgeschrieben", summen: { bruttoCent: 1190, offenCent: 1190 }, kunde: { email: "k@example.com" }, positionen: [] };
+  r = await fetch(`${T}/offene`, { method: "PUT", headers: H, body: JSON.stringify({ posten: [{ doc: offen, offenCent: 1190, faellig: "2026-10-15" }] }) });
+  ok(r.status === 200, "Zahlungsstand aus der App angenommen");
+  r = await fetch(T, { headers: H }); s = await r.json();
+  ok(s.zahlstandFrisch === true && s.offenePosten === 1 && s.zahlstand, "Status zeigt frischen Zahlungsstand mit 1 offenen Rechnung");
+  r = await fetch(`${T}/probelauf`, { method: "POST", headers: H, body: JSON.stringify({ regel: regelR }) }); s = await r.json();
+  ok(!s.musterdaten && s.ergebnisse[0].objekt === "Rechnung RE-2026-00099", "Probelauf nutzt die echten offenen Rechnungen");
+  const roh2 = await fs.readFile(path.join(process.env.DATA_DIR, "automatik", `${tenantId}.json`), "utf8");
+  ok(!roh2.includes("RE-2026-00099"), "offene Rechnungen liegen verschlüsselt auf der Platte");
+}
 r = await fetch(`${BASE}/api/shopify/webhook`, { method: "POST", headers: { "X-Shopify-Hmac-Sha256": "AAAA", "X-Shopify-Shop-Domain": "x.myshopify.com" }, body: "{}" });
 ok(r.status === 401, "Webhook mit falscher Signatur → 401");
 const wb = JSON.stringify({ id: 1 });
