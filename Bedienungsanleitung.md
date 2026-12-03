@@ -132,6 +132,12 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 
 Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fensterumschlag passt. Pflichtangaben wie Steuernummer, Rechnungsdatum und Leistungszeitraum druckt die App immer mit. PDFs erzeugt nur die installierte App (Mac/Windows), nicht die Browser-Version.
 
+**Layouts übernehmen oder sichern (Importieren / Exportieren)**
+
+Ich möchte fertige Layouts auf einmal übernehmen, z. B. aus einer Vorlagen-Datei → öffne **Einstellungen → Rechnungs-Layout** und klicke oben auf **Importieren**. Wähle die Datei (`.json`). Die Layouts kommen dazu, keines wird überschrieben. Logo, Farben und Schrift übernehmen sie von deinem Standard-Layout, außer die Datei legt sie selbst fest. Mitgelieferte E-Mail-Vorlagen landen unter **Automatik (Regeln)**. Gibt es einen Namen schon, bekommt das neue Layout den Zusatz „(Import)“. Prüfe die Layouts und klicke dann auf **Änderungen speichern**, erst dann sehen alle Mitarbeiter sie.
+
+Mit **Exportieren** speicherst du alle Layouts mit ihren Texten als Datei im Ordner „Downloads“, z. B. als Sicherung. Logo und Briefpapier sind nicht in der Datei.
+
 **Texte auf der Rechnung festlegen (Bereich „Rechnungs-Layout“ → „Texte auf dem Beleg“)**
 
 Ich möchte eigene Texte auf meinen Rechnungen, z. B. mit der Shopify-Bestellnummer → öffne **Einstellungen → Rechnungs-Layout**, wähle das Layout und scrolle zu **Texte auf dem Beleg**.

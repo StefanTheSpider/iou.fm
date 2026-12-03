@@ -6,6 +6,7 @@ import { ARTEN, berechne } from "../lib/kreislauf/documents.js";
 import { beispielKontext } from "../lib/kreislauf/placeholders.js";
 import { STILE, STANDARD_LAYOUT, belegZuPdfDaten, layoutFuer } from "../lib/kreislauf/pdfModel.js";
 import { isTauri, renderPreview, fontFamilies, bilderFuerLayout, merkeBild } from "../lib/kreislauf/pdf.js";
+import { layoutsImport, layoutsExport } from "../lib/kreislauf/layoutImport.js";
 
 // Dokument-Designer: Vorlage wählen, Farben, Schrift, Logo, Briefpapier, Spalten.
 // Die Vorschau ist das echte PDF (Typst), als Bild gerendert – Vorschau = Ausdruck.
@@ -45,6 +46,26 @@ export default function Designer({ data, updateData, blobs, canEdit }) {
     if (l.istStandard && (l.art || "alle") === (sel.art || "alle")) return { ...l, istStandard: false, updatedAt: Date.now() };
     return l;
   }) }));
+
+  // Layouts (und mitgelieferte E-Mail-Vorlagen) aus einer Datei übernehmen. Logo, Farben und Schrift
+  // kommen vom Standard-Layout, damit die neuen Layouts sofort wie die bisherigen Belege aussehen.
+  async function importieren(file) {
+    if (!file) return;
+    try {
+      const basis = layouts.find((l) => l.istStandard) || layouts[0] || null;
+      const r = layoutsImport(JSON.parse(await file.text()), { basis, vorhandeneNamen: layouts.map((l) => l.name) });
+      updateData((d) => ({ ...d, layouts: [...(d.layouts || []), ...r.layouts], mailTemplates: [...(d.mailTemplates || []), ...r.mailTemplates] }));
+      setSelId(r.layouts[0]?.id || null);
+      toast(`${r.layouts.length} Layout${r.layouts.length === 1 ? "" : "s"}${r.mailTemplates.length ? ` und ${r.mailTemplates.length} E-Mail-Vorlage${r.mailTemplates.length === 1 ? "" : "n"}` : ""} importiert. Bitte prüfen und speichern.`);
+      if (r.warnungen.length) toastError(r.warnungen.slice(0, 3).join(" · "));
+    } catch (e) { toastError(e.message || "Die Datei konnte nicht gelesen werden."); }
+  }
+  function exportieren() {
+    const blob = new Blob([JSON.stringify(layoutsExport(layouts, data.mailTemplates || []), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob); const el = document.createElement("a");
+    el.href = url; el.download = `iou-layouts-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(el); el.click(); el.remove(); URL.revokeObjectURL(url);
+    toast("Layouts exportiert · Ordner „Downloads“");
+  }
 
   async function hochladen(file, ziel) {
     if (!file) return;
@@ -96,6 +117,8 @@ export default function Designer({ data, updateData, blobs, canEdit }) {
           {layouts.map((l) => <option key={l.id} value={l.id}>{l.name}{l.istStandard ? " (Standard)" : ""}</option>)}
         </select>
         <div className="spacer" />
+        {layouts.length > 0 && <button className="btn ghost small" onClick={exportieren}>Exportieren</button>}
+        {canEdit && <label className="btn ghost small" style={{ cursor: "pointer" }}>Importieren<input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; importieren(f); }} /></label>}
         {canEdit && <button className="btn small" onClick={() => neu()}>+ Neues Layout</button>}
       </div>
       {!isTauri() && <p className="note">Die Vorschau und das PDF entstehen in der installierten App (Mac/Windows). Im Browser kannst du das Layout einstellen, aber nicht ansehen.</p>}

@@ -1,0 +1,242 @@
+{
+ "format": "iou.fm-layouts",
+ "version": 1,
+ "layouts": [
+  {
+   "name": "Tickets – bezahlt",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} erhalten Sie ihre bereits bezahlte Rechnung für die folgende Veranstaltung:",
+     "nach": "Wir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unseren Kunden begrüßen zu dürfen.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\nsupport@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Tickets – Vorkasse (7 Tage)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Bitte {OrderNumber} / {DocumentNumber} als Verwendungszweck angeben\n\nSehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} berechnen wir Ihnen die Eintrittskarten für die folgende Veranstaltung:",
+     "nach": "Bitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer innerhalb von 7 Werktagen\nauf folgendes Konto:\n\nTix + Travel GmbH\nDE95 2004 0000 0343 8652 02\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unseren Kunden begrüßen zu dürfen.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\nsupport@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Tickets – Vorkasse (sofort fällig)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Bitte {OrderNumber} / {DocumentNumber} als Verwendungszweck angeben\n\nSehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} berechnen wir Ihnen die Eintrittskarten für die folgende Veranstaltung:",
+     "nach": "Zahlungsbedingungen: sofort.\n\nBitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer\n auf folgendes Konto:\n\nTix + Travel GmbH\nDE95 2004 0000 0343 8652 02\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unseren Kunden begrüßen zu dürfen.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\nsupport@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Tickets – Reverse Charge (NL)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName},\n\nhiermit erhalten Sie die Rechnung für die bei uns am {OrderDate} bestellten Eintrittskarten:",
+     "nach": "Im Gesamtpreis sind {Items}{ItemQuantity}{/Items},00€ Service-Gebühr netto enthalten.\n\nDienste, die dem Reverse-Charge-Verfahren unterliegen. Für die Mehrwertsteuer muss gem. Art. 196 der EU-Richtlinie 2006/112/EC der Empfänger aufkommen. Die Umsatzsteuer-Identifikationsnummer des Empfängers lautet NL850986680B01.\n\nMit freundlichen Grüßen\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Tickets – Vorkasse Partner",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} berechnen wir Ihnen die Eintrittskarten für die folgende Veranstaltung:",
+     "nach": "Bitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer \ninnerhalb von 7 Werktagen auf folgendes Konto:\n\nTix & Travel GmbH\nDE95 2004 0000 0343 8652 02\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unser Kunde begrüßen zu dürfen.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Reise – bezahlt (§25 UStG)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} erhalten Sie ihre bereits bezahlte Rechnung für die folgende Unterkunft und Veranstaltung:",
+     "nach": "Kein Umsatzsteuerausweis wegen §25 UStG Sonderregelung für Reiseleistungen.\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unseren Kunden begrüßen zu dürfen.\n\nDieses Angebot fällt unter den Garantieschutz von STO Garant. Die Bedingungen dieses Garantiesystems stehen auf der Website www.sto-garant.nl/de/downloads. Nachdem Ihre Zahlung an Tix & Travel entrichtet wurde, leitet die Tix & Travel GmbH den entsprechenden Betrag an die Stogerand weiter. Sie erhalten per E-mail eine Bestätigung von STO Garant, sobald Ihr Reisebetrag auf dem Treuhandkonto hinterlegt ist. Weitere Information über STO Garant stehen auf der Website www.sto-garant.nl/de.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\nreisen@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE68 2004 0000 0343 8652 03\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Reise – Vorkasse (§25 UStG)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte/r Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} berechnen wir Ihnen die aufgelisteten Leistungen für die nachfolgende Unterkunft und Veranstaltung:",
+     "nach": "Kein Umsatzsteuerausweis wegen §25 UStG Sonderregelung für Reiseleistungen.\n\nBitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer \ninnerhalb von 7 Werktagen auf folgendes Konto:\n\nTix + Travel GmbH\nDE68 2004 0000 0343 8652 03\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unseren Kunden begrüßen zu dürfen.\n\nDieses Angebot fällt unter den Garantieschutz von STO Garant. Die Bedingungen dieses Garantiesystems stehen auf der Website www.sto-garant.nl/de/downloads. Nachdem Ihre Zahlung an Tix & Travel entrichtet wurde, leitet die Tix & Travel GmbH den entsprechenden Betrag an die Stogerand weiter. Sie erhalten per E-mail eine Bestätigung von STO Garant, sobald Ihr Reisebetrag auf dem Treuhandkonto hinterlegt ist. Weitere Information über STO Garant stehen auf der Website www.sto-garant.nl/de.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\nreisen@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE68 2004 0000 0343 8652 03\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Reise – Vorkasse englisch",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Dear Sir/Madam{CustomerTitle} {CustomerLastName}, \n\naccording to your order from {OrderDate} we charge you for the following accommodation and event:",
+     "nach": "Please transfer the invoice amount of {AmountGross}, stating the invoice number \nwithin 7 working days to the following account:\n\nTix + Travel GmbH\nDE95 2004 0000 0343 8652 02\n\nWe wish you a lot of fun at your booked event and hope to welcome you again as our customer in the future.\n\nThis offer falls under the guarantee protection of STO Garant. The terms and conditions of this guarantee system are available on the website www.sto-garant.nl/de/downloads. After your payment has been made to Tix & Travel, Tix & Travel will forward the corresponding amount to Stogerand. You will receive an e-mail confirmation from STO Garant as soon as your travel amount is deposited in the escrow account. More information about STO Garant is available on the website www.sto-garant.nl/de.\n\nWith kind regards\n\nYour Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Transfer – Vorkasse (§25 UStG)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte/r Frau/Herr{CustomerTitle} {CustomerLastName}, \n\ngemäß Ihrer Bestellung vom {OrderDate} berechnen wir Ihnen die aufgelisteten Leistungen für die nachfolgende Veranstaltung:",
+     "nach": "Kein Umsatzsteuerausweis wegen §25 UStG Sonderregelung für Reiseleistungen.\n\nBitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer \ninnerhalb von 7 Werktagen auf folgendes Konto:\n\nTix + Travel GmbH\nDE68 2004 0000 0343 8652 03\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unseren Kunden begrüßen zu dürfen.\n\nDieses Angebot fällt unter den Garantieschutz von STO Garant. Die Bedingungen dieses Garantiesystems stehen auf der Website www.sto-garant.nl/de/downloads. Nachdem Ihre Zahlung an Tix & Travel entrichtet wurde, leitet die Tix & Travel GmbH den entsprechenden Betrag an die Stogerand weiter. Sie erhalten per E-mail eine Bestätigung von STO Garant, sobald Ihr Reisebetrag auf dem Treuhandkonto hinterlegt ist. Weitere Information über STO Garant stehen auf der Website www.sto-garant.nl/de.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE68 2004 0000 0343 8652 03\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Hotelkunde – Tickets (Elysee Hamburg)",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrter Herr Huth, \n\ngemäß Ihrer Bestellung vom {OrderDate} berechnen wir Ihnen die Eintrittskarten für die folgende Veranstaltung:",
+     "nach": "Bitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer \ninnerhalb von 7 Werktagen auf folgendes Konto:\n\nTix & Travel GmbH\nDE95 2004 0000 0343 8652 02\n\nWir wünschen Ihnen viel Spass bei Ihrer gebuchten Veranstaltung und hoffen Sie zukünftig wieder als unser Kunde begrüßen zu dürfen.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Geschäftskunden – neutral",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrter Herr Huth, ",
+     "nach": "Bitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer \ninnerhalb von 7 Werktagen auf folgendes Konto:\n\nTix & Travel GmbH\nDE52 2004 0000 0343 8652 00\n\nWir bedanken uns für Ihr Vertrauen und die angenehme Zusammenarbeit. Gerne stehen wir Ihnen auch künftig wieder zur Verfügung.\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE52 2004 0000 0343 8652 00\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Provision Hotels",
+   "art": "rechnung",
+   "texte": {
+    "rechnung": {
+     "vor": "Sehr geehrte Damen und Herren,\nhiermit erhalten Sie die Provisionsrechnung für die von uns bei Ihnen gebuchten Zimmer.",
+     "nach": "Bitte überweisen Sie den Rechnungsbetrag von {AmountGross} unter Angabe der Rechnungsnummer \ninnerhalb von 7 Werktagen auf folgendes Konto:\n\nTix & Travel GmbH\nDE95 2004 0000 0343 8652 02\n\nMit freundlichen Grüßen\n\nIhre Tix & Travel GmbH",
+     "betreff": "{ShopName} - {OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Storno",
+   "art": "storno",
+   "texte": {
+    "storno": {
+     "vor": "RECHNUNG-Nr. {DocumentNumber}",
+     "nach": "",
+     "betreff": "{ShopName} - {OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\nsupport@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  },
+  {
+   "name": "Storno mit Gutschrift an Kunden",
+   "art": "storno",
+   "texte": {
+    "storno": {
+     "vor": "RECHNUNG-Nr. {DocumentNumber}\nStornierung der RechnungsNr. {OrderNumber}",
+     "nach": "",
+     "betreff": "{ShopName} - {OrderNumber}",
+     "fuss1": "Tix & Travel GmbH\nGertigstr.4\nD-22303 Hamburg\nTel  040 – 2701169\noffice@tix-and-travel.com\nwww.tix-and-travel.com",
+     "fuss2": "Commerzbank Hamburg\nIBAN:DE95 2004 0000 0343 8652 02\nBIC: COBADEFFXXX",
+     "fuss3": "Steuer-Nr.: 43/763/02348\nUSt.-Id.: DE327336243\nUst.-Id: ATU83083119\nFinanzamt:HH-Barmbek-Uhlenhorst"
+    }
+   },
+   "stil": "modern",
+   "schrift": "Poppins"
+  }
+ ],
+ "mailTemplates": [
+  {
+   "name": "Rechnung per E-Mail",
+   "betreff": "Rechnung für die Bestellung {OrderNumber}",
+   "text": "Sehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\nanbei senden wir die Rechnung {DocumentNumber} zur Bestellung {OrderNumber} bei {ShopName} als PDF Datei.\n\nViele Grüße\nTix & Travel GmbH"
+  },
+  {
+   "name": "Auftragsbestätigung per E-Mail",
+   "betreff": "Auftragsbestätigung für die Bestellung {OrderNumber}",
+   "text": "Sehr geehrte/er Frau/Herr{CustomerTitle} {CustomerLastName}, \n\nanbei senden wir die Auftragsbestätigung {DocumentNumber} zur Bestellung {OrderNumber} bei {ShopName} als PDF Datei.\n\nViele Grüße\nTix & Travel GmbH"
+  }
+ ]
+}
