@@ -24,7 +24,8 @@ export default function AutomatikHintergrund({ session, data, updateData, blobs 
     // Sofort speichern (nicht erst über „Änderungen speichern“), sonst gingen die Regeln beim Schließen verloren.
     if (automatikVorbereiten(data, { testRegel: testRegel() }) !== data) updateData((d) => automatikVorbereiten(d, { testRegel: testRegel() }), true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, !!data, (data?.layouts || []).length]);
+    // Bei JEDER Änderung prüfen (auch nach dem Abgleich mit anderen Geräten); ohne Änderung tut es nichts.
+  }, [tenantId, data?.automatikRegeln, data?.layouts, data?.mailTemplates, data?.company?.testbetrieb]);
   // Gespeicherte Texte einmal auf die heutige Platzhalter-Schreibweise umstellen (danach nichts mehr zu tun).
   useEffect(() => {
     if (!data || !platzhalterUmstellen(data)) return;

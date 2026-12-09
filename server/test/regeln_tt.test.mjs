@@ -142,5 +142,47 @@ ok(!funde.length, "kein „Billbee“ in sichtbaren Texten: " + funde.join(", ")
   ok(x.automatikRegeln.find((r) => r.billbeeId === 166819).aktiv, "damit ist „Layout Vorkasse Tickets“ an");
 }
 
+// 11) Nie still „Standard-Layout“: Grund in der App und im Server-Protokoll.
+{
+  const ohne = bestellungErklaeren([], { bestellung: b97, jetzt: new Date() }, { testbetrieb: true, layouts });
+  ok(!ohne.layout && /Keine deiner Regeln legt ein Rechnungslayout fest/.test(ohne.layoutGrund), "App ohne Layout-Regel: Grund statt „Standard-Layout“: " + ohne.layoutGrund);
+  const aus = bestellungErklaeren(kaputt.automatikRegeln, { bestellung: b97, jetzt: new Date() }, { testbetrieb: true, layouts });
+  ok(/ausgeschaltet: .*Layout Vorkasse Tickets/.test(aus.layoutGrund), "App: ausgeschaltete Layout-Regeln werden genannt");
+  const nurTest = { ...(await paketBauen({ company: kaputt.company, layouts, automatikRegeln: [{ ...regelAusRezept("shopify-testrechnung"), aktiv: true }] })), mailKonto: { email: "x@example.com" } };
+  const { st } = await hub(nurTest, b97);
+  ok(st.belege[b97.id]?.test && st.protokoll.some((p) => /Kein Layout aus den Regeln gefunden – Grund: Keine deiner Regeln legt ein Rechnungslayout fest/.test(p.text)), "Server: Testrechnung entsteht, Protokoll nennt den Grund für das fehlende Layout");
+  ok(st.eingang.find((e) => e.art === "beleg")?.warnungen?.some((w) => /Kein Layout aus den Regeln/.test(w)), "Hinweis hängt auch an der Testrechnung");
+  const mit = await hub(paket, b97);
+  ok(!mit.st.protokoll.some((p) => /Kein Layout aus den Regeln/.test(p.text)), "mit Layout-Regel: kein Hinweis");
+}
+
+// 12) Start nach dem Update, nachgestellt: Daten ohne Regeln, Abgleich läuft parallel (GET doc vor dem Speichern, dann 409).
+{
+  const { mergeShared } = await import("../../src/lib/vault.js");
+  const { regelFingerabdruck } = await import("../../src/lib/kreislauf/regeln.js");
+  const { hochladenNoetig } = await import("../../src/lib/kreislauf/automatik.js");
+  const S0 = { company: { testbetrieb: true }, layouts, mailTemplates: [], automatikRegeln: [], documents: [] };
+  const remote = { company: S0.company, layouts, mailTemplates: [], automatikRegeln: [], documents: [] }; // Hub-Stand beim Laden (noch ohne Regeln)
+  const S1 = automatikVorbereiten(S0, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 1000 }); // Start-Migration, sofort gespeichert
+  ok(S1.automatikRegeln.filter((r) => r.aktiv).length >= 10, `Start-Migration legt die Regeln an (${S1.automatikRegeln.filter((r) => r.aktiv).length} aktiv)`);
+  const alt = mergeShared(S0, remote); // alte App: Ergebnis des Ladens auf den Stand vom Ladebeginn
+  ok(!alt.automatikRegeln.length, "Nachbau: alter Abgleich überschreibt die gerade angelegten Regeln (Stand vom Ladebeginn gewinnt)");
+  const neu = mergeShared(S1, remote); // neue App: in den aktuellen Stand mischen
+  ok(regelFingerabdruck(neu.automatikRegeln) === regelFingerabdruck(S1.automatikRegeln), "neu: Abgleich behält die angelegten Regeln");
+  ok(automatikVorbereiten(alt, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 2000 }).automatikRegeln.some((r) => r.id === "tt-regel-testrechnung" && r.aktiv), "und selbst wenn sie verloren gingen: die Prüfung nach jeder Änderung legt sie wieder an");
+  // Zwei Geräte legen gleichzeitig an → feste IDs, nach dem Abgleich keine Doppelten.
+  const S2 = automatikVorbereiten(S0, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 1500 });
+  const beide = mergeShared(S1, S2);
+  ok(beide.automatikRegeln.length === S1.automatikRegeln.length, `zwei Geräte gleichzeitig: keine doppelten Regeln (${beide.automatikRegeln.length})`);
+  ok(automatikVorbereiten(beide, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 3000 }) === beide, "danach nichts mehr zu tun (keine Schleife)");
+  // Server meldet 0 aktive Regeln → hochladen.
+  ok(hochladenNoetig({ aktiv: true, testbetrieb: true, regelFp: regelFingerabdruck([]), regelnAktiv: 0 }, neu), "Server mit 0 aktiven Regeln → App lädt hoch");
+  // Gelöschte Standardregel wird nicht wieder angelegt, gelöschte Testrechnung-Regel im Testbetrieb schon (ohne doppelte ID).
+  const del = { ...neu, automatikRegeln: neu.automatikRegeln.map((r) => (r.billbeeId === 166944 || r.id === "tt-regel-testrechnung" ? { ...r, deleted: true, updatedAt: 4000 } : r)) };
+  const nach = automatikVorbereiten(del, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 5000 });
+  ok(nach.automatikRegeln.filter((r) => r.billbeeId === 166944).every((r) => r.deleted), "von Hand gelöschte Standardregel bleibt gelöscht");
+  ok(nach.automatikRegeln.filter((r) => r.id === "tt-regel-testrechnung").length === 1 && nach.automatikRegeln.find((r) => r.id === "tt-regel-testrechnung").aktiv, "Testrechnung-Regel im Testbetrieb wieder da, genau einmal");
+}
+
 console.log(`\nRegeln-T&T-Tests: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

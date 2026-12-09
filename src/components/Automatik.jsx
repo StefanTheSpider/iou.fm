@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast, toastError } from "../lib/toast.js";
-import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedingung, regelSatz, validiereRegel, regelAusRezept, sortiereRegeln, regelnExport, regelnImport } from "../lib/kreislauf/regeln.js";
+import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedingung, regelSatz, validiereRegel, regelAusRezept, sortiereRegeln, regelnExport, regelnImport, regelFingerabdruck } from "../lib/kreislauf/regeln.js";
 import { validateTemplate } from "../lib/kreislauf/placeholders.js";
 import * as A from "../lib/kreislauf/automatik.js";
 import { billbeeRegelnAnlegen, billbeeVerfuegbar, BILLBEE_REGELN, vorlagenMitFehlendemLink, LINK_PLATZHALTER } from "../lib/kreislauf/billbeeRegeln.js";
@@ -148,6 +148,11 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
           <li>Postfach für den Versand: {data.mailKonto?.email ? <b>{data.mailKonto.email}</b> : <span style={{ color: "var(--amber)" }}>noch keins verbunden (unter Belege → Postfach einrichten). Bis dahin gehen Mails über iou.fm mit deiner Adresse als Antwort-Adresse.</span>}</li>
           {st && st.pdf === false && <li style={{ color: "var(--amber)" }}>Die PDF-Erzeugung auf dem Server ist noch nicht eingerichtet.</li>}
           {st?.aktiv && <li>{st.wartend} geplante Schritte · {st.eingang} Belege warten auf Übernahme</li>}
+          {st?.aktiv && st.regelnAktiv != null && (() => {
+            const app = regeln.filter((r) => r.aktiv).length;
+            const gleich = st.regelFp === regelFingerabdruck(data.automatikRegeln || []);
+            return <li style={{ color: gleich ? undefined : "var(--red)" }}>App: {app} Regeln aktiv · Server: {st.regelnAktiv} Regeln aktiv{st.paketAm ? ` · übertragen ${zeit(st.paketAm)}` : ""}{gleich ? "" : " – die Regeln auf dem Server sind nicht aktuell. Die App überträgt sie gleich von selbst."}</li>;
+          })()}
           {st?.aktiv && A.brauchtZahlstand(regeln) && <li style={{ color: st.zahlstandFrisch ? undefined : "var(--amber)" }}>{st.zahlstand ? `Zahlungsstand für Mahnungen zuletzt übermittelt: ${zeit(st.zahlstand)} (${st.offenePosten} offene Rechnungen).` : "Der Server kennt deinen Zahlungsstand noch nicht."}{!st.zahlstandFrisch && " Mahnungen gehen erst raus, wenn die App den Stand der letzten 3 Tage geschickt hat. Öffne iou.fm dafür ab und zu und rufe die Kontoumsätze ab."}</li>}
         </ul>
         {!st?.aktiv && canEdit && (

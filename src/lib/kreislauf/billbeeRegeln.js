@@ -177,7 +177,7 @@ export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [],
     const v = vorlageSuchen([...vorlagen, ...neueVorlagen], namen);
     if (v) return { id: v.id, fehlt: !!v.billbeePlatzhalter };
     const t = BILLBEE_VORLAGEN[namen[0]];
-    const x = { id: `v-${neueId().slice(0, 8)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || LEER_TEXT, anhang: "", ...(t ? {} : { billbeePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
+    const x = { id: `v-tt-${norm(namen[0]).slice(0, 30)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || LEER_TEXT, anhang: "", ...(t ? {} : { billbeePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
     neueVorlagen.push(x);
     hinweise.push(t?.link ? `Mailvorlage „${namen[0]}“ angelegt. Bitte die Stellen „${LINK_FEHLT}“ durch die richtigen Links ersetzen.`
       : t ? `Mailvorlage „${namen[0]}“ mit dem bisherigen Text angelegt.` : `Die Mailvorlage „${namen[0]}“ fehlte. Ich habe sie leer angelegt: Bitte den Text einfügen.`);
@@ -199,7 +199,7 @@ export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [],
     });
     if (d.aktiv && !aktiv) hinweise.push(`„${d.name}“ bleibt aus, bis die Vorlage bzw. das Layout fertig ist.`);
     if (d.hinweis) hinweise.push(`„${d.name}“: ${d.hinweis}`);
-    neu.push({ id: neueId(), billbeeId: d.billbeeId, name: d.name, aktiv, pos: pos0 + i, ausloeser: { ...d.ausloeser }, bedingungen: JSON.parse(JSON.stringify(d.bedingungen)), schritte, createdAt: jetzt, updatedAt: jetzt });
+    neu.push({ id: neueId(d.billbeeId), billbeeId: d.billbeeId, name: d.name, aktiv, pos: pos0 + i, ausloeser: { ...d.ausloeser }, bedingungen: JSON.parse(JSON.stringify(d.bedingungen)), schritte, createdAt: jetzt, updatedAt: jetzt });
   });
   return { regeln: neu, vorlagen: neueVorlagen, hinweise };
 }
@@ -265,12 +265,19 @@ export function vorlagenTexteBereinigen(vorlagen = [], jetzt = Date.now()) {
  * gebliebene reparieren, alte Platzhaltertexte ersetzen und im Testbetrieb sicherstellen, dass jede
  * Bestellung eine Testrechnung bekommt. Gibt `data` unverändert zurück, wenn nichts zu tun ist (kein Speichern, keine Schleife).
  */
-export function automatikVorbereiten(data, { jetzt = Date.now(), neueId = () => crypto.randomUUID(), testRegel = null } = {}) {
+// Feste IDs: legen zwei Geräte (oder ein Neustart während des Abgleichs) die Regeln gleichzeitig an,
+// führt der Abgleich sie zu EINER Regel zusammen statt zu Doppelten.
+export const festeId = (billbeeId) => `tt-regel-${billbeeId}`;
+export const TESTREGEL_ID = "tt-regel-testrechnung";
+export function automatikVorbereiten(data, { jetzt = Date.now(), neueId = festeId, testRegel = null } = {}) {
   let d = data;
   const regeln = (d.automatikRegeln || []).filter((r) => !r.deleted);
   const layouts = (d.layouts || []).filter((l) => !l.deleted);
-  if (billbeeVerfuegbar(layouts) && BILLBEE_REGELN.some((x) => !regeln.some((r) => r.billbeeId === x.billbeeId))) {
-    const r = billbeeRegelnAnlegen({ regeln, vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
+  // Von Hand gelöschte Regeln nicht wieder anlegen (zählen als vorhanden).
+  const alleRegeln = d.automatikRegeln || [];
+  const vorhanden = (x) => alleRegeln.some((r) => r.billbeeId === x.billbeeId || r.id === neueId(x.billbeeId));
+  if (billbeeVerfuegbar(layouts) && BILLBEE_REGELN.some((x) => !vorhanden(x))) {
+    const r = billbeeRegelnAnlegen({ regeln: alleRegeln.filter((x) => !x.deleted || x.billbeeId != null).map((x) => ({ ...x, deleted: false })), vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
     if (r.regeln.length) d = { ...d, automatikRegeln: [...(d.automatikRegeln || []), ...r.regeln], mailTemplates: [...(d.mailTemplates || []), ...r.vorlagen] };
   }
   const vt = vorlagenTexteBereinigen(d.mailTemplates || [], jetzt);
@@ -280,7 +287,8 @@ export function automatikVorbereiten(data, { jetzt = Date.now(), neueId = () => 
   if (d.company?.testbetrieb !== false && testRegel) {
     const alle = d.automatikRegeln || [];
     const t = alle.find((r) => !r.deleted && r.rezept === "shopify-testrechnung");
-    if (!t) d = { ...d, automatikRegeln: [...alle, { ...testRegel, aktiv: true, pos: -1, createdAt: jetzt, updatedAt: jetzt }] };
+    // Im Testbetrieb immer da und an (auch wenn sie gelöscht wurde): sonst bekommt keine Bestellung eine Testrechnung.
+    if (!t) d = { ...d, automatikRegeln: [...alle.filter((r) => r.id !== TESTREGEL_ID), { ...testRegel, id: TESTREGEL_ID, aktiv: true, pos: -1, createdAt: jetzt, updatedAt: jetzt }] };
     else if (!t.aktiv) d = { ...d, automatikRegeln: alle.map((r) => (r === t ? { ...r, aktiv: true, updatedAt: jetzt } : r)) };
   }
   return d;

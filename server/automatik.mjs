@@ -14,7 +14,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln, regelFingerabdruck } from "../src/lib/kreislauf/regeln.js";
+import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln, regelFingerabdruck, warumKeinLayout } from "../src/lib/kreislauf/regeln.js";
 import { ORDER_INVOICE_FIELDS, ORDER_LIST_FIELDS, bestellungKurz, shopifySuche, passtZurSuche, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
 import { belegGesperrt, festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/documents.js";
 import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
@@ -273,6 +273,14 @@ async function mailSchritt(st, s, ctx, deps, { an, test = false } = {}) {
   return deps.sendeMail(p.mailKonto, { an, bcc, betreff, text, html, anhaenge, antwortAn: p.firma?.email });
 }
 
+// Ohne Layout aus den Regeln nie still das Standard-Layout: Grund ins Protokoll und an den Beleg.
+function keinLayoutMelden(st, s, ctx) {
+  if (s.layoutId && (st.paket?.layouts || []).some((l) => l.id === s.layoutId)) return;
+  const grund = `Kein Layout aus den Regeln gefunden – Grund: ${warumKeinLayout(st.paket?.regeln || [], ctx, st.paket?.layouts || [])} Die Rechnung nutzt deshalb das Standard-Layout.`;
+  log(st, { ergebnis: "hinweis", objekt: `Bestellung ${ctx.bestellung?.nummer}`, text: grund });
+  ctx.testWarnungen = [...(ctx.testWarnungen || []), grund];
+}
+
 async function belegSchritt(st, s0, ctx, ereignis, deps) {
   const b = ctx.bestellung, p = st.paket || {};
   // Layout/Sprache, die eine frühere Regel für diese Bestellung festgelegt hat („Rechnungslayout festlegen“).
@@ -293,6 +301,7 @@ async function belegSchritt(st, s0, ctx, ereignis, deps) {
     // Abweichungen nicht als Entwurf parken, sondern als Hinweis am Testbeleg zeigen: genau dafür ist der Test da.
     doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
     ctx.testWarnungen = r.warnungen;
+    keinLayoutMelden(st, s, ctx);
   } else if (art === "rechnung") {
     if (eintrag.rechnung) return { text: `Rechnung ${eintrag.rechnung.nummer} gibt es schon`, uebersprungen: true };
     const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
@@ -302,6 +311,7 @@ async function belegSchritt(st, s0, ctx, ereignis, deps) {
       throw new Error(`Rechnung als Entwurf abgelegt, bitte prüfen: ${r.warnungen.join(" ")}`);
     }
     doc = r.doc;
+    keinLayoutMelden(st, s, ctx);
   } else if (art === "gutschrift") {
     if (!eintrag.rechnung) throw new Error("Zu dieser Bestellung gibt es noch keine Rechnung.");
     if (!ereignis.erstattung) throw new Error("Gutschrift nur bei einer Erstattung möglich.");

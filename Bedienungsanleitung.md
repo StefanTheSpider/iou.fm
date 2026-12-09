@@ -558,7 +558,7 @@ Das passiert von selbst: Sind deine Layouts und Mailvorlagen importiert, legt io
 
 1. Fehlende Mailvorlagen legt iou.fm mit den bisherigen Texten an. Wo ein Link nicht übernommen werden konnte, steht **„[LINK HIER EINFÜGEN]"**. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter **E-Mail-Vorlagen**, setze den Link ein und speichere.
 2. Siehst du oben den Hinweis **„Deine Regeln laufen noch nicht"**, klicke **„Zustimmen und Automatik starten"**. Erst dann laufen die Regeln auf dem iou.fm-Server, auch wenn die App zu ist.
-3. Die App schickt jede Änderung an deinen Regeln von selbst an den Server. Klappt das nicht, erscheint ein roter Hinweis **„Deine Regeln konnten nicht an die Automatik übertragen werden"** mit dem Grund. Klicke dort **„Erneut übertragen"**.
+3. Die App schickt jede Änderung an deinen Regeln von selbst an den Server. Klappt das nicht, erscheint ein roter Hinweis **„Deine Regeln konnten nicht an die Automatik übertragen werden"** mit dem Grund. Klicke dort **„Erneut übertragen"**. Unter **Automatik** siehst du jederzeit die Zeile **„App: N Regeln aktiv · Server: M Regeln aktiv"**. Ist sie rot, sind die Regeln auf dem Server nicht aktuell; die App überträgt sie dann von selbst.
 
 **Gut zu wissen:** Regeln wie **„Rechnungslayout festlegen"** oder **„Sprache festlegen"** laufen vor den Regeln, die Rechnungen erstellen. So bekommt die Rechnung gleich das richtige Layout und die richtige Sprache. Das gilt auch, wenn du in der Bestellung von Hand auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"** klickst.
 
@@ -567,7 +567,7 @@ Das passiert von selbst: Sind deine Layouts und Mailvorlagen importiert, legt io
 Öffne unter **Bestellungen** eine Bestellung. Der Kasten **„Was die Regeln hier tun"** zeigt:
 
 - ob und wann eine Rechnung entsteht und ob sie per E-Mail an den Kunden geht (im Testbetrieb: gesperrt),
-- welches Layout und welche Sprache die Rechnung bekommt,
+- welches Layout und welche Sprache die Rechnung bekommt. Legt keine Regel ein Layout fest, steht dort rot **„Kein Layout aus den Regeln gefunden"** mit dem Grund (z. B. Layout-Regel ausgeschaltet oder Bedingung trifft nicht zu). Derselbe Hinweis steht dann im Protokoll der Automatik und an der Testrechnung,
 - welche Regeln greifen und, aufgeklappt, warum die anderen nicht greifen,
 - was die Automatik zu dieser Bestellung schon getan hat.
 

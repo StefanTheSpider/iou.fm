@@ -421,11 +421,31 @@ export function bestellungErklaeren(regeln = [], ctx, { testbetrieb = true, vorl
     }
   }
   const layout = layouts.find((l) => l.id === layoutId)?.name || "";
+  const layoutGrund = layout ? "" : warumKeinLayout(regeln, ctx, layouts);
   const text = echt
     ? `Eine Rechnung entsteht automatisch${mail ? " und geht sofort per E-Mail an den Kunden" : ""}.${testbetrieb ? " Im Testbetrieb nur als Testrechnung, der Versand ist gesperrt." : ""}`
     : test || testbetrieb ? "Keine deiner Regeln erstellt hierfür eine echte Rechnung. Im Testbetrieb bekommt die Bestellung eine Testrechnung, die nie versendet wird."
       : "Keine Regel erstellt hierfür automatisch eine Rechnung. Du kannst sie unten von Hand erstellen.";
-  return { zeilen, layoutId, layout, sprache, text };
+  return { zeilen, layoutId, layout, layoutGrund, sprache, text };
+}
+
+/**
+ * Warum legt keine Regel ein Layout fest? Ein Satz für Bestellansicht und Protokoll, statt still
+ * das Standard-Layout zu nennen.
+ */
+export function warumKeinLayout(regeln = [], ctx = {}, layouts = []) {
+  const mit = sortiereRegeln(regeln).filter((r) => !r.deleted && (r.schritte || []).some((s) => s.typ === "layout.festlegen"));
+  if (!mit.length) return "Keine deiner Regeln legt ein Rechnungslayout fest.";
+  const an = mit.filter((r) => r.aktiv);
+  if (!an.length) return `Die Layout-Regeln sind ausgeschaltet: ${mit.map((r) => `„${r.name}“`).join(", ")}.`;
+  const gruende = [];
+  for (const r of an) {
+    const p = plane(r, ctx);
+    if (!p.passt) { gruende.push(`„${r.name}“: ${p.details.find((d) => !d.ok)?.satz || "Bedingung"} trifft nicht zu`); continue; }
+    const s = (r.schritte || []).find((x) => x.typ === "layout.festlegen");
+    if (!layouts.some((l) => l.id === s?.layoutId)) gruende.push(`„${r.name}“: das gewählte Layout gibt es nicht (mehr)`);
+  }
+  return gruende.length ? `${gruende.join(" · ")}.` : "Keine Layout-Regel passt auf diese Bestellung.";
 }
 
 /**

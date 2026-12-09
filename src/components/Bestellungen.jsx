@@ -193,6 +193,7 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
       customers: neu && !(d.customers || []).some((k) => k.id === kunde.id) ? [...(d.customers || []), kunde] : d.customers,
       documents: (d.documents || []).some((y) => y.id === r.doc.id) ? d.documents : [...(d.documents || []), r.doc],
     }));
+    if (!lay) toast(`Kein Layout aus den Regeln gefunden – Grund: ${erkl?.layoutGrund || "unbekannt"} Die Rechnung nutzt das Standard-Layout.`, "warn");
     if (r.warnungen.length) toast(r.warnungen.join(" "), "warn");
     onOeffnen?.(r.doc.id);
   }
@@ -248,7 +249,9 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Was die Regeln hier tun</h2>
             <p style={{ margin: "4px 0" }}>{erkl.text}</p>
-            <p className="note" style={{ margin: "4px 0" }}>Layout: <b>{erkl.layout || "Standard-Layout"}</b>{erkl.sprache === "en" ? " · Sprache: Englisch" : ""}</p>
+            {erkl.layout
+              ? <p className="note" style={{ margin: "4px 0" }}>Layout: <b>{erkl.layout}</b>{erkl.sprache === "en" ? " · Sprache: Englisch" : ""}</p>
+              : <p style={{ margin: "4px 0", color: "var(--red)" }}><b>Kein Layout aus den Regeln gefunden</b> – Grund: {erkl.layoutGrund}{erkl.sprache === "en" ? " · Sprache: Englisch" : ""}</p>}
             {erkl.zeilen.filter((z) => z.greift).map((z, i) => <div key={i} className="note" style={{ margin: "2px 0" }}>✓ <b>{z.regel}</b> ({z.wann}): {z.schritte.join(", dann ")}</div>)}
             {erkl.zeilen.some((z) => !z.greift) && <details style={{ marginTop: 6 }}><summary className="note">Regeln, die nicht greifen ({erkl.zeilen.filter((z) => !z.greift).length})</summary>
               {erkl.zeilen.filter((z) => !z.greift).map((z, i) => <div key={i} className="note" style={{ margin: "2px 0" }}>– {z.regel}: {z.warum} trifft nicht zu</div>)}</details>}

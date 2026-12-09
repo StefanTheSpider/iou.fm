@@ -25,13 +25,13 @@ function putDoc(session, payload, baseRev) {
 export async function pull(session) {
   if (!session?.tenantId) return null;
   const doc = await getDoc(session);
-  let data = session.data;
+  let data = session.data, shared = null;
   if (doc.payload) {
-    const shared = await syncDecryptRaw(session, doc.payload);
+    shared = await syncDecryptRaw(session, doc.payload);
     data = mergeShared(session.data, shared);
   }
   setRev(session.tenantId, doc.rev);
-  return { data, rev: doc.rev, company: doc.company };
+  return { data, shared, rev: doc.rev, company: doc.company };
 }
 
 // Lokal -> Server: nur sharedSubset, mit Konflikt-Merge.
@@ -41,15 +41,15 @@ export async function push(session) {
   let r = await putDoc(session, payload, getRev(session.tenantId));
   if (r.status === 409) {
     const remote = await r.json();
-    let data = session.data;
-    if (remote.payload) data = mergeShared(session.data, await syncDecryptRaw(session, remote.payload));
+    let data = session.data, shared = null;
+    if (remote.payload) { shared = await syncDecryptRaw(session, remote.payload); data = mergeShared(session.data, shared); }
     setRev(session.tenantId, remote.rev);
     const merged = await syncEncrypt({ ...session, data }, sharedSubset(data));
     r = await putDoc(session, merged, remote.rev);
     if (!r.ok) throw new Error("Sync-Konflikt – bitte erneut speichern.");
     const b = await r.json();
     setRev(session.tenantId, b.rev);
-    return { data, rev: b.rev };
+    return { data, shared, rev: b.rev };
   }
   if (!r.ok) throw new Error(`Sync fehlgeschlagen (${r.status}).`);
   const b = await r.json();

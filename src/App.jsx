@@ -20,7 +20,7 @@ import Bestellungen from "./components/Bestellungen.jsx";
 import Setup from "./components/Setup.jsx";
 import Footer from "./components/Footer.jsx";
 import Toaster from "./components/Toaster.jsx";
-import { saveVault, restoreSession, clearSession, addUser as vaultAddUser, removeUser as vaultRemoveUser, enableBiometric, bioAvailable, bioEnabledUser } from "./lib/vault.js";
+import { mergeShared, saveVault, restoreSession, clearSession, addUser as vaultAddUser, removeUser as vaultRemoveUser, enableBiometric, bioAvailable, bioEnabledUser } from "./lib/vault.js";
 import * as Sync from "./lib/sync.js";
 import { checkForUpdate } from "./lib/update.js";
 import { fetchMailInvoices } from "./lib/mailInvoices.js";
@@ -227,8 +227,10 @@ export default function App() {
     try {
       const res = await Sync.push(sessionRef.current);
       if (res?.data && res.data !== sessionRef.current.data) {
-        applyMerged(res.data);
-        await saveVault(sessionRef.current, res.data);
+        // In den AKTUELLEN Stand mischen: was während des Hochladens dazukam (z. B. Regeln), bleibt erhalten.
+        const neu = res.shared ? mergeShared(sessionRef.current.data, res.shared) : res.data;
+        applyMerged(neu);
+        await saveVault(sessionRef.current, neu);
       }
       pendingRef.current = false; setSyncPending(false);   // erfolgreich am Hub angekommen
     } catch (e) {
@@ -244,7 +246,9 @@ export default function App() {
       const res = await Sync.pull(sessionRef.current);
       // Während des Pulls könnte der Nutzer schon etwas geändert haben (z. B. erste Rechnung
       // hinzugefügt). Dann NICHT überschreiben – sonst verschwindet die Eingabe wieder.
-      if (res?.data && !dirtyRef.current) { applyMerged(res.data); await saveVault(sessionRef.current, res.data); }
+      // In den AKTUELLEN Stand mischen, nicht in den vom Beginn des Ladens: sonst gehen Änderungen verloren,
+      // die währenddessen gespeichert wurden (z. B. beim Start angelegte Regeln).
+      if (res?.data && !dirtyRef.current) { const neu = res.shared ? mergeShared(sessionRef.current.data, res.shared) : res.data; applyMerged(neu); await saveVault(sessionRef.current, neu); }
     } catch (e) { console.warn("Sync (pull) fehlgeschlagen:", e.message); }
   }, [applyMerged]);
 
