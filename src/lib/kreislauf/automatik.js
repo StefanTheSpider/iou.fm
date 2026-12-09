@@ -102,6 +102,7 @@ export async function paketBauen(data = {}, getBlob) {
     firma: data.company || {}, layouts, bilder, numberSeries: data.numberSeries || [],
     vorlagen: alleVorlagen(data), regeln: (data.automatikRegeln || []).filter((r) => !r.deleted), kunden,
     mailKonto: data.mailKonto || null, zahlungszielTage: data.company?.zahlungszielTage ?? 0,
+    testbetrieb: !!data.company?.testbetrieb,
   };
 }
 

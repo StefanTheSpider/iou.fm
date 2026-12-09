@@ -138,7 +138,7 @@ Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fens
 
 **Layouts übernehmen oder sichern (Importieren / Exportieren)**
 
-Ich möchte fertige Layouts auf einmal übernehmen, z. B. aus einer Vorlagen-Datei → öffne **Einstellungen → Rechnungs-Layout** und klicke oben auf **Importieren**. Wähle die Datei (`.json`). Neue Layouts kommen dazu. Gibt es ein Layout mit demselben Namen schon, ersetzt der Import nur seine Texte, Logo und Anhänge bleiben. So kannst du eine Vorlagen-Datei erneut einspielen, ohne doppelte Layouts. Neue Layouts übernehmen Logo, Farben und Schrift von deinem Standard-Layout, außer die Datei legt sie selbst fest. Legt die Datei ein Layout als Standard fest, wird es der Standard für seine Belegart. Mitgelieferte E-Mail-Vorlagen landen unter **Automatik (Regeln)**, gleichnamige werden aktualisiert. Prüfe die Layouts und klicke dann auf **Änderungen speichern**, erst dann sehen alle Mitarbeiter sie.
+Ich möchte fertige Layouts auf einmal übernehmen, z. B. aus einer Vorlagen-Datei → öffne **Einstellungen → Rechnungs-Layout** und klicke oben auf **Importieren**. Wähle die Datei (`.json`). Neue Layouts kommen dazu. Gibt es ein Layout mit demselben Namen schon, ersetzt der Import nur seine Texte, Logo und Anhänge bleiben. So kannst du eine Vorlagen-Datei erneut einspielen, ohne doppelte Layouts. Kopien aus früheren Importen mit dem Zusatz „(Import)“ räumt der Import dabei weg, Entwürfe, die eine solche Kopie nutzen, bekommen das verbliebene Layout. Neue Layouts übernehmen Logo, Farben und Schrift von deinem Standard-Layout, außer die Datei legt sie selbst fest. Legt die Datei ein Layout als Standard fest, wird es der Standard für seine Belegart. Mitgelieferte E-Mail-Vorlagen landen unter **Automatik (Regeln)**, gleichnamige werden aktualisiert. Prüfe die Layouts und klicke dann auf **Änderungen speichern**, erst dann sehen alle Mitarbeiter sie.
 
 Mit **Exportieren** speicherst du alle Layouts mit ihren Texten als Datei im Ordner „Downloads“, z. B. als Sicherung. Logo und Briefpapier sind nicht in der Datei.
 
@@ -542,13 +542,13 @@ Nur Lese-Rechte nötig; Zugangsdaten bleiben verschlüsselt auf dem Gerät.
 
 **Ich möchte erst testen, bevor echte Rechnungen rausgehen → so geht's:**
 
-1. **Einstellungen → Automatik (Regeln)** öffnen und das Rezept **„Testbetrieb: Testrechnung für jede Bestellung"** einschalten.
-2. Ab jetzt bekommt jede neue Bestellung eine Rechnung im eigenen Nummernkreis **TEST** (z. B. `TEST-2026-00001`). Bestellungen von vor dem Einschalten bleiben unberührt.
-3. Testrechnungen werden **nie** an Kunden versendet, nicht gemahnt, nicht im Zahlungsabgleich gezählt und nicht an DATEV gegeben. Deine echten Rechnungsnummern bleiben lückenlos.
-4. Du findest sie in der Bestellung und unter **Rechnungen & Angebote** im Filter **„Testrechnungen"**. Dort kannst du sie als PDF ansehen und drucken.
-5. Das Muster des Test-Nummernkreises änderst du unter **Einstellungen → Firma, Steuer & Nummern**.
+1. **Einstellungen → Automatik (Regeln)** öffnen. Falls die Automatik noch aus ist, die Zustimmung anhaken.
+2. Im Kasten **Testbetrieb** auf **„Testbetrieb starten"** klicken. Fertig.
+3. Ab jetzt bekommt **jede neue Shopify-Bestellung sofort automatisch eine Rechnung**. Sie heißt **„Testrechnung"** (auch im PDF und im Dateinamen) und hat eine Nummer wie `TESTRECHNUNG-2026-00001`. Bestellungen von vor dem Start bleiben unberührt.
+4. Solange der Testbetrieb läuft, wird **nichts versendet**: keine E-Mail, keine Mahnung, nichts an Shopify oder DATEV. Deine übrigen Regeln dürfen trotzdem aktiv sein. Testrechnungen zählen nicht im Zahlungsabgleich, und deine echten Rechnungsnummern bleiben lückenlos.
+5. Du findest die Testrechnungen in der Bestellung und unter **Rechnungen & Angebote** im Filter **„Testrechnungen"**.
 
-Wenn alles passt, schaltest du die Testregel aus und die echte Regel (z. B. „Rechnung sofort mailen") ein. Eine Bestellung kann eine Testrechnung **und** später eine echte Rechnung haben.
+**Ich möchte den Test beenden →** im Kasten Testbetrieb auf **„Testbetrieb beenden"** klicken. Ab dann entstehen echte Rechnungen, und deine Regeln versenden wieder.
 
 ## 7 · Rückbuchungen & Stornos im Blick
 

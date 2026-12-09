@@ -195,7 +195,8 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
   const lay = layoutFuer(layout);
 
   const info = [];
-  if (doc.nummer) info.push([lang === "en" ? TITEL_EN[art] ? `${TITEL_EN[art]} no.` : "No." : `${ARTEN[art]?.label || "Beleg"}-Nr.`, doc.nummer]);
+  // Nummer immer zeigen; ein Entwurf hat noch keine (sie wird beim Festschreiben vergeben).
+  info.push([lang === "en" ? TITEL_EN[art] ? `${TITEL_EN[art]} no.` : "No." : `${ARTEN[art]?.label || "Beleg"}-Nr.`, doc.nummer || (lang === "en" ? "Draft" : "Entwurf")]);
   info.push([L.datum[art] || L.datum.rechnung, d(doc.datum)]);
   if (ARTEN[art]?.istRechnung && doc.leistungVon) {
     info.push(doc.leistungBis && doc.leistungBis !== doc.leistungVon
@@ -276,7 +277,8 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
   // Eigene Fußspalten (1–4) ersetzen die automatische Fußzeile.
   if ((T.fuss || []).length && lay.fusszeile !== false) fuss.splice(0, fuss.length, ...T.fuss);
   for (const z of T.info || []) info.push(z);
-  const titel = T.titel || (lang === "en" ? TITEL_EN[art] || "Document" : ARTEN[art]?.label || (art === "mahnung" ? "Zahlungserinnerung" : "Beleg"));
+  // Testrechnung: Titel immer „Testrechnung“, egal was das Layout vorgibt.
+  const titel = doc.test ? (lang === "en" ? "Test invoice" : "Testrechnung") : T.titel || (lang === "en" ? TITEL_EN[art] || "Document" : ARTEN[art]?.label || (art === "mahnung" ? "Zahlungserinnerung" : "Beleg"));
 
   const { fusszeile: _fz, ...layoutOut } = lay;
   return {
@@ -300,4 +302,6 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
 }
 
 // Dateiname des PDFs, z. B. "Rechnung RE-2026-00042.pdf"
-export const pdfDateiname = (doc) => (doc.texteGerendert?.dateiname ? `${doc.texteGerendert.dateiname}.pdf` : `${(ARTEN[doc.art]?.label || "Beleg")} ${doc.nummer || "Entwurf"}`.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".pdf");
+const pdfDateinameRoh = (doc) => (doc.texteGerendert?.dateiname ? `${doc.texteGerendert.dateiname}.pdf` : `${(doc.test ? "Testrechnung" : ARTEN[doc.art]?.label || "Beleg")} ${doc.nummer || "Entwurf"}`.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".pdf");
+// Testrechnungen sind schon am Dateinamen erkennbar.
+export const pdfDateiname = (doc) => { const n = pdfDateinameRoh(doc); return doc.test && !/test/i.test(n) ? `Testrechnung ${n}` : n; };

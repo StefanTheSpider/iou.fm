@@ -328,7 +328,7 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
             {entwurf
               ? <input type="checkbox" aria-label="Entwurf markieren" checked={auswahl.includes(d.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setAuswahl((a) => e.target.checked ? [...a, d.id] : a.filter((x) => x !== d.id))} />
               : <span className="beleg-platz" />}
-            <span className="pill">{ARTEN[d.art]?.label}</span>
+            <span className="pill">{d.test ? "Testrechnung" : ARTEN[d.art]?.label}</span>
             {d.test && <span className="pill warn" title="Testrechnung: wird nie versendet, nicht gemahnt, nicht an DATEV gegeben">Test</span>}
             <strong>{d.nummer || "Entwurf"}</strong>
             <span>{kundeName(d.kunde || {})}</span><span className="note">{de(d.datum)}</span>
@@ -472,7 +472,7 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
     <div className="card">
       <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
         <button className="btn ghost small" onClick={() => { if (!locked) saveDoc(work); onClose(); }}>← Zurück</button>
-        <h2 style={{ margin: 0 }}>{ARTEN[d.art]?.label} {d.nummer || "(Entwurf)"}</h2>
+        <h2 style={{ margin: 0 }}>{d.test ? "Testrechnung" : ARTEN[d.art]?.label} {d.nummer || "(Entwurf)"}</h2>
         <span className="pill">{d.status}</span><div className="spacer" />
         {!locked && onDelete && (loeschFrage
           ? <><span className="note" style={{ margin: 0 }}>Entwurf wirklich löschen?</span><button className="btn ghost small" onClick={() => setLoeschFrage(false)}>Nein</button><button className="btn small danger-solid" onClick={onDelete}>Ja, löschen</button></>

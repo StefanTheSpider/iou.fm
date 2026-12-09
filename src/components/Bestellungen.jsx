@@ -167,6 +167,8 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
     const b = x.bestellung;
     const { kunde, neu } = kundeAusBestellung(b, (data.customers || []).filter((k) => !k.deleted));
     const r = rechnungAusBestellung(b, { firma: data.company || {}, kunde, zahlungszielTage: Number(kunde.zahlungszielTage ?? data.company?.zahlungszielTage) || 0 });
+    // Im Testbetrieb wird auch der Entwurf von Hand eine Testrechnung (gleiche ID wie die der Automatik, also keine Doppelten).
+    if (data.company?.testbetrieb) r.doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
     updateData((d) => ({
       ...d,
       customers: neu && !(d.customers || []).some((k) => k.id === kunde.id) ? [...(d.customers || []), kunde] : d.customers,
@@ -204,7 +206,7 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
             <div className="toolbar" style={{ marginTop: 0 }}>
               <h2 style={{ margin: 0 }}>Rechnungen zu dieser Bestellung</h2>
               <div className="spacer" />
-              {!belege.some((d) => !d.test && d.art === "rechnung") && !hub?.rechnung && <button className="btn ghost small" onClick={entwurf}>Rechnungsentwurf erstellen</button>}
+              {!belege.some((d) => d.art === "rechnung" && !!d.test === !!data.company?.testbetrieb) && !(data.company?.testbetrieb ? hub?.test : hub?.rechnung) && <button className="btn ghost small" onClick={entwurf}>{data.company?.testbetrieb ? "Testrechnung erstellen" : "Rechnungsentwurf erstellen"}</button>}
             </div>
             {!belege.length && !fehltInApp.length && <p className="note">Noch keine Rechnung. Mit der Automatik entsteht sie bei jeder neuen Bestellung von selbst (im Testbetrieb als Testrechnung).</p>}
             {belege.map((d) => (

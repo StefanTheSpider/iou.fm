@@ -36,7 +36,7 @@ ok(r16.abweichungCent === 0 && r16.warnungen.some((w) => /16 %.*keine Steuer/.te
 ok(mitTestSerie([]).some((s) => s.id === "test") && mitTestSerie(DEFAULT_SERIES).length === DEFAULT_SERIES.length + 1, "Test-Kreis wird ergänzt, wenn er fehlt");
 ok(mitTestSerie([...DEFAULT_SERIES, { ...TEST_SERIE, muster: "T-{YYYY}-{Counter:3}" }]).filter((s) => s.id === "test").length === 1, "eigener Test-Kreis wird nicht doppelt ergänzt");
 ok(testSerie([{ ...TEST_SERIE, muster: "T{Counter}" }]).muster === "T{Counter}" && testSerie([]).id === "test", "testSerie: eigener vor Standard");
-ok(formatNumber(TEST_SERIE.muster, 7, "2026-12-09") === "TEST-2026-00007" && !validateMuster(TEST_SERIE.muster, TEST_SERIE.reset).length, "Test-Kreis formatiert TEST-2026-00007 und ist gültig");
+ok(formatNumber(TEST_SERIE.muster, 7, "2026-12-09") === "TESTRECHNUNG-2026-00007" && !validateMuster(TEST_SERIE.muster, TEST_SERIE.reset).length, "Test-Kreis formatiert TESTRECHNUNG-2026-00007 und ist gültig");
 
 // --- Testbelege zählen nirgends mit ----------------------------------------------------
 const b = beispielBestellung();
@@ -57,6 +57,13 @@ ok(REZEPTE[0].id === "shopify-testrechnung" && r.schritte[0].test === true && !v
 ok(/Testrechnung erstellen \(Nummernkreis TEST, wird nicht versendet/.test(regelSatz(r)), "Regel liest sich verständlich: " + regelSatz(r));
 const mitMail = { ...r, schritte: [...r.schritte, { typ: "mail.kunde", vorlageId: "v-rechnung" }] };
 ok(validiereRegel(mitMail, { vorlagen: [{ id: "v-rechnung" }] }).some((f) => /Testrechnungen werden nie versendet/.test(f)), "Mail-Schritt nach Testrechnung wird beim Speichern abgelehnt");
+
+// --- Testbetrieb im Paket und im PDF ---------------------------------------------------
+const { paketBauen } = await import("../src/lib/kreislauf/automatik.js").catch(() => ({}));
+if (paketBauen) { const pk = await paketBauen({ company: { testbetrieb: true } }); ok(pk.testbetrieb === true, "Paket für den Server enthält den Testbetrieb"); }
+const { belegZuPdfDaten, pdfDateiname } = await import("../src/lib/kreislauf/pdfModel.js");
+ok(belegZuPdfDaten({ ...test, texteGerendert: { titel: "Rechnung" } }, { firma }).titel === "Testrechnung", "PDF-Titel ist „Testrechnung“, auch wenn das Layout „Rechnung“ vorgibt");
+ok(/^Testrechnung /.test(pdfDateiname(test)), "PDF-Dateiname beginnt mit „Testrechnung“");
 
 // --- Navigation --------------------------------------------------------------------
 ok(bereiche({}).find((g) => g.id === "shop").items[0].id === "bestellungen" && istErlaubt("bestellungen", {}), "Bereich „Bestellungen“ steht oben in der Shop-Gruppe");

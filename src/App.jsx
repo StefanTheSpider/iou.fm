@@ -300,13 +300,16 @@ export default function App() {
   // gespeichert, aber noch nicht gepusht wurde. So bleibt der geteilte Stand für ALLE Geräte aktuell.
   useEffect(() => {
     if (!session || !session.tenantId) return;
-    const retry = () => { if (pendingRef.current) pushQuiet(); };
+    const retry = () => { if (pendingRef.current && !dirtyRef.current) pushQuiet(); };
     pushQuiet();
     const iv = setInterval(retry, 20000);
     window.addEventListener("online", retry);
     window.addEventListener("focus", retry);
     return () => { clearInterval(iv); window.removeEventListener("online", retry); window.removeEventListener("focus", retry); };
-  }, [session, pushQuiet]);
+    // Nur beim Anmelden/Mandantenwechsel neu starten – nicht bei jeder Änderung,
+    // sonst würde jede ungespeicherte Änderung sofort an den Hub gehen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.tenantId, pushQuiet]);
 
   // Standard: Änderung wird nur im Speicher gehalten und als "ungespeichert"
   // markiert (Speichern-Button erscheint). Mit immediate=true sofort sichern.

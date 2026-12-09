@@ -5,7 +5,7 @@ import { pdfDateiname } from "./pdfModel.js";
 
 /** Liefert { bytes, dateiname, archiv } – `archiv` ist der neue Blob-Verweis, falls frisch erzeugt und festgeschrieben. */
 export async function belegPdfHolen(doc, { layouts = [], blobs = null } = {}) {
-  const dateiname = (doc.test && !/^TEST/i.test(doc.nummer || "") ? "TEST " : "") + pdfDateiname(doc);
+  const dateiname = pdfDateiname(doc);
   const ref = doc.blobs?.pdfZugferd || doc.blobs?.pdf;
   if (ref && blobs) return { bytes: await blobs.get(ref), dateiname, archiv: null };
   const layout = layoutFuerBeleg(doc, layouts);

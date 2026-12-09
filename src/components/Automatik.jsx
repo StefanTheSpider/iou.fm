@@ -63,6 +63,29 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
       await laden();
     } catch (e) { toastError(e.message); } finally { setBusy(""); }
   }
+  // Testbetrieb: für jede neue Bestellung automatisch eine Testrechnung, nichts wird versendet.
+  const testbetrieb = !!data.company?.testbetrieb;
+  async function testbetriebSetzen(an) {
+    if (!an && !window.confirm("Testbetrieb beenden? Ab jetzt entstehen echte Rechnungen mit echten Nummern, und deine Regeln versenden E-Mails wieder.")) return;
+    setBusy("test");
+    try {
+      const neu = (d) => {
+        const company = { ...(d.company || {}), testbetrieb: an, testbetriebSeit: an ? new Date().toISOString() : null, updatedAt: Date.now() };
+        let automatikRegeln = d.automatikRegeln || [];
+        // Beim Start: sicherstellen, dass eine aktive Regel jede neue Bestellung in eine Rechnung verwandelt.
+        if (an && !automatikRegeln.some((r) => !r.deleted && r.aktiv && r.ausloeser?.typ === "bestellung.neu" && (r.schritte || []).some((s) => s.typ === "beleg.erstellen" && (s.art || "rechnung") === "rechnung"))) {
+          automatikRegeln = [...automatikRegeln, { ...regelAusRezept("shopify-testrechnung"), name: "Rechnung für jede Bestellung", aktiv: true, pos: -1, schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }] }];
+        }
+        return { ...d, company, automatikRegeln };
+      };
+      let n;
+      updateData((d) => (n = neu(d)));
+      await new Promise((r) => setTimeout(r, 50));
+      await A.hochladen(session, n || neu(data), blobs?.get);
+      toast(an ? "Testbetrieb läuft: jede neue Bestellung bekommt eine Testrechnung, nichts wird versendet" : "Testbetrieb beendet");
+      await laden();
+    } catch (e) { toastError(e.message); } finally { setBusy(""); }
+  }
   async function ausschalten() {
     if (!window.confirm("Automatik ausschalten? Alle Daten der Automatik werden auf dem Server gelöscht. Noch nicht übernommene Belege holt die App vorher ab.")) return;
     setBusy("aus");
@@ -125,6 +148,21 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
         )}
         {st?.fehler && <p className="note" style={{ color: "var(--red)" }}>{st.fehler}</p>}
       </div>
+
+      {canEdit && (
+        <div className="card" style={{ borderColor: testbetrieb && st?.aktiv ? "var(--amber)" : undefined }}>
+          <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0 }}>Testbetrieb</h3>
+            <span className={`pill ${testbetrieb && st?.aktiv ? "warn" : ""}`}>{testbetrieb && st?.aktiv ? "läuft" : "aus"}</span>
+            <div className="spacer" />
+            {testbetrieb && st?.aktiv
+              ? <button className="btn ghost small" disabled={!!busy} onClick={() => testbetriebSetzen(false)}>Testbetrieb beenden</button>
+              : <button className="btn small" disabled={!!busy || (!st?.aktiv && !ok)} onClick={() => testbetriebSetzen(true)}>{busy === "test" ? "Wird gestartet …" : "Testbetrieb starten"}</button>}
+          </div>
+          <p className="note">Solange der Testbetrieb läuft, bekommt <b>jede neue Shopify-Bestellung sofort automatisch eine Rechnung</b>. Sie heißt „Testrechnung“, hat eine Nummer aus dem Kreis TESTRECHNUNG und wird <b>nie versendet</b>: keine E-Mail, keine Mahnung, nichts an Shopify oder DATEV. Alle deine Regeln dürfen dabei aktiv sein, der Versand ist zentral gesperrt, bis du den Testbetrieb beendest.{data.company?.testbetriebSeit ? ` Läuft seit ${zeit(data.company.testbetriebSeit)}.` : ""}</p>
+          {!st?.aktiv && <p className="note" style={{ color: "var(--amber)" }}>Dafür muss die Automatik auf dem Server laufen. Bitte oben die Zustimmung anhaken, dann „Testbetrieb starten“.</p>}
+        </div>
+      )}
 
       <RegelnErklaert />
 

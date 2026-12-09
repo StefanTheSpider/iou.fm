@@ -270,7 +270,10 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
   const art = s.art || "rechnung";
   const eintrag = (st.belege[b.id] = st.belege[b.id] || { gutschriften: [] });
   let doc;
-  const test = !!s.test && art === "rechnung";
+  // Testbetrieb (Schalter in der App): JEDE Rechnung ist eine Testrechnung, andere Belege entstehen nicht.
+  const testbetrieb = !!p.testbetrieb;
+  if (testbetrieb && art !== "rechnung") return { text: `Testbetrieb: ${art === "gutschrift" ? "Gutschrift" : "Storno"} wird nicht erstellt`, uebersprungen: true };
+  const test = (!!s.test || testbetrieb) && art === "rechnung";
   if (test) {
     // Testrechnung: eigener Platz je Bestellung, blockiert die echte Rechnung nicht.
     if (eintrag.test) return { text: `Testrechnung ${eintrag.test.nummer} gibt es schon`, uebersprungen: true };
@@ -322,6 +325,8 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
 async function schritt(st, regel, s, ctx, ereignis, deps) {
   // Testrechnungen verlassen nie den Hub: kein Versand, keine Weitergabe an Shopify oder Webhooks.
   if (ctx.beleg?.doc?.test && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook"].includes(s.typ)) return { uebersprungen: true, text: "Testrechnung, wird nicht versendet" };
+  // Testbetrieb: nichts verlässt den Hub, auch keine Mahnung und keine Mail ohne Beleg.
+  if (st.paket?.testbetrieb && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook", "mahnung"].includes(s.typ)) return { uebersprungen: true, text: "Testbetrieb, wird nicht versendet" };
   switch (s.typ) {
     case "beleg.erstellen": return belegSchritt(st, s, ctx, ereignis, deps);
     case "mail.kunde": {
@@ -622,7 +627,7 @@ export async function handleAutomatik(req, res, parts, h) {
       const st = (await lade(h, id)) || leer();
       const alt = st.paket?.mailKonto;
       if (p.mailKonto && !p.mailKonto.passwort && alt?.email === p.mailKonto.email) p.mailKonto.passwort = alt.passwort;
-      st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0 };
+      st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0, testbetrieb: !!p.testbetrieb };
       // Bereits von der App übernommene Kunden aus „neueKunden“ entfernen.
       st.neueKunden = st.neueKunden.filter((k) => !st.paket.kunden.some((x) => x.id === k.id));
       if (!st.aktiv) { st.aktiv = true; st.freigegebenAm = iso(); st.letzterAbruf = iso(); }

@@ -1,7 +1,7 @@
 // Layout-Import/-Export: Format, neue IDs, Logo/Farben vom Standard-Layout, Namenskonflikte,
 // Platzhalter in heutiger Schreibweise, E-Mail-Vorlagen und die mitgelieferte Tix-&-Travel-Datei.
 import { readFileSync } from "node:fs";
-import { layoutsImport, layoutsExport, layoutsEinspielen } from "../src/lib/kreislauf/layoutImport.js";
+import { layoutsImport, layoutsExport, layoutsEinspielen, belegeUmhaengen } from "../src/lib/kreislauf/layoutImport.js";
 import { belegTexte, layoutTexte } from "../src/lib/kreislauf/pdfModel.js";
 import { beispielKontext, validateTemplate } from "../src/lib/kreislauf/placeholders.js";
 
@@ -81,6 +81,29 @@ const layStd = layoutsImport(tix, { basis, neueId }).layouts.filter((l) => l.ist
 ok(layStd === "rechnung,storno", "Standard für Rechnung und Storno gesetzt");
 globalThis.__pdfd = pdfd;
 ok(layoutTexte(t.layouts[12], "storno").vor.startsWith("RECHNUNG-Nr. {DocumentNumber}"), "Storno-Layout greift für Stornorechnungen");
+
+// Aufräumen: Konto mit Originalen plus zwei Runden „(Import)“-Kopien (Zustand nach altem Import)
+{
+  const datei = JSON.parse(readFileSync(new URL("./fixtures/tix-travel-vorlagen.json", import.meta.url), "utf8"));
+  const namen = datei.layouts.map((l) => l.name);
+  let n = 0;
+  const mk = (name, t) => ({ id: "L" + n++, name, art: "rechnung", logo: { hash: "LOGO" }, texte: {}, createdAt: t });
+  const konto = [mk("Klassisch", 1), ...namen.map((x) => mk(x, 2)), ...namen.map((x) => mk(x + " (Import)", 3)), ...namen.map((x) => mk(x + " (Import)", 4)), mk("Nur Kopie (Import)", 5)];
+  const kopie = konto.find((l) => l.name === namen[0] + " (Import)");
+  const r = layoutsImport(datei, { vorhandene: konto });
+  const neu = layoutsEinspielen(konto, r);
+  const aktiv = neu.filter((l) => !l.deleted);
+  ok(aktiv.length === namen.length + 2, `nach Import: ${aktiv.length} aktive Layouts (14 + Klassisch + fremde Kopie)`);
+  ok(!aktiv.some((l) => namen.some((x) => l.name.startsWith(x + " (Import)"))), "keine „(Import)“-Kopien der Vorlagen mehr aktiv");
+  ok(r.warnungen.every((w) => !/gab es schon/.test(w)), "keine Umbenennungs-Warnung");
+  ok(namen.every((x) => aktiv.filter((l) => l.name === x).length === 1), "jede Vorlage genau einmal");
+  ok(aktiv.filter((l) => namen.includes(l.name)).every((l) => l.logo?.hash === "LOGO" && Object.keys(l.texte || {}).length), "Originale behalten Logo und bekommen die Texte");
+  ok(aktiv.some((l) => l.name === "Klassisch") && aktiv.some((l) => l.name === "Nur Kopie (Import)"), "fremde Layouts bleiben unberührt");
+  const docs = belegeUmhaengen([{ id: "d1", layoutId: kopie.id }, { id: "d2", layoutId: kopie.id, lockedAt: 1 }], r.ersetzt);
+  ok(docs[0].layoutId === konto.find((l) => l.name === namen[0]).id && docs[1].layoutId === kopie.id, "Entwurf auf Kopie wird umgehängt, festgeschriebener Beleg nicht");
+  const r2 = layoutsImport(datei, { vorhandene: aktiv });
+  ok(layoutsEinspielen(aktiv, r2).filter((l) => !l.deleted).length === aktiv.length && r2.aktualisiert.length === 14, "zweiter Import: nichts doppelt, alle 14 aktualisiert");
+}
 
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

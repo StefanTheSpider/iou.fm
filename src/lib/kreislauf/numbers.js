@@ -50,7 +50,7 @@ export const DEFAULT_SERIES = [
 ];
 // Testrechnungen: eigener Kreis, damit echte Rechnungsnummern lückenlos bleiben. Testbelege
 // werden nie versendet, nicht gemahnt, nicht abgeglichen und nicht an DATEV übergeben.
-export const TEST_SERIE = { id: "test", art: "rechnung", test: true, name: "Testrechnungen", muster: "TEST-{YYYY}-{Counter:5}", reset: "jaehrlich" };
+export const TEST_SERIE = { id: "test", art: "rechnung", test: true, name: "Testrechnungen", muster: "TESTRECHNUNG-{YYYY}-{Counter:5}", reset: "jaehrlich" };
 /** Nummernkreise inklusive Test-Kreis (falls noch nicht angelegt). */
 export const mitTestSerie = (series) => {
   const cur = series?.length ? series : DEFAULT_SERIES;
