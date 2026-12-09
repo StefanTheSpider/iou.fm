@@ -222,6 +222,18 @@ async function sendMail(req, res, parts, id, t, h) {
     if (!r.ok) { console.error(`[mail] tenant=${id} resend=${r.status}`); return h.send(res, 502, { error: "mail_failed", status: r.status }); }
     const domains = [...new Set(to.map((x) => x.split("@")[1]))].join(",");
     console.log(`[mail] tenant=${id} art=${oneLine(b.art, 20) || "-"} anhaenge=${attachments.length} id=${j.id || "-"} an=@${domains}`);
+    // Zustellstatus nach 30 s und 3 min ins Log schreiben (Diagnose ohne App: „[mail] zustellung …“).
+    if (j.id && !h.fetch) for (const ms of [30000, 180000]) {
+      const tm = setTimeout(async () => {
+        try {
+          const base = (process.env.RESEND_API_URL || "https://api.resend.com/emails").replace(/\/+$/, "");
+          const r2 = await fetch(`${base}/${j.id}`, { headers: { Authorization: `Bearer ${m.apiKey}` }, signal: AbortSignal.timeout(15000) });
+          const s2 = await r2.json().catch(() => ({}));
+          console.log(`[mail] zustellung tenant=${id} id=${j.id} nach=${ms / 1000}s http=${r2.status} last_event=${s2.last_event || "-"} an=@${domains}`);
+        } catch (e) { console.log(`[mail] zustellung tenant=${id} id=${j.id} fehler=${e.message}`); }
+      }, ms);
+      tm.unref?.();
+    }
     // Die letzten Resend-IDs merken, damit der Mandant den Zustellstatus seiner E-Mails abfragen kann.
     if (j.id) await h.withLock(`mail-${id}`, async () => {
       const c = (await h.readJson(file, null)) || {};
