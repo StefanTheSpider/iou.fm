@@ -6,7 +6,7 @@ import { ARTEN, berechne } from "../lib/kreislauf/documents.js";
 import { beispielKontext } from "../lib/kreislauf/placeholders.js";
 import { STILE, STANDARD_LAYOUT, belegZuPdfDaten, layoutFuer } from "../lib/kreislauf/pdfModel.js";
 import { isTauri, renderPreview, fontFamilies, bilderFuerLayout, merkeBild } from "../lib/kreislauf/pdf.js";
-import { layoutsImport, layoutsExport } from "../lib/kreislauf/layoutImport.js";
+import { layoutsImport, layoutsExport, layoutsEinspielen } from "../lib/kreislauf/layoutImport.js";
 
 // Dokument-Designer: Vorlage wählen, Farben, Schrift, Logo, Briefpapier, Spalten.
 // Die Vorschau ist das echte PDF (Typst), als Bild gerendert – Vorschau = Ausdruck.
@@ -53,10 +53,14 @@ export default function Designer({ data, updateData, blobs, canEdit }) {
     if (!file) return;
     try {
       const basis = layouts.find((l) => l.istStandard) || layouts[0] || null;
-      const r = layoutsImport(JSON.parse(await file.text()), { basis, vorhandeneNamen: layouts.map((l) => l.name) });
-      updateData((d) => ({ ...d, layouts: [...(d.layouts || []), ...r.layouts], mailTemplates: [...(d.mailTemplates || []), ...r.mailTemplates] }));
+      const r = layoutsImport(JSON.parse(await file.text()), { basis, vorhandene: layouts, vorhandeneVorlagen: data.mailTemplates || [] });
+      updateData((d) => {
+        const ids = new Set(r.mailTemplates.map((v) => v.id));
+        return { ...d, layouts: layoutsEinspielen(d.layouts || [], r), mailTemplates: [...(d.mailTemplates || []).filter((v) => !ids.has(v.id)), ...r.mailTemplates] };
+      });
       setSelId(r.layouts[0]?.id || null);
-      toast(`${r.layouts.length} Layout${r.layouts.length === 1 ? "" : "s"}${r.mailTemplates.length ? ` und ${r.mailTemplates.length} E-Mail-Vorlage${r.mailTemplates.length === 1 ? "" : "n"}` : ""} importiert. Bitte prüfen und speichern.`);
+      const neu = r.layouts.length - r.aktualisiert.length;
+      toast(`${neu} Layout${neu === 1 ? "" : "s"} neu, ${r.aktualisiert.length} aktualisiert${r.mailTemplates.length ? `, ${r.mailTemplates.length} E-Mail-Vorlage${r.mailTemplates.length === 1 ? "" : "n"}` : ""}. Bitte prüfen und speichern.`);
       if (r.warnungen.length) toastError(r.warnungen.slice(0, 3).join(" · "));
     } catch (e) { toastError(e.message || "Die Datei konnte nicht gelesen werden."); }
   }

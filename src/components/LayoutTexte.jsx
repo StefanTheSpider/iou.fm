@@ -19,6 +19,7 @@ const BEISPIELE = [
 ];
 
 const FELDER = [
+  ["absender", "Absenderzeile über der Anschrift", "leer = Firmenname · Straße · Ort", 1],
   ["titel", "Überschrift", "leer = „Rechnung“, „Angebot“ …", 1],
   ["betreff", "Betreffzeile unter der Überschrift", "z. B. Ihre Bestellung {OrderNumber}", 1],
   ["vor", "Text über der Positionstabelle (Einleitung)", "", 3],

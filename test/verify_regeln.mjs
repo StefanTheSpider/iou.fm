@@ -94,8 +94,7 @@ for (const v of STANDARD_VORLAGEN) {
   const f = [...validateTemplate(v.betreff, "email").errors || [], ...validateTemplate(v.text, "email").errors || []];
   ok(!f.length, `Vorlage „${v.name}“ hat gültige Platzhalter` + (f.length ? ": " + JSON.stringify(f) : ""));
 }
-const vortext = renderTemplate(fest.texte.nach, { doc: fest, kunde, firma });
-ok(vortext.includes("bereits über PayPal bezahlt"), "Schlusstext erkennt bezahlte Bestellung: " + vortext);
+ok(fest.texte === undefined, "Rechnung aus Bestellung bringt keine eingebauten Texte mit, es gelten die Layout-Texte");
 
 // --- Bedingungen -------------------------------------------------------------------
 const ctx = { bestellung: b, kunde, jetzt: new Date("2026-12-02T10:00:00Z") };
@@ -180,7 +179,7 @@ ok(zeitplanFaellig({ rhythmus: "monatlich", tag: 31, uhrzeit: "06:00" }, null, n
     const x = E.buildEInvoice(doc, "xrechnung-cii").xml;
     ok(r.abweichungCent === 0 && doc.summen.steuerCent === 0 && /VATEX-EU-D/.test(x) && /Sonderregelung für Reisebüros/.test(x), "Reiseleistung § 25: Endpreis wie in Shopify, keine USt, Pflichthinweis auch in der E-Rechnung");
     const en = SB.rechnungAusBestellung(SB.beispielBestellung(), { firma, sprache: "en" }).doc;
-    ok(en.sprache === "en" && /^Dear customer/.test(en.texte.vor) && en.bezug === "Order 1001", "englische Rechnung mit englischen Texten");
+    ok(en.sprache === "en" && en.texte === undefined && en.bezug === "Order 1001", "englische Rechnung: Sprache en, Texte kommen aus dem Layout");
   }
   // App: Eingang mit Mahnung übernehmen
   const doc = { id: "re-1", nummer: "RE-1", art: "rechnung", lockedAt: 1, status: "festgeschrieben", mahnungen: [] };

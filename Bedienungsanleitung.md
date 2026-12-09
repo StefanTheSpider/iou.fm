@@ -138,7 +138,7 @@ Anschriftfeld und Infoblock sitzen fest nach DIN 5008, damit die Adresse im Fens
 
 **Layouts übernehmen oder sichern (Importieren / Exportieren)**
 
-Ich möchte fertige Layouts auf einmal übernehmen, z. B. aus einer Vorlagen-Datei → öffne **Einstellungen → Rechnungs-Layout** und klicke oben auf **Importieren**. Wähle die Datei (`.json`). Die Layouts kommen dazu, keines wird überschrieben. Logo, Farben und Schrift übernehmen sie von deinem Standard-Layout, außer die Datei legt sie selbst fest. Mitgelieferte E-Mail-Vorlagen landen unter **Automatik (Regeln)**. Gibt es einen Namen schon, bekommt das neue Layout den Zusatz „(Import)“. Prüfe die Layouts und klicke dann auf **Änderungen speichern**, erst dann sehen alle Mitarbeiter sie.
+Ich möchte fertige Layouts auf einmal übernehmen, z. B. aus einer Vorlagen-Datei → öffne **Einstellungen → Rechnungs-Layout** und klicke oben auf **Importieren**. Wähle die Datei (`.json`). Neue Layouts kommen dazu. Gibt es ein Layout mit demselben Namen schon, ersetzt der Import nur seine Texte, Logo und Anhänge bleiben. So kannst du eine Vorlagen-Datei erneut einspielen, ohne doppelte Layouts. Neue Layouts übernehmen Logo, Farben und Schrift von deinem Standard-Layout, außer die Datei legt sie selbst fest. Legt die Datei ein Layout als Standard fest, wird es der Standard für seine Belegart. Mitgelieferte E-Mail-Vorlagen landen unter **Automatik (Regeln)**, gleichnamige werden aktualisiert. Prüfe die Layouts und klicke dann auf **Änderungen speichern**, erst dann sehen alle Mitarbeiter sie.
 
 Mit **Exportieren** speicherst du alle Layouts mit ihren Texten als Datei im Ordner „Downloads“, z. B. als Sicherung. Logo und Briefpapier sind nicht in der Datei.
 
@@ -149,6 +149,7 @@ Ich möchte eigene Texte auf meinen Rechnungen, z. B. mit der Shopify-Bestellnum
 1. Wähle bei **Texte für** die Belegart: **Alle Belege** gilt als Grundlage, **Rechnung**, **Angebot**, **Auftragsbestätigung**, **Gutschrift** oder **Stornorechnung** nur für diese Art. Ein leeres Feld nimmt den Text von „Alle Belege“, ist auch der leer, den Standardtext. Den siehst du grau im leeren Feld.
 2. Wähle **Sprache**: Deutsch oder Englisch. Englische Rechnungen (Kunde oder Regel auf Englisch) nehmen die englischen Texte.
 3. Fülle die Felder, alle mit Platzhaltern. Ein Klick auf einen Platzhalter oder ein Beispiel in der Hilfe darunter setzt ihn an die Stelle, an der der Cursor steht. Tippfehler zeigt die App sofort an.
+   - **Absenderzeile über der Anschrift**: die kleine Zeile über der Kundenadresse im Fenster. Leer = Firmenname · Straße · Ort.
    - **Überschrift** (statt „Rechnung“) und **Betreffzeile**, z. B. `Ihre Bestellung #{OrderNumber}`.
    - **Text über der Positionstabelle** und **Text unter der Tabelle**, z. B. `vielen Dank für Ihre Bestellung {OrderNumber} vom {OrderDate}.`
    - **Zusätzliche Zeilen im Infoblock** rechts oben, je Zeile `Bezeichnung: Wert`, z. B. `Bestellung: {OrderNumber}`. Leere Werte lässt die App weg.

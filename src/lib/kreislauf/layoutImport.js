@@ -3,6 +3,8 @@
 // Beim Import bekommt jedes Layout eine neue ID. Logo, Briefpapier, Farben und Schrift kommen vom
 // aktuellen Standard-Layout des Kontos ("basis"), damit importierte Layouts sofort zum Konto passen.
 // Was die Datei selbst angibt (Name, Belegart, Stil, Texte, Farben), gewinnt.
+// Gibt es ein Layout mit demselben Namen schon, wird es aktualisiert (Texte, Stil, Schrift …), statt doppelt
+// angelegt zu werden. Logo, Briefpapier und Anhänge des vorhandenen Layouts bleiben dabei erhalten.
 import { ARTEN } from "./documents.js";
 import { validateTemplate, platzhalterMigrieren } from "./placeholders.js";
 
@@ -14,17 +16,21 @@ const migriereTexte = (texte = {}) => Object.fromEntries(Object.entries(texte).m
   Object.fromEntries(Object.entries(t || {}).map(([k, v]) => [k, typeof v === "string" ? platzhalterMigrieren(v) : v]))]));
 
 /** Datei → { layouts, mailTemplates, warnungen }. Wirft bei falschem Format. */
-export function layoutsImport(datei, { basis = null, vorhandeneNamen = [], jetzt = Date.now(), neueId = () => crypto.randomUUID() } = {}) {
+export function layoutsImport(datei, { basis = null, vorhandene = [], vorhandeneVorlagen = [], vorhandeneNamen = [], jetzt = Date.now(), neueId = () => crypto.randomUUID() } = {}) {
   if (datei?.format !== FORMAT || !Array.isArray(datei.layouts)) throw new Error("Das ist keine Layout-Datei von iou.fm.");
   if (!datei.layouts.length) throw new Error("Die Datei enthält keine Layouts.");
   const grund = basis ? Object.fromEntries(Object.entries(basis).filter(([k]) => !NICHT_UEBERNEHMEN.includes(k))) : {};
-  const namen = new Set(vorhandeneNamen.map((n) => String(n).trim().toLowerCase()));
+  const key = (n) => String(n || "").trim().toLowerCase();
+  const aktiv = (vorhandene || []).filter((l) => !l.deleted);
+  const namen = new Set([...vorhandeneNamen, ...aktiv.map((l) => l.name)].map(key));
   const warnungen = [];
+  const aktualisiert = [];
   const layouts = datei.layouts.map((roh, i) => {
     const l = Object.fromEntries(Object.entries(roh || {}).filter(([k]) => ERLAUBT.includes(k)));
     let name = String(l.name || "").trim() || `Importiertes Layout ${i + 1}`;
-    if (namen.has(name.toLowerCase())) { name = `${name} (Import)`; warnungen.push(`„${roh.name}“ gab es schon, neu heißt es „${name}“.`); }
-    namen.add(name.toLowerCase());
+    const alt = aktiv.find((x) => key(x.name) === key(name));
+    if (!alt && namen.has(key(name))) { name = `${name} (Import)`; warnungen.push(`„${roh.name}“ gab es schon, neu heißt es „${name}“.`); }
+    namen.add(key(name));
     const art = l.art && (l.art === "alle" || ARTEN[l.art]) ? l.art : "alle";
     const texte = migriereTexte(l.texte);
     for (const [a, t] of Object.entries(texte)) for (const [k, v] of Object.entries(t || {})) {
@@ -32,21 +38,33 @@ export function layoutsImport(datei, { basis = null, vorhandeneNamen = [], jetzt
       const r = validateTemplate(v, "dokument");
       if (!r.ok) warnungen.push(`${name}, ${k}: ${r.errors[0]?.message}`);
     }
-    return { ...grund, ...l, id: neueId(), name, art, texte, istStandard: false, createdAt: jetzt, updatedAt: jetzt };
+    const istStandard = roh?.istStandard === true;
+    const std = istStandard ? { _std: true } : {};
+    if (alt) { aktualisiert.push(alt.id); return { ...alt, ...l, name: alt.name, art, texte, istStandard: istStandard || !!alt.istStandard, ...std, updatedAt: jetzt }; }
+    return { ...grund, ...l, id: neueId(), name, art, texte, istStandard, ...std, createdAt: jetzt, updatedAt: jetzt };
   });
   const mailTemplates = (Array.isArray(datei.mailTemplates) ? datei.mailTemplates : []).map((v) => ({
-    id: `v-${neueId().slice(0, 8)}`, name: String(v.name || "Vorlage"), betreff: platzhalterMigrieren(v.betreff || ""), text: platzhalterMigrieren(v.text || ""),
+    id: (vorhandeneVorlagen.find((x) => !x.deleted && key(x.name) === key(v.name))?.id) || `v-${neueId().slice(0, 8)}`, name: String(v.name || "Vorlage"), betreff: platzhalterMigrieren(v.betreff || ""), text: platzhalterMigrieren(v.text || ""),
     ...(v.betreffEn ? { betreffEn: platzhalterMigrieren(v.betreffEn) } : {}), ...(v.textEn ? { textEn: platzhalterMigrieren(v.textEn) } : {}),
     anhang: v.anhang || "beleg", createdAt: jetzt, updatedAt: jetzt,
   }));
-  return { layouts, mailTemplates, warnungen };
+  return { layouts, mailTemplates, warnungen, aktualisiert };
+}
+
+/** Import in die Layout-Liste des Kontos einspielen: vorhandene ersetzen, neue anhängen,
+ *  „Standard“ je Belegart eindeutig halten. */
+export function layoutsEinspielen(liste = [], r) {
+  const stdArten = new Set(r.layouts.filter((l) => l._std).map((l) => l.art || "alle"));
+  const nachId = new Map(r.layouts.map((l) => [l.id, l]));
+  const alle = [...liste.map((l) => nachId.get(l.id) || l), ...r.layouts.filter((l) => !liste.some((x) => x.id === l.id))];
+  return alle.map(({ _std, ...l }) => (l.istStandard && !_std && !l.deleted && stdArten.has(l.art || "alle") ? { ...l, istStandard: false, updatedAt: Date.now() } : l));
 }
 
 /** Layouts eines Kontos → Datei (ohne Bilder, Logo/Briefpapier bleiben im Konto). */
 export function layoutsExport(layouts = [], mailTemplates = []) {
   return {
     format: FORMAT, version: 1,
-    layouts: layouts.filter((l) => !l.deleted).map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => ERLAUBT.includes(k)))),
+    layouts: layouts.filter((l) => !l.deleted).map((l) => ({ ...Object.fromEntries(Object.entries(l).filter(([k]) => ERLAUBT.includes(k))), ...(l.istStandard ? { istStandard: true } : {}) })),
     mailTemplates: mailTemplates.filter((v) => !v.deleted).map(({ name, betreff, text, betreffEn, textEn, anhang }) => ({ name, betreff, text, betreffEn, textEn, anhang })),
   };
 }

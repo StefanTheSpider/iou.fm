@@ -289,9 +289,8 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
     positionen, rabattProzent: "", zahlungszielTage, skonto: { tage: "", prozent: "" },
     bereitsGezahltCent: b.zahlstatus === "paid" || b.zahlstatus === "partially_refunded" || b.zahlstatus === "refunded" ? b.summeCent - Math.max(0, b.offenCent) : 0,
     bezug: `${en ? "Order" : "Bestellung"} ${b.nummer}`, sprache: en ? "en" : "de", layoutId,
-    texte: texte && (texte.vor != null || texte.nach != null) ? { vor: texte.vor ?? "", nach: texte.nach ?? "" } : en
-      ? { vor: "Dear customer,\nthank you for your order {OrderNumber}.", nach: "{if AmountOpen}Please transfer {AmountOpen} by {DueDate}.{else}The amount has already been paid via {OrderPaymentMethod}.{/if}" }
-      : { vor: "{CustomerSalutationFormal},\nvielen Dank für Ihre Bestellung {OrderNumber}.", nach: "{if AmountOpen}Bitte überweisen Sie {AmountOpen} bis {DueDate}.{else}Der Betrag wurde bereits über {OrderPaymentMethod} bezahlt.{/if}" },
+    // Ohne mitgegebene Texte gelten die Texte des Layouts (gewähltes oder Standard-Layout). Keine eingebauten Ersatztexte.
+    texte: texte && (texte.vor != null || texte.nach != null) ? { vor: texte.vor ?? "", nach: texte.nach ?? "" } : undefined,
     bestellung: { quelle: "shopify", shop: b.shop, id: b.id, nummer: b.nummer, datum: b.erstelltAm, zahlart: zahlartText(b.zahlarten), tags: b.tags, notiz: b.notiz || "", bezahltAm: b.bezahltAm || null, versendetAm: b.versendetAm || null, tracking: b.tracking || [] },
     createdAt: now, updatedAt: now,
   };

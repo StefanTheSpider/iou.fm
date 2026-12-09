@@ -148,7 +148,7 @@ export function layoutTexte(layout = {}, art = "rechnung", sprache = "de") {
   return {
     titel: feld("titel"), betreff: feld("betreff"), vor: feld("vor"), nach: feld("nach"),
     fussSpalten: [1, 2, 3, 4].map((n) => feld("fuss" + n) ?? (n === 1 ? feld("fuss") : undefined)),
-    infoZeilen: feld("infoZeilen"), dateiname: feld("dateiname"),
+    infoZeilen: feld("infoZeilen"), dateiname: feld("dateiname"), absender: feld("absender"),
     zahlartTexte: zahlart, ustHinweise: { ...(t.alle?.ustHinweise || {}), ...(t[art]?.ustHinweise || {}) },
   };
 }
@@ -166,10 +166,11 @@ export function belegTexte(doc, layout = {}, ctx = {}) {
     vor: renderTemplate(pick("vor"), ctx),
     nach: renderTemplate(pick("nach"), ctx),
     titel: doc.titel || (voll(lt.titel) ? renderTemplate(lt.titel, ctx).trim() : ""),
-    betreff: voll(doc.betreff) ? doc.betreff : voll(lt.betreff) ? renderTemplate(lt.betreff, ctx).trim() : doc.bezug || "",
+    betreff: voll(doc.betreff) ? doc.betreff : voll(lt.betreff) ? renderTemplate(lt.betreff, ctx).trim() : (voll(lt.vor) || voll(lt.nach) ? "" : doc.bezug || ""),
     zahlart,
     fuss: lt.fussSpalten.filter(voll).map((sp) => renderTemplate(sp, ctx).split("\n").map((x) => x.trim()).filter(Boolean)).filter((sp) => sp.length),
     info: voll(lt.infoZeilen) ? renderTemplate(lt.infoZeilen, ctx).split("\n").map((z) => { const i = z.indexOf(":"); return i > 0 ? [z.slice(0, i).trim(), z.slice(i + 1).trim()] : ["", z.trim()]; }).filter(([, v]) => v) : [],
+    absender: voll(lt.absender) ? renderTemplate(lt.absender, ctx).trim() : "",
     dateiname: voll(lt.dateiname) ? renderTemplate(lt.dateiname, ctx).replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|\r\n]+/g, "-").trim() : "",
     ustHinweise: Object.fromEntries(Object.entries(lt.ustHinweise || {}).filter(([, v]) => voll(v)).map(([k, v]) => [k, renderTemplate(v, ctx)])),
   };
@@ -241,7 +242,6 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
   if (art === "rechnung") {
     const due = doc.faelligAm || faelligAm(doc);
     if (doc.skonto?.prozent && doc.skonto?.tage) hinweise.push(L.skonto(zahl(doc.skonto.prozent, lang), d(skontoBis(doc))));
-    else if (due && doc.zahlungszielTage !== "" && !/\{Zahlung\.Faellig\}/i.test(doc.texte?.nach || "")) hinweise.push(L.zahlbar(d(due)));
   }
 
   // Fußzeile (wird bei Briefpapier ausgeblendet)
@@ -267,6 +267,12 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
     for (let i = 0; i < hinweise.length; i++) if (hinweise[i] === std) hinweise[i] = text;
   }
   for (const z of T.zahlart || []) hinweise.push(z);
+  // Automatischer Satz „Zahlbar bis … ohne Abzug.“ nur, wenn weder Beleg noch Layout einen eigenen Schlusstext haben:
+  // Ein eigener Schlusstext regelt die Zahlungsbedingungen selbst, es kommt nichts dazu.
+  if (art === "rechnung" && !(doc.skonto?.prozent && doc.skonto?.tage) && !voll(textNach)) {
+    const due = doc.faelligAm || faelligAm(doc);
+    if (due && doc.zahlungszielTage !== "") hinweise.push(L.zahlbar(d(due)));
+  }
   // Eigene Fußspalten (1–4) ersetzen die automatische Fußzeile.
   if ((T.fuss || []).length && lay.fusszeile !== false) fuss.splice(0, fuss.length, ...T.fuss);
   for (const z of T.info || []) info.push(z);
@@ -280,7 +286,7 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
     titel,
     nummer: doc.nummer || "",
     firma: f.name || "",
-    absenderzeile: join(" · ", f.name, f.strasse, join(" ", f.plz, f.ort)),
+    absenderzeile: nb(T.absender) || join(" · ", f.name, f.strasse, join(" ", f.plz, f.ort)),
     empfaenger: adresseZeilen({ ...k, firma: k.firma, name: nameOf(k) }).join("\n"),
     info: info.filter(([, v]) => nb(v)),
     betreff: nb(T.betreff),

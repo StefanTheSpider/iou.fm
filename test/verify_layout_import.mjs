@@ -1,7 +1,7 @@
 // Layout-Import/-Export: Format, neue IDs, Logo/Farben vom Standard-Layout, Namenskonflikte,
 // Platzhalter in heutiger Schreibweise, E-Mail-Vorlagen und die mitgelieferte Tix-&-Travel-Datei.
 import { readFileSync } from "node:fs";
-import { layoutsImport, layoutsExport } from "../src/lib/kreislauf/layoutImport.js";
+import { layoutsImport, layoutsExport, layoutsEinspielen } from "../src/lib/kreislauf/layoutImport.js";
 import { belegTexte, layoutTexte } from "../src/lib/kreislauf/pdfModel.js";
 import { beispielKontext, validateTemplate } from "../src/lib/kreislauf/placeholders.js";
 
@@ -18,9 +18,9 @@ const datei = { format: "iou.fm-layouts", version: 1, layouts: [
 
 let threw = false; try { layoutsImport({ format: "x", layouts: [] }); } catch { threw = true; }
 ok(threw, "Falsches Format wird abgelehnt");
-const r = layoutsImport(datei, { basis, vorhandeneNamen: ["Modern"], neueId, jetzt: 1 });
+const r = layoutsImport(datei, { basis, vorhandeneNamen: ["Modern"], neueId, jetzt: 1 }); // Name ohne vorhandenes Layout-Objekt → Zusatz „(Import)“
 ok(r.layouts.length === 3, "3 Layouts importiert");
-ok(r.layouts.every((l) => l.id.startsWith("id-") && !l.istStandard), "Neue IDs, keines wird Standard");
+ok(r.layouts.every((l) => l.id.startsWith("id-")) && r.layouts.map((l) => !!l.istStandard).join() === "true,false,false", "Neue IDs, Standard nur wo die Datei es sagt");
 ok(r.layouts[0].logo?.hash === "abc" && r.layouts[0].primary === "#41b083" && r.layouts[0].schrift === "Helvetica Neue", "Logo, Farbe, Schrift vom Standard-Layout");
 ok(!r.layouts[0].anhaenge && !("boese" in r.layouts[0]), "Anhänge und fremde Felder werden nicht übernommen");
 ok(r.layouts[0].name === "Modern (Import)" && r.warnungen.some((w) => w.includes("Modern (Import)")), "Namenskonflikt wird gelöst und gemeldet");
@@ -35,10 +35,21 @@ ok(ex.format === "iou.fm-layouts" && ex.layouts.length === 3 && !ex.layouts[0].i
 const rund = layoutsImport(ex, { neueId });
 ok(rund.layouts[1].texte.storno.vor === "RECHNUNG-Nr. {DocumentNumber}", "Export → Import ergibt dieselben Texte");
 
+// Gleicher Name wie ein vorhandenes Layout → wird aktualisiert, Logo/Anhänge bleiben, Standard je Art eindeutig
+const vorhanden = [{ ...basis }, { id: "t1", name: "Tickets", art: "rechnung", logo: { hash: "eigenes" }, anhaenge: [{ id: "agb" }], texte: { rechnung: { vor: "alt" } }, istStandard: true }];
+const upd = layoutsImport({ format: "iou.fm-layouts", layouts: [{ name: "tickets", art: "rechnung", texte: { rechnung: { vor: "neu" } } }, { name: "Reise", art: "rechnung", istStandard: true, texte: { rechnung: { vor: "r" } } }] }, { basis, vorhandene: vorhanden, neueId });
+ok(upd.aktualisiert.length === 1 && upd.layouts[0].id === "t1" && upd.layouts[0].name === "Tickets", "Vorhandenes Layout wird aktualisiert statt verdoppelt");
+ok(upd.layouts[0].texte.rechnung.vor === "neu" && upd.layouts[0].logo.hash === "eigenes" && upd.layouts[0].anhaenge.length === 1, "Texte neu, eigenes Logo und Anhänge bleiben");
+const liste = layoutsEinspielen(vorhanden, upd);
+ok(liste.length === 3 && liste.filter((l) => l.istStandard && l.art === "rechnung").map((l) => l.name).join() === "Reise", "Standard je Belegart bleibt eindeutig");
+ok(liste.find((l) => l.id === "std").istStandard, "Standard für alle Belege bleibt unberührt");
+
 // Mitgelieferte Datei für Tix & Travel
 const tix = JSON.parse(readFileSync(new URL("./fixtures/tix-travel-vorlagen.json", import.meta.url)));
 const t = layoutsImport(tix, { basis, neueId });
 ok(t.layouts.length === 14, "Tix & Travel: 14 Layouts");
+ok(t.mailTemplates.length === 5, "Tix & Travel: 5 E-Mail-Vorlagen");
+ok(!/\b(Sie|Ihnen|Ihr|Ihre|Ihren|Ihrer|Ihrem)\b/.test(JSON.stringify(tix)), "Tix & Travel: durchgehend du, kein Sie");
 ok(t.warnungen.length === 0, "Tix & Travel: keine Warnungen " + JSON.stringify(t.warnungen));
 ok(t.layouts.every((l) => l.stil === "modern" && l.schrift === "Poppins"), "Tix & Travel: alle im Stil Modern mit Poppins");
 const alleTexte = JSON.stringify(tix);
@@ -49,8 +60,27 @@ const ctx = beispielKontext();
 const doc = { ...ctx.doc, art: "rechnung", bestellung: { nummer: "1001", datum: "2026-11-30T10:00:00Z", shop: "tix" } };
 const g = belegTexte(doc, t.layouts[1], { ...ctx, doc });
 ok(g.vor.includes("Bitte 1001 /") && !g.vor.includes("{"), "Gerendert: Verwendungszweck mit Bestellnummer, keine offenen Klammern");
+ok(g.betreff === "", "Gerendert: keine erfundene Betreffzeile");
+ok(g.absender === "Tix & Travel GmbH Gertigstr. 4 22303 Hamburg", "Gerendert: Absenderzeile aus dem Layout");
+ok(g.info.some(([k, v]) => k === "Referenz" && v === "#1001") && g.info.some(([k]) => k === "Bestelldatum"), "Gerendert: Bestelldatum und Referenz im Infoblock");
 ok(g.fuss.length === 3 && g.fuss[1].some((z) => z.includes("DE95 2004 0000 0343 8652 02")), "Gerendert: Fußspalten mit Bankdaten");
-ok(layoutTexte(t.layouts[12], "storno").vor === "RECHNUNG-Nr. {DocumentNumber}", "Storno-Layout greift für Stornorechnungen");
+// Rechnung aus einer Bestellung nutzt die Layout-Texte, nichts Eingebautes, kein „Zahlbar bis“
+const { rechnungAusBestellung, beispielBestellung } = await import("../src/lib/kreislauf/shopifyBeleg.js");
+const { belegZuPdfDaten } = await import("../src/lib/kreislauf/pdfModel.js");
+const best = { ...beispielBestellung(), zahlstatus: "paid", offenCent: 0 };
+const re = rechnungAusBestellung(best, { firma: ctx.firma, kunde: ctx.kunde, zahlungszielTage: 0 });
+ok(re.doc.texte === undefined, "Bestellung → Rechnung: keine eingebauten Ersatztexte");
+const pdfd = belegZuPdfDaten({ ...re.doc, nummer: "2032783" }, { layout: t.layouts[0], heute: "2026-12-09" });
+const alles = JSON.stringify(pdfd);
+ok(pdfd.textVor.includes("erhältst du deine bereits bezahlte Rechnung"), "PDF-Daten: Einleitung aus dem Layout „Tickets – bezahlt“");
+ok(pdfd.textNach.includes("Wir wünschen dir viel Spass") && pdfd.textNach.endsWith("Deine Tix & Travel GmbH"), "PDF-Daten: Schlusstext und Gruß aus dem Layout");
+ok(!/Zahlbar bis|vielen Dank für Ihre Bestellung|Bitte überweisen Sie|Sehr geehrte Damen und Herren/.test(alles), "PDF-Daten: keine erfundenen Sätze");
+ok(pdfd.absenderzeile === "Tix & Travel GmbH Gertigstr. 4 22303 Hamburg", "PDF-Daten: Absenderzeile wie im Layout");
+ok(JSON.stringify(pdfd.fuss).includes("support@tix-and-travel.com") && JSON.stringify(pdfd.fuss).includes("Finanzamt:HH-Barmbek-Uhlenhorst"), "PDF-Daten: Firmen- und Bankblock aus dem Layout im Fuß");
+const layStd = layoutsImport(tix, { basis, neueId }).layouts.filter((l) => l.istStandard).map((l) => l.art).sort().join();
+ok(layStd === "rechnung,storno", "Standard für Rechnung und Storno gesetzt");
+globalThis.__pdfd = pdfd;
+ok(layoutTexte(t.layouts[12], "storno").vor.startsWith("RECHNUNG-Nr. {DocumentNumber}"), "Storno-Layout greift für Stornorechnungen");
 
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
