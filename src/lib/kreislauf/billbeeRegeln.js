@@ -142,8 +142,27 @@ Tix & Travel GmbH, Gertigstraße 4, 22303 Hamburg` },
 const norm = (s) => String(s || "").toLowerCase().replace(/e-?mail/g, "email").replace(/[^a-z0-9äöüß]/g, "");
 const finde = (liste, namen) => namen.map(norm).map((n) => liste.find((x) => !x.deleted && norm(x.name) === n)).find(Boolean) || null;
 
+// Layouts heißen nicht überall gleich: fehlt der genaue Name, nach Stichwörtern suchen.
+// „noch nicht bezahlt“ zählt als Vorkasse, nicht als bezahlt.
+const STICHWORT = {
+  [L.reise[0]]: (n) => /reise/.test(n) && vorkasse(n) && !/englisch|english/.test(n),
+  [L.tickets[0]]: (n) => /ticket/.test(n) && vorkasse(n) && !/sofort|partner|reverse|hotel|\(nl\)/.test(n),
+  [L.reiseBezahlt[0]]: (n) => /reise/.test(n) && bezahltName(n),
+  [L.ticketsBezahlt[0]]: (n) => /ticket/.test(n) && bezahltName(n) && !/hotel/.test(n),
+};
+const vorkasse = (n) => /vorkasse|nicht bezahlt|unbezahlt|offen/.test(n);
+const bezahltName = (n) => /bezahlt/.test(n) && !/nicht bezahlt|unbezahlt/.test(n);
+const findeLayout = (layouts, namen) => {
+  const genau = finde(layouts, namen);
+  if (genau) return genau;
+  const passt = STICHWORT[namen[0]];
+  const treffer = passt ? layouts.filter((l) => !l.deleted && passt(String(l.name || "").toLowerCase())) : [];
+  // Bei mehreren: das mit „7 Tage“ bzw. das kürzeste (allgemeinste) zuerst.
+  return treffer.sort((a, b) => (/7 tage/i.test(b.name) - /7 tage/i.test(a.name)) || String(a.name).length - String(b.name).length)[0] || null;
+};
+
 /** Lohnt der Knopf? Nur wenn die passenden Layouts schon importiert sind. */
-export const billbeeVerfuegbar = (layouts = []) => !!(finde(layouts, L.reise) || finde(layouts, L.tickets));
+export const billbeeVerfuegbar = (layouts = []) => !!(findeLayout(layouts, L.reise) || findeLayout(layouts, L.tickets));
 
 /**
  * Standardregeln anlegen. Liefert { regeln, vorlagen, hinweise }: neue Regeln, neue (leere) Mailvorlagen
@@ -172,7 +191,7 @@ export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [],
     const schritte = d.schritte.map(({ vorlage, layout, ...s }) => {
       if (vorlage) { const v = vorlageFuer(vorlage); if (v.fehlt) aktiv = false; return { ...s, vorlageId: v.id }; }
       if (layout) {
-        const l = finde(layouts, layout);
+        const l = findeLayout(layouts, layout);
         if (!l) { aktiv = false; hinweise.push(`„${d.name}“: Das Layout „${layout[0]}“ gibt es noch nicht. Bitte in der Regel ein Layout wählen.`); }
         return { ...s, layoutId: l?.id || "" };
       }
@@ -204,7 +223,7 @@ export function regelnReparieren(regeln = [], { vorlagen = [], layouts = [], jet
       if (!def || def.typ !== s.typ) return s;
       if (def.layout && !layouts.some((l) => !l.deleted && l.id === s.layoutId)) {
         kaputt = true;
-        const l = finde(layouts, def.layout);
+        const l = findeLayout(layouts, def.layout);
         if (!l) { ganz = false; return s; }
         return { ...s, layoutId: l.id };
       }

@@ -427,3 +427,14 @@ export function bestellungErklaeren(regeln = [], ctx, { testbetrieb = true, vorl
       : "Keine Regel erstellt hierfür automatisch eine Rechnung. Du kannst sie unten von Hand erstellen.";
   return { zeilen, layoutId, layout, sprache, text };
 }
+
+/**
+ * Fingerabdruck der Regeln (ohne gelöschte): ändert sich, sobald eine Regel dazukommt, wegfällt,
+ * an/aus geht oder bearbeitet wird. App und Server vergleichen ihn, statt sich auf Zeitstempel zu verlassen.
+ */
+export function regelFingerabdruck(regeln = []) {
+  const s = regeln.filter((r) => r && !r.deleted).map((r) => `${r.id}:${r.aktiv ? 1 : 0}:${Number(r.updatedAt) || 0}`).sort().join("|");
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${regeln.filter((r) => r && !r.deleted).length}-${h.toString(36)}`;
+}

@@ -277,6 +277,9 @@ const roh = await fs.readFile(path.join(process.env.DATA_DIR, "automatik", `${te
 ok(!roh.includes("richtig") && !roh.includes("Hafenstr"), "auf der Platte verschlüsselt (kein Passwort, keine Adresse im Klartext)");
 r = await fetch(T, { headers: H }); let s = await r.json();
 ok(s.aktiv && s.regeln === 3 && s.postfach?.email === konto.email && !JSON.stringify(s).includes("richtig"), "Status zeigt Postfach ohne Passwort");
+{ const { regelFingerabdruck } = await import("../../src/lib/kreislauf/regeln.js"); const { hochladenNoetig } = await import("../../src/lib/kreislauf/automatik.js");
+  ok(s.regelFp === regelFingerabdruck(regeln) && s.regelnAktiv === 3 && s.paketAm, "Status liefert Fingerabdruck der Regeln wie die App ihn berechnet");
+  ok(!hochladenNoetig(s, { automatikRegeln: regeln }) && hochladenNoetig(s, { automatikRegeln: [...regeln, { id: "neu", aktiv: true, updatedAt: 1 }] }), "App lädt nur hoch, wenn ihre Regeln anders sind als auf dem Server"); }
 r = await fetch(`${T}/paket`, { method: "PUT", headers: H, body: JSON.stringify({ zustimmung: true, paket: { firma, regeln, mailKonto: { ...konto, passwort: "" } } }) });
 r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlageId: "v-rechnung", an: "keine-adresse" }) });
 ok(r.status === 400, "Test-E-Mail an ungültige Adresse wird abgelehnt");

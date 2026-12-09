@@ -558,6 +558,7 @@ Das passiert von selbst: Sind deine Layouts und Mailvorlagen importiert, legt io
 
 1. Fehlende Mailvorlagen legt iou.fm mit den bisherigen Texten an. Wo ein Link nicht übernommen werden konnte, steht **„[LINK HIER EINFÜGEN]"**. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter **E-Mail-Vorlagen**, setze den Link ein und speichere.
 2. Siehst du oben den Hinweis **„Deine Regeln laufen noch nicht"**, klicke **„Zustimmen und Automatik starten"**. Erst dann laufen die Regeln auf dem iou.fm-Server, auch wenn die App zu ist.
+3. Die App schickt jede Änderung an deinen Regeln von selbst an den Server. Klappt das nicht, erscheint ein roter Hinweis **„Deine Regeln konnten nicht an die Automatik übertragen werden"** mit dem Grund. Klicke dort **„Erneut übertragen"**.
 
 **Gut zu wissen:** Regeln wie **„Rechnungslayout festlegen"** oder **„Sprache festlegen"** laufen vor den Regeln, die Rechnungen erstellen. So bekommt die Rechnung gleich das richtige Layout und die richtige Sprache. Das gilt auch, wenn du in der Bestellung von Hand auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"** klickst.
 

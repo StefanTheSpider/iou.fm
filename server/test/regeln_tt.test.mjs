@@ -116,5 +116,31 @@ for (const f of [...dateien(wurzel + "src"), ...dateien(wurzel + "server").filte
 }
 ok(!funde.length, "kein „Billbee“ in sichtbaren Texten: " + funde.join(", "));
 
+// 9) Startablauf v0.2.93 nachgestellt: Nach dem Start lag in der App eine aktive Testrechnung-Regel (älterer Zeitstempel),
+// auf dem Server ein Paket ohne aktive Regel, aber mit jüngerem Zeitstempel. Belegt: kein PUT …/automatik/paket.
+{
+  const { hochladenNoetig } = await import("../../src/lib/kreislauf/automatik.js");
+  const { regelFingerabdruck } = await import("../../src/lib/kreislauf/regeln.js");
+  const lokal = { company: {}, automatikRegeln: [{ ...regelAusRezept("shopify-testrechnung"), id: "t", aktiv: true, updatedAt: 100 }] };
+  const serverRegeln = [{ ...regelAusRezept("shopify-testrechnung"), id: "t", aktiv: false, updatedAt: 200 }];
+  const alterServer = { aktiv: true, testbetrieb: true, regelStand: 200 };
+  const alteLogik = Math.max(0, ...lokal.automatikRegeln.map((r) => Number(r.updatedAt) || 0)) > alterServer.regelStand;
+  ok(!alteLogik, "Nachbau: alte Zeitstempel-Logik lädt nicht hoch (Server-Stand jünger) → Server behält Regeln ohne aktive Regel");
+  ok(hochladenNoetig({ ...alterServer, regelFp: regelFingerabdruck(serverRegeln) }, lokal), "neu: Inhalt unterscheidet sich → hochladen");
+  ok(!hochladenNoetig({ ...alterServer, regelFp: regelFingerabdruck(lokal.automatikRegeln) }, lokal), "gleicher Inhalt → nichts hochladen");
+  ok(!hochladenNoetig({ aktiv: false }, lokal), "Automatik aus → nichts hochladen (Zustimmung nötig)");
+  ok(hochladenNoetig({ aktiv: true, testbetrieb: false, regelFp: regelFingerabdruck(lokal.automatikRegeln) }, lokal), "Testbetrieb unterschiedlich → hochladen");
+  ok(regelFingerabdruck([{ id: "a", aktiv: true, updatedAt: 1 }, { id: "b", aktiv: false, updatedAt: 2 }]) === regelFingerabdruck([{ id: "b", updatedAt: 2, aktiv: false }, { aktiv: true, id: "a", updatedAt: 1 }]), "Fingerabdruck unabhängig von Reihenfolge");
+}
+
+// 10) Layoutnamen, die nicht genau passen, werden über Stichwörter gefunden.
+{
+  const andere = [{ id: "a", name: "Rechnung Tickets bezahlt" }, { id: "b", name: "Tickets Vorkasse sofort fällig" }, { id: "c", name: "Rechnung noch nicht bezahlt Tickets 7 Tage" }, { id: "d", name: "Reise Vorkasse" }];
+  const x = automatikVorbereiten({ company: {}, layouts: andere, mailTemplates: [], automatikRegeln: [] }, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 3 });
+  const lay = (id) => x.automatikRegeln.find((r) => r.billbeeId === id)?.schritte[0].layoutId;
+  ok(lay(166819) === "c" && lay(166834) === "d" && lay("bezahlt-tickets") === "a", `Stichwort-Suche: Tickets Vorkasse → c, Reise → d, Tickets bezahlt → a (${lay(166819)}, ${lay(166834)}, ${lay("bezahlt-tickets")})`);
+  ok(x.automatikRegeln.find((r) => r.billbeeId === 166819).aktiv, "damit ist „Layout Vorkasse Tickets“ an");
+}
+
 console.log(`\nRegeln-T&T-Tests: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

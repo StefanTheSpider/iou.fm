@@ -10,14 +10,13 @@ import { platzhalterUmstellen } from "../lib/kreislauf/platzhalterUmstellung.js"
 // den Zahlungsstand für Mahn-Regeln. Tut nichts, wenn die Automatik aus ist.
 // Außerdem: Standardregeln und die Testrechnung-für-jede-Bestellung einmal anlegen und das Paket
 // hochladen, sobald es vom Stand auf dem Server abweicht. Fehlt die Zustimmung, fragt ein Banner danach.
-// Auch gelöschte Regeln zählen: Löschen hebt den Stand, damit der Server die Löschung bekommt.
-const regelStand = (d) => Math.max(0, ...(d?.automatikRegeln || []).map((r) => Number(r.updatedAt) || 0));
 export default function AutomatikHintergrund({ session, data, updateData, blobs }) {
   const ref = useRef({ data, updateData, blobs });
   ref.current = { data, updateData, blobs };
   const tenantId = session?.tenantId;
   const [serverAus, setServerAus] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uebertragFehler, setUebertragFehler] = useState("");
   const regelnDa = (data?.automatikRegeln || []).some((r) => !r.deleted && r.aktiv);
   useEffect(() => {
     if (!data) return;
@@ -42,7 +41,11 @@ export default function AutomatikHintergrund({ session, data, updateData, blobs 
         setServerAus(!s?.aktiv);
         if (!s?.aktiv) return;
         const d = ref.current.data;
-        if (regelStand(d) > (Number(s.regelStand) || 0) || s.testbetrieb !== A.testbetriebAn(d.company)) await A.hochladen(session, d, ref.current.blobs?.get);
+        if (A.hochladenNoetig(s, d)) {
+          // Fehler sichtbar machen, nicht nur in der Konsole: sonst laufen auf dem Server still alte Regeln.
+          try { await A.hochladen(session, d, ref.current.blobs?.get); setUebertragFehler(""); }
+          catch (e) { setUebertragFehler(e?.message || String(e)); throw e; }
+        }
         const v = await A.eingangUebernehmen(session, ref.current);
         if (v.anzahl) toast(`${v.anzahl} Beleg${v.anzahl === 1 ? "" : "e"} von der Automatik übernommen`);
         if (v.mahnungen) toast(`${v.mahnungen} Mahnung${v.mahnungen === 1 ? "" : "en"} von der Automatik übernommen`);
@@ -55,6 +58,13 @@ export default function AutomatikHintergrund({ session, data, updateData, blobs 
     return () => { aus = true; clearTimeout(t0); clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId]);
+  if (uebertragFehler && !serverAus) return (
+    <div className="card" style={{ borderColor: "var(--red)" }}>
+      <b>Deine Regeln konnten nicht an die Automatik übertragen werden.</b>
+      <p className="note" style={{ margin: "6px 0" }}>Auf dem Server laufen deshalb noch die alten Regeln. Grund: {uebertragFehler}</p>
+      <button className="btn small" disabled={busy} onClick={async () => { setBusy(true); try { await ref.current.lauf?.(); } finally { setBusy(false); } }}>{busy ? "Wird übertragen …" : "Erneut übertragen"}</button>
+    </div>
+  );
   if (!serverAus || !regelnDa) return null;
   const starten = async () => {
     setBusy(true);

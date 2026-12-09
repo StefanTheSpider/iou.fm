@@ -14,7 +14,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln } from "../src/lib/kreislauf/regeln.js";
+import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln, regelFingerabdruck } from "../src/lib/kreislauf/regeln.js";
 import { ORDER_INVOICE_FIELDS, ORDER_LIST_FIELDS, bestellungKurz, shopifySuche, passtZurSuche, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
 import { belegGesperrt, festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/documents.js";
 import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
@@ -627,6 +627,7 @@ export async function handleAutomatik(req, res, parts, h) {
     h.send(res, 200, st ? {
       aktiv: st.aktiv, freigegebenAm: st.freigegebenAm, regeln: (st.paket?.regeln || []).length,
       testbetrieb: st.paket?.testbetrieb !== false, regelStand: Math.max(0, ...(st.paket?.regeln || []).map((r) => Number(r.updatedAt) || 0)),
+      regelFp: regelFingerabdruck(st.paket?.regeln || []), regelnAktiv: (st.paket?.regeln || []).filter((r) => r.aktiv).length, paketAm: st.paketAm || null,
       postfach: st.paket?.mailKonto ? { email: st.paket.mailKonto.email, host: st.paket.mailKonto.host } : null,
       protokoll: st.protokoll.slice(-300).reverse(), wartend: st.warteschlange.length, eingang: st.eingang.length,
       pdf: (h.pdfVerfuegbar || pdfVerfuegbar)(), webhooks: st.webhooks || null,
@@ -653,6 +654,7 @@ export async function handleAutomatik(req, res, parts, h) {
       const st = (await lade(h, id)) || leer();
       const alt = st.paket?.mailKonto;
       if (p.mailKonto && !p.mailKonto.passwort && alt?.email === p.mailKonto.email) p.mailKonto.passwort = alt.passwort;
+      st.paketAm = iso();
       st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0, testbetrieb: p.testbetrieb !== false };
       // Bereits von der App übernommene Kunden aus „neueKunden“ entfernen.
       st.neueKunden = st.neueKunden.filter((k) => !st.paket.kunden.some((x) => x.id === k.id));
@@ -661,6 +663,7 @@ export async function handleAutomatik(req, res, parts, h) {
       if (zugang?.oauth && h.publicUrl) { webhooks = await webhooksEinrichten(zugang, `${h.publicUrl}/api/shopify/webhook`, h.fetch).catch((e) => [e.message]); st.webhooks = { at: iso(), fehler: webhooks }; }
       await speichere(h, id, st);
     });
+    console.log(`[automatik] tenant=${id} Regeln erhalten: ${p.regeln.length} (aktiv ${p.regeln.filter((r) => r.aktiv).length}), Testbetrieb ${p.testbetrieb !== false ? "an" : "aus"}`);
     h.send(res, 200, { ok: true, webhooks });
     return true;
   }

@@ -1,7 +1,7 @@
 // App-Seite der Automatik (Wenn-Dann-Regeln auf dem Hub, server/automatik.mjs):
 // Paket für den Hub bauen, hochladen, Status/Protokoll holen, Test-E-Mail, Eingang übernehmen.
 import { HUB_URL } from "../../config.js";
-import { STANDARD_VORLAGEN, brauchtZahlstand } from "./regeln.js";
+import { STANDARD_VORLAGEN, brauchtZahlstand, regelFingerabdruck } from "./regeln.js";
 export { brauchtZahlstand };
 import { mahnUebersicht } from "./mahnung.js";
 import { aendern as belegAendern } from "./documents.js";
@@ -104,6 +104,19 @@ export async function paketBauen(data = {}, getBlob) {
     mailKonto: data.mailKonto || null, zahlungszielTage: data.company?.zahlungszielTage ?? 0,
     testbetrieb: testbetriebAn(data.company),
   };
+}
+
+/**
+ * Muss die App ihre Regeln an den Server schicken? Ja, sobald sich die Regeln (Inhalt, nicht nur Zeitstempel)
+ * oder der Testbetrieb unterscheiden. Die App ist die Quelle der Regeln.
+ */
+export function hochladenNoetig(status, data = {}) {
+  if (!status?.aktiv) return false;
+  if (status.testbetrieb !== testbetriebAn(data.company)) return true;
+  const lokal = data.automatikRegeln || [];
+  if (status.regelFp) return regelFingerabdruck(lokal) !== status.regelFp;
+  // Älterer Server ohne Fingerabdruck: nach Zeitstempel.
+  return Math.max(0, ...lokal.map((r) => Number(r.updatedAt) || 0)) > (Number(status.regelStand) || 0);
 }
 
 /** Testbetrieb ist an, bis er ausdrücklich beendet wird (company.testbetrieb === false). */
