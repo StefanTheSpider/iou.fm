@@ -24,6 +24,14 @@ ok(k.kunde === "Anna Muster" && k.ort === "Wien, AT" && k.artikel === 3 && k.vor
 const voll = bestellungAusShopify({ ...{ id: "gid://shopify/Order/1", name: "#1", lineItems: { edges: [] }, shippingLines: { edges: [] } }, transactions: [{ kind: "SALE", status: "SUCCESS", gateway: "paypal", processedAt: "2026-12-01T10:00:00Z", amountSet: { shopMoney: { amount: "12.50" } } }] });
 ok(voll.zahlungen?.[0]?.zahlart === "PayPal" && voll.zahlungen[0].betragCent === 1250 && voll.zahlungen[0].status === "success", "Details: Zahlungen mit Zahlart und Betrag");
 
+// Shopify nennt 16 % (alter Satz aus 2020), berechnet aber 0,00 € Steuer → 0 %, mit Hinweis
+const b16 = bestellungAusShopify({ id: "gid://shopify/Order/47463", name: "#47463", taxesIncluded: true, totalPriceSet: { shopMoney: { amount: "269.10" } }, totalTaxSet: { shopMoney: { amount: "0.00" } },
+  lineItems: { edges: [{ node: { id: "gid://shopify/LineItem/1", title: "Ticket", quantity: 1, originalTotalSet: { shopMoney: { amount: "299.00" } }, discountAllocations: [{ allocatedAmountSet: { shopMoney: { amount: "29.90" } } }], taxLines: [{ rate: 0.16, priceSet: { shopMoney: { amount: "0.00" } } }] } }] },
+  shippingLines: { edges: [] }, billingAddress: { address1: "Weg 1", city: "Heidelberg", countryCodeV2: "DE" } });
+ok(b16.positionen[0].steuersatz === 0 && b16.positionen[0].satzOhneSteuer === 16, "Steuersatz ohne Steuerbetrag zählt als 0 % (16 % nur als Hinweis)");
+const r16 = rechnungAusBestellung(b16, { firma });
+ok(r16.abweichungCent === 0 && r16.warnungen.some((w) => /16 %.*keine Steuer/.test(w)), "Rechnung trifft den Shopify-Betrag und warnt vor dem Steuersatz ohne Betrag");
+
 // --- Test-Nummernkreis ---------------------------------------------------------------
 ok(mitTestSerie([]).some((s) => s.id === "test") && mitTestSerie(DEFAULT_SERIES).length === DEFAULT_SERIES.length + 1, "Test-Kreis wird ergänzt, wenn er fehlt");
 ok(mitTestSerie([...DEFAULT_SERIES, { ...TEST_SERIE, muster: "T-{YYYY}-{Counter:3}" }]).filter((s) => s.id === "test").length === 1, "eigener Test-Kreis wird nicht doppelt ergänzt");

@@ -248,7 +248,7 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
                   <td className="amount">{p.menge}</td>
                   <td>{p.titel}{p.rabattCent > 0 && <div className="note" style={{ margin: 0 }}>Rabatt {formatEur(p.rabattCent)}</div>}</td>
                   <td className="mono">{p.sku || "—"}</td>
-                  <td className="amount">{p.steuersatz != null ? `${p.steuersatz} %` : "—"}</td>
+                  <td className="amount" title={p.satzOhneSteuer ? `Shopify nennt ${p.satzOhneSteuer} %, hat aber keine Steuer berechnet` : undefined}>{p.steuersatz != null ? `${p.steuersatz} %` : "—"}{p.satzOhneSteuer ? <div className="note" style={{ margin: 0, color: "var(--amber)" }}>Shopify: {p.satzOhneSteuer} % ohne Betrag</div> : null}</td>
                   <td className="amount">{formatEur(p.summeCent)}</td>
                 </tr>
               ))}

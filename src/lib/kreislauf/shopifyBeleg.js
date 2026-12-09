@@ -31,7 +31,7 @@ export const ORDER_INVOICE_FIELDS = `
   billingAddress { ${ADR} } shippingAddress { ${ADR} }
   customer { id email firstName lastName displayName numberOfOrders amountSpent { amount } }
   lineItems(first: 250) { edges { node {
-    id title variantTitle sku quantity requiresShipping
+    id title variantTitle sku quantity requiresShipping taxable
     originalUnitPriceSet { ${MONEY} } originalTotalSet { ${MONEY} }
     discountAllocations { allocatedAmountSet { ${MONEY} } }
     taxLines { rate priceSet { ${MONEY} } }
@@ -49,9 +49,21 @@ export const ORDER_INVOICE_FIELDS = `
 const cent = (set) => Math.round(parseFloat(set?.shopMoney?.amount ?? set?.amount ?? 0) * 100) || 0;
 const edges = (x) => (x?.edges || []).map((e) => e.node).filter(Boolean);
 const summe = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
+// Steuersatz einer Zeile so, wie Shopify ihn tatsächlich berechnet hat. Shopify liefert Steuerzeilen
+// auch dann mit einem Satz, wenn für das Produkt keine Steuer erhoben wird (Betrag 0,00), z. B. einen
+// alten Satz wie 16 % aus 2020. Ein Satz ohne Steuerbetrag zählt deshalb als 0 %.
+// Steuerbetrag ausdrücklich 0,00 (fehlt der Betrag, gilt der Satz).
+const ohneBetrag = (l) => l.priceSet != null && cent(l.priceSet) === 0;
 const satzAus = (taxLines = []) => {
-  const t = taxLines.find((l) => Number(l.rate) > 0) || taxLines[0];
-  return t ? Math.round(Number(t.rate) * 10000) / 100 : null; // 0.19 → 19
+  if (!taxLines.length) return null;
+  const t = taxLines.find((l) => Number(l.rate) > 0 && !ohneBetrag(l));
+  if (t) return Math.round(Number(t.rate) * 10000) / 100; // 0.19 → 19
+  return taxLines.some((l) => Number(l.rate) > 0) ? 0 : Math.round(Number(taxLines[0].rate || 0) * 10000) / 100;
+};
+// Satz, den Shopify nennt, obwohl keine Steuer berechnet wurde (für einen Hinweis).
+const nurGenannterSatz = (taxLines = []) => {
+  const t = taxLines.find((l) => Number(l.rate) > 0);
+  return t && !taxLines.some((l) => Number(l.rate) > 0 && !ohneBetrag(l)) ? Math.round(Number(t.rate) * 10000) / 100 : null;
 };
 const ZAHLARTEN = { paypal: "PayPal", shopify_payments: "Kreditkarte", klarna: "Klarna", manual: "Vorkasse", bank_deposit: "Vorkasse", "bank deposit": "Vorkasse", gift_card: "Gutschein", cash_on_delivery: "Nachnahme", sofort: "Sofortüberweisung", stripe: "Kreditkarte", mollie: "Mollie", amazon_payments: "Amazon Pay", apple_pay: "Apple Pay", google_pay: "Google Pay" };
 export const zahlartText = (gateways = []) => [...new Set(gateways.map((g) => ZAHLARTEN[String(g).toLowerCase()] || String(g)))].join(", ");
@@ -75,7 +87,9 @@ export function bestellungAusShopify(node, { shop = "" } = {}) {
     menge: Number(li.quantity) || 0,
     summeCent: cent(li.originalTotalSet) - summe(li.discountAllocations || [], (d) => cent(d.allocatedAmountSet)),
     rabattCent: summe(li.discountAllocations || [], (d) => cent(d.allocatedAmountSet)),
-    steuersatz: satzAus(li.taxLines),
+    // taxable: false = „Steuern berechnen: Nein“ am Artikel → 0 %, egal welcher Satz in den Steuerzeilen steht.
+    steuersatz: li.taxable === false ? 0 : satzAus(li.taxLines),
+    satzOhneSteuer: li.taxable === false ? (li.taxLines || []).map((t) => Math.round(Number(t.rate) * 10000) / 100).find((r) => r > 0) || null : nurGenannterSatz(li.taxLines),
     steuerCent: summe(li.taxLines || [], (t) => cent(t.priceSet)),
     digital: li.requiresShipping === false,
   }));
@@ -239,6 +253,7 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
   for (const z of zeilen) {
     // steuerfallFest: Sonderregelung für die ganze Rechnung (z. B. Reiseleistung § 25 UStG), Preise sind dann Endpreise ohne ausgewiesene Steuer.
     const fall = firma.kleinunternehmer ? "KU" : steuerfallFest || (fallFuer(z.steuersatz, kunde) || standardFall || "S19");
+    if (z.satzOhneSteuer && !firma.kleinunternehmer && !steuerfallFest) warnungen.push(`„${z.titel}“: Shopify nennt ${z.satzOhneSteuer} %, hat aber keine Steuer berechnet. Verwendet: ${fall}. Bitte Steuereinstellung des Produkts in Shopify prüfen.`);
     if (z.steuersatz == null && !firma.kleinunternehmer && !steuerfallFest) warnungen.push(`„${z.titel}“ hat in Shopify keinen Steuersatz, verwendet: ${fall}.`);
     if (!gruppen.has(fall)) gruppen.set(fall, []);
     gruppen.get(fall).push(z);
