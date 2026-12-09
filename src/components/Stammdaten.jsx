@@ -9,6 +9,7 @@ import OwnerCustomers from "./OwnerCustomers.jsx";
 import BelegePostfach from "./BelegePostfach.jsx";
 
 import { openExternal } from "../lib/openExternal.js";
+import TestMailKnopf from "./TestMailKnopf.jsx";
 
 function IbanStatus({ info }) {
   if (!info) return null;
@@ -49,7 +50,7 @@ export default function Stammdaten({ data, updateData, auth, sync, shopify, acco
       {isAdmin && <EcommerceSettings data={data} updateData={updateData} />}
       {isAdmin && inbox && <BelegePostfach inbox={inbox} data={data} updateData={updateData} rechnungOn={!!data.config?.modules?.rechnungZahlung} onOpen={openExternal} />}
       {isAdmin && <EbicsSettings data={data} updateData={updateData} allowed={ebicsAllowed} />}
-      {isAdmin && accountant && <AccountantSettings accountant={accountant} />}
+      {isAdmin && accountant && <AccountantSettings accountant={accountant} data={data} updateData={updateData} />}
       <Branding data={data} updateData={updateData} themeMode={themeMode} onThemeMode={onThemeMode} />
     </div>
   );
@@ -594,7 +595,7 @@ function Branding({ data, updateData, themeMode = "dark", onThemeMode = null }) 
 }
 
 
-function AccountantSettings({ accountant }) {
+function AccountantSettings({ accountant, data = {}, updateData = null }) {
   const [email, setEmail] = useState("");
   const [cc, setCc] = useState("");
   const [enabled, setEnabled] = useState(false);
@@ -625,15 +626,15 @@ function AccountantSettings({ accountant }) {
     catch (e) { setErr(e.message); } finally { setBusy(""); }
   }
   // Test: derselbe Report nur an die eigene CC-Adresse. Speichert vorher die Eingaben.
-  async function sendTest() {
+  async function sendTest(an) {
     setErr(""); setMsg("");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cc.trim())) return setErr("Trag unter „CC (eigene Adresse)“ deine E-Mail-Adresse ein. Dorthin geht die Test-E-Mail.");
     setBusy("test");
     try {
       await accountant.save({ email: email.trim(), cc: cc.trim(), enabled });
-      const r = await accountant.sendTest(sendMonth || undefined);
-      setMsg(`Test-E-Mail für ${r.month || sendMonth} an ${r.to || cc} gesendet. Der Steuerberater hat nichts bekommen.`);
-    } catch (e) { setErr(e.message); } finally { setBusy(""); }
+      const r = await accountant.sendTest(sendMonth || undefined, an);
+      setMsg(`Test-E-Mail für ${r.month || sendMonth} an ${r.to || an} gesendet. Der Steuerberater hat nichts bekommen.`);
+      return r;
+    } finally { setBusy(""); }
   }
 
   return (
@@ -664,10 +665,10 @@ function AccountantSettings({ accountant }) {
         <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>Monat
           <input type="month" value={sendMonth} onChange={(e) => setSendMonth(e.target.value)} style={{ maxWidth: 170 }} />
         </label>
-        {accountant.sendTest && <button className="btn ghost" onClick={sendTest} disabled={!!busy || !sendMonth} title="Schickt dir den Report für den gewählten Monat. Nur an deine CC-Adresse.">{busy === "test" ? "Sende…" : "Test an mich"}</button>}
+        {accountant.sendTest && <TestMailKnopf data={data} updateData={updateData} extra={[cc]} small={false} disabled={!!busy || !sendMonth} label="Test-E-Mail" title="Schickt den Report für den gewählten Monat an eine Test-Adresse deiner Wahl. Der Steuerberater bekommt nichts." onSenden={sendTest} />}
         <button className="btn" onClick={sendNow} disabled={!!busy || !email.trim() || !sendMonth}>{busy === "send" ? "Sende…" : "Monat jetzt senden"}</button>
       </div>
-      <p className="note" style={{ margin: "6px 0 0", fontSize: 12 }}>Schickt den Report für den gewählten Monat sofort (an Steuerberater + CC an dich) – z. B. um einen Monat nachträglich oder korrigiert zu versenden. „Test an mich“ schickt denselben Report nur an deine CC-Adresse.</p>
+      <p className="note" style={{ margin: "6px 0 0", fontSize: 12 }}>Schickt den Report für den gewählten Monat sofort (an Steuerberater + CC an dich) – z. B. um einen Monat nachträglich oder korrigiert zu versenden. „Test-E-Mail“ schickt denselben Report nur an eine Test-Adresse deiner Wahl.</p>
     </div>
   );
 }

@@ -789,8 +789,8 @@ async function testMail(h, id, t, b) {
   const p = { ...(st.paket || {}), ...(b.paket || {}) };
   if (b.paket?.mailKonto && !b.paket.mailKonto.passwort && st.paket?.mailKonto?.email === b.paket.mailKonto.email) p.mailKonto = { ...b.paket.mailKonto, passwort: st.paket.mailKonto.passwort };
   const an = String(b.an || p.firma?.email || p.mailKonto?.email || "").trim();
-  const erlaubt = [p.firma?.email, p.mailKonto?.email].filter(Boolean).map((x) => x.toLowerCase());
-  if (!EMAIL.test(an) || !erlaubt.includes(an.toLowerCase())) throw new Error("Test-E-Mails gehen nur an deine eigene Firmen- oder Postfach-Adresse.");
+  // Test-Empfänger frei wählbar (z. B. eine zweite Test-Adresse); geht immer nur an genau diese eine Adresse.
+  if (!EMAIL.test(an)) throw new Error("Bitte eine gültige E-Mail-Adresse für die Test-E-Mail wählen.");
   const vorlage = b.vorlage || [...(p.vorlagen || []), ...STANDARD_VORLAGEN].find((v) => v.id === b.vorlageId);
   if (!vorlage) throw new Error("Vorlage nicht gefunden.");
   const sim = { ...leer(), paket: { ...p, vorlagen: [{ ...vorlage, id: "__test" }] } };

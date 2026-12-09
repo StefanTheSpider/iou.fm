@@ -148,7 +148,27 @@ const EMAIL = /^[^\s@<>"(),;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const MAIL_MAX_BYTES = 10 * 1024 * 1024;
 const oneLine = (s, n) => String(s || "").replace(/[\r\n]+/g, " ").trim().slice(0, n);
 
+// Zustellstatus einer gesendeten E-Mail bei Resend abfragen (nur für E-Mails dieses Mandanten).
+const RESEND_ID = /^[A-Za-z0-9_-]{4,64}$/;
+async function mailStatus(res, parts, id, h) {
+  const m = h.mail || {};
+  if (!m.apiKey) return h.send(res, 503, { error: "mail_not_configured" });
+  const mid = parts[5];
+  if (!RESEND_ID.test(mid || "")) return h.send(res, 400, { error: "bad_id" });
+  const c = (await h.readJson(path.join(h.DATA_DIR, "mail", `${id}.json`), null)) || {};
+  if (!(c.ids || []).includes(mid)) return h.send(res, 404, { error: "not_found" });
+  try {
+    const base = (process.env.RESEND_API_URL || "https://api.resend.com/emails").replace(/\/+$/, "");
+    const r = await (h.fetch || fetch)(`${base}/${mid}`, { headers: { Authorization: `Bearer ${m.apiKey}` }, signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return h.send(res, 502, { error: "status_failed", status: r.status });
+    console.log(`[mail] status tenant=${id} id=${mid} last_event=${j.last_event || "-"}`);
+    return h.send(res, 200, { id: mid, status: j.last_event || "unbekannt", to: j.to || [] });
+  } catch { return h.send(res, 502, { error: "status_failed" }); }
+}
+
 async function sendMail(req, res, parts, id, t, h) {
+  if (parts[4] === "status" && parts.length === 6 && req.method === "GET") return mailStatus(res, parts, id, h);
   if (parts[4] !== "send" || parts.length !== 5 || req.method !== "POST") return h.send(res, 405, { error: "method_not_allowed" });
   const m = h.mail || {};
   if (!m.apiKey) return h.send(res, 503, { error: "mail_not_configured" });
@@ -186,7 +206,7 @@ async function sendMail(req, res, parts, id, t, h) {
     if (count >= limit) return;
     allowed = true;
     await fs.mkdir(path.dirname(file), { recursive: true });
-    await h.writeJson(file, { day, count: count + 1 });
+    await h.writeJson(file, { ...c, day, count: count + 1 });
   });
   if (!allowed) return h.send(res, 429, { error: "daily_limit", limit });
 
@@ -200,7 +220,13 @@ async function sendMail(req, res, parts, id, t, h) {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { console.error(`[mail] tenant=${id} resend=${r.status}`); return h.send(res, 502, { error: "mail_failed", status: r.status }); }
-    console.log(`[mail] tenant=${id} art=${oneLine(b.art, 20) || "-"} anhaenge=${attachments.length}`);
+    const domains = [...new Set(to.map((x) => x.split("@")[1]))].join(",");
+    console.log(`[mail] tenant=${id} art=${oneLine(b.art, 20) || "-"} anhaenge=${attachments.length} id=${j.id || "-"} an=@${domains}`);
+    // Die letzten Resend-IDs merken, damit der Mandant den Zustellstatus seiner E-Mails abfragen kann.
+    if (j.id) await h.withLock(`mail-${id}`, async () => {
+      const c = (await h.readJson(file, null)) || {};
+      await h.writeJson(file, { ...c, ids: [...(c.ids || []), j.id].slice(-50) });
+    });
     return h.send(res, 200, { ok: true, id: j.id || null, at: new Date().toISOString() });
   } catch {
     return h.send(res, 502, { error: "mail_failed" });

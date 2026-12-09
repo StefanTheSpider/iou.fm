@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 
 const got = [];
 const fake = http.createServer((req, res) => {
+  if (req.method === "GET") { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ id: req.url.split("/").pop(), last_event: "bounced", to: ["kunde@example.com"] })); }
   let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
     got.push({ auth: req.headers.authorization, body: JSON.parse(b) });
     res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "re_123" }));
@@ -50,6 +51,11 @@ try {
   const j = await r.json();
   ok(r.status === 200 && j.ok && j.id === "re_123", "gültige Mahnung wird an Resend übergeben");
   const sent = got[0]?.body || {};
+  const st = (id) => fetch(`${BASE}/api/tenants/${tenantId}/mail/status/${id}`, { headers: { Authorization: `Bearer ${accessKey}` } });
+  let rs = await st("re_123");
+  const js = await rs.json();
+  ok(rs.status === 200 && js.status === "bounced", `Zustellstatus der eigenen E-Mail abrufbar (${js.status})`);
+  ok((await st("re_fremd99")).status === 404, "Status fremder E-Mail-IDs nicht abrufbar");
   ok(got[0]?.auth === "Bearer re_test", "Resend-Schlüssel aus der Server-Variable");
   ok(/^Muster Bau GmbH <belege-[^@]+@/.test(sent.from) && !sent.from.includes("undefined"), `Absender ist die Mandanten-Adresse (${sent.from})`);
   ok(sent.reply_to === "info@musterbau.de" && sent.to[0] === "kunde@example.com", "Antwort geht an die Firma");

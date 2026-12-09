@@ -10,7 +10,7 @@ import Kreislauf from "./components/Kreislauf.jsx";
 import { vergibNummer } from "./lib/kreislauf/counters.js";
 import { putBlob, getBlob } from "./lib/blobs.js";
 import { validateWithKosit } from "./lib/einvoice/kosit.js";
-import { sendeMail } from "./lib/kreislauf/mail.js";
+import { sendeMail, warteAufZustellung } from "./lib/kreislauf/mail.js";
 import { counterScope, formatNumber, serieForArt } from "./lib/kreislauf/numbers.js";
 import Archiv from "./components/Archiv.jsx";
 import Belege from "./components/Belege.jsx";
@@ -403,7 +403,7 @@ export default function App() {
     get: () => getAccountant(sessionRef.current),
     save: (cfg) => saveAccountant(sessionRef.current, cfg),
     sendNow: (month) => sendAccountantNow(sessionRef.current, month),
-    sendTest: (month) => sendAccountantNow(sessionRef.current, month, { test: true }),
+    sendTest: (month, an) => sendAccountantNow(sessionRef.current, month, { test: true, an }),
   }), []);
 
   // Belege per E-Mail (Inbox-Adresse, Weiterleitung, Archiv).
@@ -418,6 +418,7 @@ export default function App() {
     fileBytes: (beId, name) => fetchBelegFileBytes(sessionRef.current, beId, name),
     // Test-E-Mails (z. B. Test-Belegversand) nur an die eigene Adresse, über den Hub.
     testMail: (p) => sendeMail(sessionRef.current, p),
+    warteAufZustellung: (id) => warteAufZustellung(sessionRef.current, id),
   }), []);
 
   // Belegversand: Ist ein eigenes Postfach verbunden (Desktop-App), gehen Belege von DORT an

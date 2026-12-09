@@ -26,3 +26,32 @@ export async function sendeMail(session, { to, replyTo, subject, text, attachmen
   if (!r.ok) throw new Error(FEHLER[j.error] || `E-Mail konnte nicht gesendet werden (${r.status}).`);
   return { id: j.id, at: j.at || new Date().toISOString() };
 }
+
+const STATUS_TEXT = {
+  delivered: "zugestellt", sent: "an den Empfänger-Server übergeben", queued: "in der Warteschlange", scheduled: "geplant",
+  bounced: "abgelehnt (Bounce): die Adresse oder der Empfänger-Server nimmt sie nicht an", complained: "als Spam markiert",
+  delivery_delayed: "verzögert, der Empfänger-Server nimmt gerade nicht an", opened: "zugestellt und geöffnet", clicked: "zugestellt und geöffnet",
+  failed: "fehlgeschlagen", canceled: "abgebrochen",
+};
+export const statusText = (s) => STATUS_TEXT[s] || s || "unbekannt";
+
+/** Zustellstatus einer über den Hub gesendeten E-Mail (Resend). */
+export async function mailStatus(session, id, fetchImpl = fetch) {
+  const r = await fetchImpl(HUB_URL.replace(/\/+$/, "") + `/api/tenants/${session.tenantId}/mail/status/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${session.accessKey}` },
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Status nicht abrufbar (${r.status}).`);
+  return j;
+}
+
+/** Status nach dem Senden einige Sekunden lang abfragen, bis er feststeht. */
+export async function warteAufZustellung(session, id, { versuche = 6, pauseMs = 3000, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let letzte = null;
+  for (let i = 0; i < versuche; i++) {
+    await sleep(pauseMs);
+    try { letzte = await mailStatus(session, id, fetchImpl); } catch { continue; }
+    if (!["queued", "scheduled", "sent", "unbekannt"].includes(letzte.status)) return letzte;
+  }
+  return letzte;
+}

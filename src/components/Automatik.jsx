@@ -4,6 +4,7 @@ import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedin
 import { validateTemplate } from "../lib/kreislauf/placeholders.js";
 import * as A from "../lib/kreislauf/automatik.js";
 import { RegelnErklaert, Tipp, PlatzhalterHilfe } from "./AutomatikHilfe.jsx";
+import TestMailKnopf from "./TestMailKnopf.jsx";
 
 // Automatik: Wenn-Dann-Regeln als EIN Ablauf pro Regel, in ganzen Sätzen,
 // mit fertigen Rezepten, Probelauf, Protokoll und Test-E-Mail. Die Regeln laufen auf dem Server
@@ -95,7 +96,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
 
   if (offline) return <div className="card"><h2 style={{ marginTop: 0 }}>Automatik</h2><p>Die Automatik braucht ein Konto mit Cloud-Sync.</p></div>;
   if (edit) return <RegelEditor regel={edit} vorlagen={vorlagen} layouts={data.layouts || []} serien={data.numberSeries || []} session={session} kunden={data.customers || []} onClose={() => setEdit(null)} onSave={(r) => { speichereRegel(r); setEdit(null); toast("Regel gespeichert"); }} />;
-  if (vorlage) return <VorlageEditor vorlage={vorlage} session={session} data={data} aktiv={!!st?.aktiv} onClose={() => setVorlage(null)} onSave={(v) => { speichereVorlage(v); setVorlage(null); toast("Vorlage gespeichert"); }} />;
+  if (vorlage) return <VorlageEditor vorlage={vorlage} session={session} data={data} updateData={updateData} aktiv={!!st?.aktiv} onClose={() => setVorlage(null)} onSave={(v) => { speichereVorlage(v); setVorlage(null); toast("Vorlage gespeichert"); }} />;
 
   return (
     <>
@@ -375,7 +376,7 @@ function RegelEditor({ regel, vorlagen, layouts, serien = [], session, kunden, o
 }
 
 // ---------------------------------------------------------- Vorlagen-Editor ---
-function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
+function VorlageEditor({ vorlage, session, data, updateData, aktiv, onClose, onSave }) {
   const [v, setV] = useState({ ...vorlage });
   const [busy, setBusy] = useState(false);
   const [nummer, setNummer] = useState("");
@@ -395,15 +396,15 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
   const an = data.company?.email || data.mailKonto?.email || "";
   const fehlerText = (e) => (typeof e === "string" ? e : e.message || e.text || JSON.stringify(e));
 
-  async function testen() {
-    if (!aktiv) return toastError("Test-E-Mails schickt der Server. Schalte dafür zuerst die Automatik ein.");
-    if (!an) return toastError("Trag unter „Firma, Steuer & Nummern“ eine E-Mail-Adresse ein, an die die Test-E-Mail gehen soll.");
+  async function testen(zielAn) {
+    if (!aktiv) throw new Error("Test-E-Mails schickt der Server. Schalte dafür zuerst die Automatik ein.");
     setBusy(true);
     try {
-      const r = await A.testMail(session, { vorlage: v, an, bestellnummer: nummer.replace(/^#/, "") || undefined });
-      toast(`Test-E-Mail an ${r.an} gesendet${r.weg === "resend" ? " (über iou.fm, dein Postfach war nicht erreichbar)" : ""}`);
+      const r = await A.testMail(session, { vorlage: v, an: zielAn, bestellnummer: nummer.replace(/^#/, "") || undefined });
+      if (r.weg === "resend") toast("Ging über iou.fm, dein Postfach war nicht erreichbar.");
       if (r.hinweis) toastError(r.hinweis);
-    } catch (e) { toastError(e.message); } finally { setBusy(false); }
+      return { weg: r.weg === "smtp" ? "postfach" : r.weg };
+    } finally { setBusy(false); }
   }
 
   return (
@@ -429,10 +430,10 @@ function VorlageEditor({ vorlage, session, data, aktiv, onClose, onSave }) {
       <PlatzhalterHilfe onEinfuegen={einfuegen} />
       <div className="card" style={{ marginTop: 12, background: "var(--raised)" }}>
         <b>Test-E-Mail</b>
-        <p className="note">Geht an {an || "deine Firmenadresse"}. Der Betreff beginnt mit [TEST], die Rechnung hat die Nummer TEST-0001. Es wird keine echte Nummer verbraucht.</p>
+        <p className="note">Geht an die Test-Adresse, die du wählst (z. B. {an || "deine Firmenadresse"}). Der Betreff beginnt mit [TEST], die Rechnung hat die Nummer TEST-0001. Es wird keine echte Nummer verbraucht.</p>
         <div className="row" style={{ alignItems: "center", gap: 6 }}>
           <input placeholder="Echte Shopify-Bestellnummer als Beispiel (optional)" value={nummer} onChange={(e) => setNummer(e.target.value)} />
-          <button className="btn small" disabled={busy || pruef.length > 0} onClick={testen}>{busy ? "Wird gesendet …" : "Test-E-Mail senden"}</button>
+          <TestMailKnopf data={data} updateData={updateData} disabled={busy || pruef.length > 0} label="Test-E-Mail senden" onSenden={testen} />
         </div>
       </div>
     </div>

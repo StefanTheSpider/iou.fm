@@ -6,7 +6,8 @@ import { renderTemplate, validateTemplate } from "../lib/kreislauf/placeholders.
 import { mahnUebersicht, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnwesenConfig, mahnDateiname, STANDARD_MAHNWESEN } from "../lib/kreislauf/mahnung.js";
 import { isTauri, renderPdf, bilderFuerLayout, layoutFuerBeleg } from "../lib/kreislauf/pdf.js";
 import { pdfDateiname } from "../lib/kreislauf/pdfModel.js";
-import { eigeneAdresse, KEINE_EIGENE_ADRESSE, testBetreff, testText } from "../lib/kreislauf/testMail.js";
+import { testBetreff, testText } from "../lib/kreislauf/testMail.js";
+import TestMailKnopf from "./TestMailKnopf.jsx";
 
 // Mahnwesen: offene Rechnungen mit Mahnstand, Mahnung erstellen (PDF wird archiviert),
 // per E-Mail senden oder als PDF für den Postversand herunterladen.
@@ -24,7 +25,7 @@ function download(bytes, filename) {
   toast(`„${filename}" heruntergeladen · Ordner „Downloads"`);
 }
 
-export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail, userName }) {
+export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail, userName, session = null }) {
   const heute = today();
   const liste = useMemo(() => mahnUebersicht(data.documents || [], data.matches || [], data.company || {}, heute), [data.documents, data.matches, data.company, heute]);
   const [busy, setBusy] = useState("");
@@ -74,15 +75,12 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
   }
 
   // Test: dieselbe Mahnung nur an die eigene Adresse. Der Versandstatus bleibt unverändert.
-  async function testSenden(doc, m) {
-    const an = eigeneAdresse(data);
-    if (!an) return toastError(KEINE_EIGENE_ADRESSE);
+  async function testSenden(doc, m, an) {
     const { betreff, text } = mahnMail(doc, m);
     setBusy(doc.id);
     try {
-      await sendeMail({ to: an, replyTo: data.company?.email, subject: testBetreff(betreff), text: testText(text, doc.kunde?.eRechnungEmail || doc.kunde?.email || ""), attachments: await mahnAnhaenge(doc, m), art: "test" });
-      toast(`Test-E-Mail an ${an} gesendet`);
-    } catch (err) { toastError(err.message); } finally { setBusy(""); }
+      return await sendeMail({ to: an, replyTo: data.company?.email, subject: testBetreff(betreff), text: testText(text, doc.kunde?.eRechnungEmail || doc.kunde?.email || ""), attachments: await mahnAnhaenge(doc, m), art: "test" });
+    } finally { setBusy(""); }
   }
 
   async function senden(doc, m) {
@@ -139,7 +137,7 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
                         {canEdit && e.mahnbar && <button className="btn small" disabled={busy === e.doc.id} onClick={() => erstellen(e)}>{e.naechste.name} erstellen</button>}
                         {m && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => pdfLaden(e.doc, m)}>PDF</button>}
                         {m && !m.versand && sendeMail && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => senden(e.doc, m)}>Per E-Mail senden</button>}
-                        {m && sendeMail && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => testSenden(e.doc, m)} title="Schickt dir diese Mahnung mit allen Anhängen. Nur an deine eigene Adresse, der Kunde bekommt nichts.">Test an mich</button>}
+                        {m && sendeMail && isTauri() && <TestMailKnopf data={data} updateData={updateData} session={session} disabled={busy === e.doc.id} label="Test-E-Mail" title="Schickt diese Mahnung mit allen Anhängen an eine Test-Adresse deiner Wahl. Der Kunde bekommt nichts." onSenden={(an) => testSenden(e.doc, m, an)} />}
                         {m && !m.versand && <button className="btn ghost small" onClick={() => alsGesendet(e.doc, m)}>Per Post verschickt</button>}
                       </td>
                     </tr>

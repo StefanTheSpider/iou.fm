@@ -80,11 +80,12 @@ const tenantFromHeader = (t) => {
   const name = String(t.company || "iou.fm").replace(/[<>"\r\n]/g, "").slice(0, 60) || "iou.fm";
   return `${name} <${tenantSenderAddress(t)}>`;
 };
-async function sendAccountantFor(t, ym, { auto = false, test = false } = {}) {
+async function sendAccountantFor(t, ym, { auto = false, test = false, testAn = "" } = {}) {
   const a = t.accountant || {};
+  const testZiel = String(testAn || a.cc || "").trim();
   // Test-Versand: derselbe Report, aber NUR an die eigene CC-Adresse (nicht an den Steuerberater).
   // Er zählt nicht als Versand und braucht keinen eingeschalteten Monatsversand.
-  if (test && !String(a.cc || "").trim()) return { skipped: true, reason: "no_cc" };
+  if (test && !/^[^\s@<>"(),;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(testZiel)) return { skipped: true, reason: "no_cc" };
   if (!test && (!a.enabled || !a.email)) {
     console.warn(`[buchhalter] SKIP tenant=${t.tenantId} monat=${ym} grund=not_configured (enabled=${!!a.enabled}, email=${a.email ? "gesetzt" : "LEER"})`);
     return { skipped: true, reason: "not_configured" };
@@ -113,7 +114,7 @@ async function sendAccountantFor(t, ym, { auto = false, test = false } = {}) {
   const fromHeader = tenantFromHeader(t);
   try {
     await sendAttachmentsViaResend({
-      apiKey: RESEND_API_KEY, from: fromHeader, to: test ? a.cc : a.email, cc: test ? null : a.cc || null,
+      apiKey: RESEND_API_KEY, from: fromHeader, to: test ? testZiel : a.email, cc: test ? null : a.cc || null,
       subject: `${test ? "[TEST] " : ""}Stornos & Erstattungen ${ym}${versandCsv ? " + Versand-Archiv" : ""} – ${t.company || "iou.fm"}`,
       text: (test ? `*** TEST-E-MAIL aus iou.fm – nur an dich gesendet. Im Ernstfall geht dieser Report an: ${a.email || "(noch kein Steuerberater eingetragen)"} ***\n\n` : "") +
         `Anbei die Stornierungen und Rückerstattungen für ${ym}.` +
@@ -127,8 +128,8 @@ async function sendAccountantFor(t, ym, { auto = false, test = false } = {}) {
     throw e;
   }
   if (test) {
-    console.log(`[buchhalter] TEST GESENDET tenant=${t.tenantId} monat=${ym} to=${a.cc}`);
-    return { ok: true, test: true, month: ym, to: a.cc };
+    console.log(`[buchhalter] TEST GESENDET tenant=${t.tenantId} monat=${ym} an=@${testZiel.split("@")[1]}`);
+    return { ok: true, test: true, month: ym, to: testZiel };
   }
   t.accountant.lastSentMonth = ym;
   t.accountant.lastSentAt = new Date().toISOString();
@@ -1515,8 +1516,8 @@ const server = http.createServer(async (req, res) => {
         const b = await body(req); const ym = (b && b.month) || thisMonthKey();
         if (!RESEND_API_KEY) return send(res, 400, { error: "no_resend_key" });
         try {
-          const r = await sendAccountantFor(t, ym, { test: !!(b && b.test) });
-          if (r.skipped && r.reason === "no_cc") return send(res, 400, { error: "no_cc", detail: "Für die Test-E-Mail zuerst deine eigene Adresse (CC) eintragen und speichern." });
+          const r = await sendAccountantFor(t, ym, { test: !!(b && b.test), testAn: b && b.an });
+          if (r.skipped && r.reason === "no_cc") return send(res, 400, { error: "no_cc", detail: "Für die Test-E-Mail eine gültige Empfänger-Adresse wählen (oder deine CC-Adresse eintragen)." });
           return send(res, 200, r);
         }
         catch (e) { return send(res, 502, { error: "send_failed", detail: e.message }); }

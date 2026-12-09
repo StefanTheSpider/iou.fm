@@ -14,6 +14,24 @@ export function eigeneAdresse(data = {}) {
   return "";
 }
 
+/** Alle Adressen, an die Test-E-Mails gehen können: eigene + gespeicherte Test-Empfänger. */
+export function testAdressen(data = {}) {
+  const alle = [data.company?.email, data.mailKonto?.email, ...(data.config?.testEmpfaenger || [])].map((x) => String(x || "").trim()).filter((x) => EMAIL.test(x));
+  const gesehen = new Set();
+  return alle.filter((x) => { const k = x.toLowerCase(); if (gesehen.has(k)) return false; gesehen.add(k); return true; });
+}
+export const gueltigeAdresse = (s) => EMAIL.test(String(s || "").trim());
+/** Test-Empfänger in data.config.testEmpfaenger speichern (geräteübergreifend). */
+export function mitTestEmpfaenger(d, adresse) {
+  const a = String(adresse || "").trim();
+  const liste = d.config?.testEmpfaenger || [];
+  if (!EMAIL.test(a) || liste.some((x) => x.toLowerCase() === a.toLowerCase())) return d;
+  return { ...d, config: { ...(d.config || {}), testEmpfaenger: [...liste, a].slice(-10) } };
+}
+export function ohneTestEmpfaenger(d, adresse) {
+  return { ...d, config: { ...(d.config || {}), testEmpfaenger: (d.config?.testEmpfaenger || []).filter((x) => x.toLowerCase() !== String(adresse).toLowerCase()) } };
+}
+
 export const KEINE_EIGENE_ADRESSE = "Trag unter „Firma, Steuer & Nummern“ deine E-Mail-Adresse ein. Dorthin gehen die Test-E-Mails.";
 
 export const testBetreff = (betreff) => `[TEST] ${String(betreff || "").replace(/^\[TEST\]\s*/i, "")}`.trim();

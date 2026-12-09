@@ -11,7 +11,8 @@ import { parseCamtEntries } from "../lib/ebics/camt.js";
 import { matchAll, postenAusBelegen, postenAusEingang, statusNachZahlung, AUTO } from "../lib/matching.js";
 import { belegPdf, bilderFuerLayout, layoutFuerBeleg, isTauri } from "../lib/kreislauf/pdf.js";
 import { pdfDateiname, belegTexte, layoutTexte } from "../lib/kreislauf/pdfModel.js";
-import { eigeneAdresse, KEINE_EIGENE_ADRESSE, testBetreff, testText, vorlageFuerBeleg } from "../lib/kreislauf/testMail.js";
+import { testBetreff, testText, vorlageFuerBeleg } from "../lib/kreislauf/testMail.js";
+import TestMailKnopf from "./TestMailKnopf.jsx";
 import Designer from "./Designer.jsx";
 import Mahnwesen from "./Mahnwesen.jsx";
 import DatevOnline from "./DatevOnline.jsx";
@@ -59,9 +60,9 @@ export function einrichtungsSchritte(data) {
 export default function Kreislauf({ data, updateData, canPay, userName, onNextNumber, blobs, pruefeKosit, sendeMail, session, sub = "belege", gehe = () => {}, auftrag = null, onAuftragErledigt = () => {} }) {
   return (
     <div>
-      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} sendeMail={sendeMail} gehe={gehe} auftrag={auftrag} onAuftragErledigt={onAuftragErledigt} />}
+      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} sendeMail={sendeMail} session={session} gehe={gehe} auftrag={auftrag} onAuftragErledigt={onAuftragErledigt} />}
       {sub === "automatik" && <Automatik data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
-      {sub === "mahnwesen" && <Mahnwesen data={data} updateData={updateData} canEdit={canPay} blobs={blobs} sendeMail={sendeMail} userName={userName} />}
+      {sub === "mahnwesen" && <Mahnwesen data={data} updateData={updateData} canEdit={canPay} blobs={blobs} sendeMail={sendeMail} userName={userName} session={session} />}
       {sub === "datev" && <DatevOnline data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
       {sub === "gestaltung" && <Designer data={data} updateData={updateData} blobs={blobs} canEdit={canPay} />}
       {sub === "abgleich" && <Abgleich data={data} updateData={updateData} canPay={canPay} userName={userName} session={session} />}
@@ -251,7 +252,7 @@ function neuerBeleg(art, data) {
     firma: data.company || {}, createdAt: Date.now(), updatedAt: Date.now() };
 }
 
-function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, sendeMail, gehe, auftrag, onAuftragErledigt }) {
+function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, sendeMail, session, gehe, auftrag, onAuftragErledigt }) {
   const docs = data.documents || [];
   const [editId, setEditId] = useState(null);
   const [filter, setFilter] = useState("alle");
@@ -279,7 +280,7 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
     onAuftragErledigt?.();
   }, [auftrag]); // eslint-disable-line react-hooks/exhaustive-deps
   const editing = docs.find((d) => d.id === editId);
-  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} onDelete={() => { const id = editing.id; offenRef.current = null; setEditId(null); loeschen([id]); }} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} sendeMail={sendeMail} gehe={gehe} />;
+  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} onDelete={() => { const id = editing.id; offenRef.current = null; setEditId(null); loeschen([id]); }} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} sendeMail={sendeMail} session={session} updateData={updateData} gehe={gehe} />;
   const create = (art) => { const d = neuerBeleg(art, data); saveDoc(d); setEditId(d.id); };
   const shown = docs.filter((d) => !d.deleted).filter((d) => (filter === "test" ? d.test : !d.test)).filter((d) => filter === "alle" || filter === "test" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
     .sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || (b.createdAt || 0) - (a.createdAt || 0));
@@ -374,7 +375,7 @@ function PlatzhalterFeld({ label, value, onChange, disabled, ctx }) {
   );
 }
 
-function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, blobs, pruefeKosit, sendeMail, gehe }) {
+function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, blobs, pruefeKosit, sendeMail, session, updateData, gehe }) {
   const [loeschFrage, setLoeschFrage] = useState(false);
   const [kosit, setKosit] = useState(null);
   const [d, setD] = useState(doc);
@@ -441,10 +442,8 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
   }
   // Test-E-Mail: genau die E-Mail, die der Kunde bekäme (Vorlage + PDF), aber nur an die eigene
   // Adresse. Ändert keinen Status und verbraucht keine Nummer.
-  async function testMailSenden() {
-    const an = eigeneAdresse(data);
-    if (!an) return toastError(KEINE_EIGENE_ADRESSE);
-    for (const t of [work.texte?.vor, work.texte?.nach]) { const v = validateTemplate(t || ""); if (!v.ok) return toastError("Platzhalter-Fehler: " + v.errors[0].message); }
+  async function testMailSenden(an) {
+    for (const t of [work.texte?.vor, work.texte?.nach]) { const v = validateTemplate(t || ""); if (!v.ok) throw new Error("Platzhalter-Fehler: " + v.errors[0].message); }
     setBusy(true);
     try {
       const mitXml = !!zCheck?.ok;
@@ -452,10 +451,9 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
       const v = vorlageFuerBeleg(data, d.art);
       const mctx = { ...ctx, doc: locked ? d : { ...work, nummer: work.nummer || "ENTWURF" } };
       const kunde = d.kunde?.eRechnungEmail || d.kunde?.email || "";
-      await sendeMail({ to: an, replyTo: data.company?.email, subject: testBetreff(renderTemplate(v.betreff, mctx)), text: testText(renderTemplate(v.text, mctx), kunde),
+      return await sendeMail({ to: an, replyTo: data.company?.email, subject: testBetreff(renderTemplate(v.betreff, mctx)), text: testText(renderTemplate(v.text, mctx), kunde),
         attachments: [{ filename: (mitXml ? "ZUGFeRD " : "") + pdfDateiname(d), bytes }], art: "test" });
-      toast(`Test-E-Mail an ${an} gesendet`);
-    } catch (e) { toastError(e?.message || String(e)); } finally { setBusy(false); }
+    } finally { setBusy(false); }
   }
   async function offiziellPruefen() {
     setBusy(true); setKosit(null);
@@ -484,7 +482,7 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
         {isTauri() && (zCheck?.ok
           ? <button className="btn small" disabled={busy} onClick={() => pdfErzeugen(true)} title="PDF mit eingebetteter E-Rechnung (ZUGFeRD / Factur-X)">E-Rechnung (PDF)</button>
           : <button className="btn ghost small" disabled={busy} onClick={() => pdfErzeugen(false)} title={zCheck && !zCheck.ok ? "Keine E-Rechnung möglich, siehe Hinweise unten" : undefined}>{locked ? "PDF" : "PDF-Entwurf"}</button>)}
-        {isTauri() && sendeMail && <button className="btn ghost small" disabled={busy} onClick={testMailSenden} title="Schickt dir die E-Mail mit PDF, so wie der Kunde sie bekäme. Nur an deine eigene Adresse.">Test-E-Mail an mich</button>}
+        {isTauri() && sendeMail && <TestMailKnopf data={data} updateData={updateData} session={session} onSenden={testMailSenden} disabled={busy} label="Test-E-Mail" title="Schickt die E-Mail mit PDF, so wie der Kunde sie bekäme, an eine Test-Adresse deiner Wahl." />}
         {locked && d.art === "angebot" && d.status !== "angenommen" && <button className="btn ghost small" onClick={() => statusSetzen("angenommen")}>Angenommen</button>}
         {locked && d.art === "angebot" && d.status === "festgeschrieben" && <button className="btn ghost small" onClick={() => statusSetzen("abgelehnt")}>Abgelehnt</button>}
         {locked && d.art === "angebot" && <button className="btn small" onClick={() => convert("rechnung")}>In Rechnung umwandeln</button>}

@@ -217,8 +217,8 @@ ok(!roh.includes("richtig") && !roh.includes("Hafenstr"), "auf der Platte versch
 r = await fetch(T, { headers: H }); let s = await r.json();
 ok(s.aktiv && s.regeln === 3 && s.postfach?.email === konto.email && !JSON.stringify(s).includes("richtig"), "Status zeigt Postfach ohne Passwort");
 r = await fetch(`${T}/paket`, { method: "PUT", headers: H, body: JSON.stringify({ zustimmung: true, paket: { firma, regeln, mailKonto: { ...konto, passwort: "" } } }) });
-r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlageId: "v-rechnung", an: "fremd@example.com" }) });
-ok(r.status === 400, "Test-E-Mail an fremde Adresse wird abgelehnt");
+r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlageId: "v-rechnung", an: "keine-adresse" }) });
+ok(r.status === 400, "Test-E-Mail an ungültige Adresse wird abgelehnt");
 const n0 = smtpPost.length;
 r = await fetch(`${T}/test-mail`, { method: "POST", headers: H, body: JSON.stringify({ vorlage: { betreff: "Rechnung {DocumentNumber} für {CustomerName}", text: "Hallo {CustomerFirstName}", anhang: "beleg" } }) });
 s = await r.json();
