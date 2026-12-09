@@ -92,7 +92,7 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
     setBusy(doc.id);
     try {
       const anhaenge = await mahnAnhaenge(doc, m);
-      const r = await sendeMail({ to: an, replyTo: data.company?.email, subject: betreff, text, attachments: anhaenge, art: "mahnung" });
+      const r = await sendeMail({ to: an, replyTo: data.company?.email, subject: betreff, text, attachments: anhaenge, art: "mahnung", doc });
       const neu = (doc.mahnungen || []).map((x) => (x.id === m.id ? { ...x, versand: { am: r.at, an, art: "email", id: r.id }, updatedAt: Date.now() } : x));
       saveDoc(aendern(doc, { mahnungen: neu }));
       toast(`${m.name} an ${an} gesendet`);

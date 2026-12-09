@@ -7,7 +7,9 @@ import { formatEur } from "../lib/money.js";
 import { toast, toastError } from "../lib/toast.js";
 import { ARTEN, aendern } from "../lib/kreislauf/documents.js";
 import { ZAHLSTATUS_TEXT, VERSANDSTATUS_TEXT, zahlartText, kundeAusBestellung, rechnungAusBestellung } from "../lib/kreislauf/shopifyBeleg.js";
-import { bestellungenLaden, bestellungLaden } from "../lib/kreislauf/automatik.js";
+import { bestellungenLaden, bestellungLaden, testbetriebAn, alleVorlagen } from "../lib/kreislauf/automatik.js";
+import { bestellungErklaeren } from "../lib/kreislauf/regeln.js";
+import { layoutTexte } from "../lib/kreislauf/pdfModel.js";
 import { belegPdfHolen } from "../lib/kreislauf/belegDatei.js";
 
 const de = (iso) => (iso ? new Date(iso).toLocaleDateString("de-DE") : "—");
@@ -49,8 +51,7 @@ export default function Bestellungen({ session, data, updateData, blobs, kreisla
     if (!session) return;
     setBusy(true); setErr("");
     try {
-      const q = [filter, suche.trim()].filter(Boolean).join(" ");
-      const r = await bestellungenLaden(session, { nach: mehr ? weiter : "", suche: q });
+      const r = await bestellungenLaden(session, { nach: mehr ? weiter : "", suche: suche.trim(), filter });
       setListe((l) => (mehr ? [...l, ...r.bestellungen] : r.bestellungen));
       setHubBelege((b) => ({ ...(mehr ? b : {}), ...(r.belege || {}) }));
       setWeiter(r.weiter || null);
@@ -162,13 +163,24 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
     finally { setBusy(""); }
   }
 
+  // Was die Regeln mit dieser Bestellung machen (Layout, Sprache, Rechnung, Versand) – ohne etwas zu tun.
+  const erkl = useMemo(() => {
+    if (!x?.bestellung) return null;
+    const { kunde } = kundeAusBestellung(x.bestellung, (data.customers || []).filter((k) => !k.deleted));
+    return bestellungErklaeren(data.automatikRegeln || [], { bestellung: x.bestellung, kunde, jetzt: new Date() }, { testbetrieb: testbetriebAn(data.company), vorlagen: alleVorlagen(data), layouts: (data.layouts || []).filter((l) => !l.deleted) });
+  }, [x, data]);
+
   // Rechnungsentwurf aus der Bestellung (wird nicht versendet; festschreiben und versenden wie jede Rechnung).
+  // Layout und Sprache wie von den Regeln festgelegt (wie bei Billbee).
   function entwurf() {
     const b = x.bestellung;
     const { kunde, neu } = kundeAusBestellung(b, (data.customers || []).filter((k) => !k.deleted));
-    const r = rechnungAusBestellung(b, { firma: data.company || {}, kunde, zahlungszielTage: Number(kunde.zahlungszielTage ?? data.company?.zahlungszielTage) || 0 });
+    const lay = (data.layouts || []).find((l) => l.id === erkl?.layoutId);
+    const t = lay ? layoutTexte(lay, "rechnung", (erkl.sprache || b.sprache) === "en" ? "en" : "de") : null;
+    const r = rechnungAusBestellung(b, { firma: data.company || {}, kunde, zahlungszielTage: Number(kunde.zahlungszielTage ?? data.company?.zahlungszielTage) || 0,
+      layoutId: erkl?.layoutId || "", sprache: erkl?.sprache || "", texte: t && (t.vor != null || t.nach != null) ? t : null });
     // Im Testbetrieb wird auch der Entwurf von Hand eine Testrechnung (gleiche ID wie die der Automatik, also keine Doppelten).
-    if (data.company?.testbetrieb) r.doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
+    if (testbetriebAn(data.company)) r.doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
     updateData((d) => ({
       ...d,
       customers: neu && !(d.customers || []).some((k) => k.id === kunde.id) ? [...(d.customers || []), kunde] : d.customers,
@@ -206,7 +218,7 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
             <div className="toolbar" style={{ marginTop: 0 }}>
               <h2 style={{ margin: 0 }}>Rechnungen zu dieser Bestellung</h2>
               <div className="spacer" />
-              {!belege.some((d) => d.art === "rechnung" && !!d.test === !!data.company?.testbetrieb) && !(data.company?.testbetrieb ? hub?.test : hub?.rechnung) && <button className="btn ghost small" onClick={entwurf}>{data.company?.testbetrieb ? "Testrechnung erstellen" : "Rechnungsentwurf erstellen"}</button>}
+              {!belege.some((d) => d.art === "rechnung" && !!d.test === !!testbetriebAn(data.company)) && !(testbetriebAn(data.company) ? hub?.test : hub?.rechnung) && <button className="btn ghost small" onClick={entwurf}>{testbetriebAn(data.company) ? "Testrechnung erstellen" : "Rechnungsentwurf erstellen"}</button>}
             </div>
             {!belege.length && !fehltInApp.length && <p className="note">Noch keine Rechnung. Mit der Automatik entsteht sie bei jeder neuen Bestellung von selbst (im Testbetrieb als Testrechnung).</p>}
             {belege.map((d) => (
@@ -222,6 +234,20 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
               </div>
             ))}
             {fehltInApp.map((h) => <p key={h.nummer} className="note">{h.nummer} hat die Automatik erstellt, sie wird beim nächsten Abgleich in die App übernommen.</p>)}
+          </div>
+        )}
+
+        {kreislaufOn && erkl && (
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Was die Regeln hier tun</h2>
+            <p style={{ margin: "4px 0" }}>{erkl.text}</p>
+            <p className="note" style={{ margin: "4px 0" }}>Layout: <b>{erkl.layout || "Standard-Layout"}</b>{erkl.sprache === "en" ? " · Sprache: Englisch" : ""}</p>
+            {erkl.zeilen.filter((z) => z.greift).map((z, i) => <div key={i} className="note" style={{ margin: "2px 0" }}>✓ <b>{z.regel}</b> ({z.wann}): {z.schritte.join(", dann ")}</div>)}
+            {erkl.zeilen.some((z) => !z.greift) && <details style={{ marginTop: 6 }}><summary className="note">Regeln, die nicht greifen ({erkl.zeilen.filter((z) => !z.greift).length})</summary>
+              {erkl.zeilen.filter((z) => !z.greift).map((z, i) => <div key={i} className="note" style={{ margin: "2px 0" }}>– {z.regel}: {z.warum} trifft nicht zu</div>)}</details>}
+            {x.protokoll?.length > 0 && <details style={{ marginTop: 6 }}><summary className="note">Was die Automatik getan hat ({x.protokoll.length})</summary>
+              {x.protokoll.map((p, i) => <div key={i} className="note" style={{ margin: "2px 0" }}>{deZeit(p.at)} · {p.regelName ? `${p.regelName}: ` : ""}{p.text}</div>)}</details>}
+            {!x.protokoll?.length && <p className="note" style={{ margin: "6px 0 0" }}>Die Automatik hat zu dieser Bestellung noch nichts protokolliert. Läuft sie auf dem Server? Siehe Hinweis oben bzw. unter Automatik.</p>}
           </div>
         )}
 

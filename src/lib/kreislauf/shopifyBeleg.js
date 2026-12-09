@@ -31,7 +31,7 @@ export const ORDER_INVOICE_FIELDS = `
   billingAddress { ${ADR} } shippingAddress { ${ADR} }
   customer { id email firstName lastName displayName numberOfOrders amountSpent { amount } }
   lineItems(first: 250) { edges { node {
-    id title variantTitle sku quantity requiresShipping taxable
+    id title variantTitle sku vendor quantity requiresShipping taxable customAttributes { key value }
     originalUnitPriceSet { ${MONEY} } originalTotalSet { ${MONEY} }
     discountAllocations { allocatedAmountSet { ${MONEY} } }
     taxLines { rate priceSet { ${MONEY} } }
@@ -84,6 +84,8 @@ export function bestellungAusShopify(node, { shop = "" } = {}) {
     id: gid(li.id),
     titel: [li.title, li.variantTitle && li.variantTitle !== "Default Title" ? li.variantTitle : ""].filter(Boolean).join(" – "),
     sku: li.sku || "",
+    // Weitere Merkmale (Hersteller, Eigenschaften wie „… Tickets“) für Regeln „Artikel enthält …“.
+    merkmale: [li.vendor, ...(li.customAttributes || []).map((a) => a.value)].filter(Boolean),
     menge: Number(li.quantity) || 0,
     summeCent: cent(li.originalTotalSet) - summe(li.discountAllocations || [], (d) => cent(d.allocatedAmountSet)),
     rabattCent: summe(li.discountAllocations || [], (d) => cent(d.allocatedAmountSet)),
@@ -110,9 +112,10 @@ export function bestellungAusShopify(node, { shop = "" } = {}) {
     erstelltAm: node.processedAt || node.createdAt || null,
     bezahltAm: tx.map((t) => t.processedAt).filter(Boolean).sort().pop() || null,
     storniertAm: node.cancelledAt || null,
+    geschlossenAm: node.closedAt || null,
     zahlstatus: String(node.displayFinancialStatus || "").toLowerCase(),     // paid, pending, refunded, partially_refunded …
     versandstatus: String(node.displayFulfillmentStatus || "").toLowerCase(), // fulfilled, unfulfilled …
-    zahlarten: node.paymentGatewayNames || [],
+    zahlarten: zahlartenAus(node),
     waehrung: node.currencyCode || node.totalPriceSet?.shopMoney?.currencyCode || "EUR",
     preiseBrutto: node.taxesIncluded !== false,
     summeCent: cent(node.totalPriceSet),
@@ -151,7 +154,31 @@ export const ORDER_LIST_FIELDS = `
   shippingAddress { company firstName lastName city countryCodeV2 }
   customer { displayName email }
   lineItems(first: 3) { edges { node { title quantity } } }
+  transactions(first: 20) { status gateway }
 `;
+
+/** Zahlarten aus den Transaktionen ohne Fehlversuche (FAILURE/ERROR). Nur ohne Transaktionen
+ *  die Zahlarten, die Shopify an der Bestellung führt (dort stehen auch fehlgeschlagene). */
+export function zahlartenAus(node = {}) {
+  const tx = (node.transactions || []).filter((t) => t.gateway); // ohne gateway-Feld abgefragt = keine Aussage
+  if (!tx.length) return node.paymentGatewayNames || [];
+  return [...new Set(tx.filter((t) => !["FAILURE", "ERROR"].includes(String(t.status || "").toUpperCase())).map((t) => t.gateway).filter(Boolean))];
+}
+
+/** Shopify-Suche aus der Eingabe: Bestellnummer (mit/ohne #) → name:#…, E-Mail → email:…, sonst Freitext. */
+export function shopifySuche(text = "") {
+  const t = String(text).trim();
+  if (/^#?\d+$/.test(t)) return { query: `name:#${t.replace(/^#/, "")}`, frei: false };
+  if (/^[^\s@"]+@[^\s@"]+$/.test(t)) return { query: `email:${t}`, frei: false };
+  return { query: t.replace(/"/g, ""), frei: !!t };
+}
+
+/** Freitext-Treffer von Shopify nachfiltern: Text muss in Nummer, Kunde, E-Mail oder Firma stehen. */
+export function passtZurSuche(k, text = "") {
+  const w = String(text).trim().toLowerCase().replace(/^#/, "");
+  if (!w) return true;
+  return [k.nummer, k.kunde, k.email, k.name, k.firma].some((x) => String(x || "").toLowerCase().includes(w));
+}
 
 /** Kurzfassung einer Bestellung für die Liste. */
 export function bestellungKurz(node, { shop = "" } = {}) {
@@ -164,10 +191,11 @@ export function bestellungKurz(node, { shop = "" } = {}) {
     storniertAm: node.cancelledAt || null,
     zahlstatus: String(node.displayFinancialStatus || "").toLowerCase(),
     versandstatus: String(node.displayFulfillmentStatus || "").toLowerCase(),
-    zahlarten: node.paymentGatewayNames || [],
+    zahlarten: zahlartenAus(node),
     waehrung: node.currencyCode || node.totalPriceSet?.shopMoney?.currencyCode || "EUR",
     summeCent: cent(node.totalPriceSet), offenCent: cent(node.totalOutstandingSet), erstattetCent: cent(node.totalRefundedSet),
     kunde: a.company || name || node.customer?.displayName || "",
+    name: [name, node.customer?.displayName].filter(Boolean).join(" "), firma: a.company || "",
     email: node.email || node.customer?.email || "",
     ort: [a.city, a.countryCodeV2 && a.countryCodeV2 !== "DE" ? a.countryCodeV2 : ""].filter(Boolean).join(", "),
     artikel: Number(node.subtotalLineItemsQuantity) || 0,

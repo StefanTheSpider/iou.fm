@@ -183,7 +183,7 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   ok(e?.test?.nummer === "TESTRECHNUNG-2026-00001" && serienT[0] === "test", "neue Bestellung → Testrechnung TESTRECHNUNG-2026-00001 aus dem Zähler „test“: " + e?.test?.nummer);
   ok(!e?.rechnung, "Testrechnung belegt nicht den Platz der echten Rechnung");
   ok(mT.length === 0 && metaT.length === 0, "Testrechnung: keine E-Mail an Kunden, nichts an Shopify, keine „Rechnung erstellt“-Folgeregel");
-  ok(stT.protokoll.some((p) => p.ergebnis === "uebersprungen" && /Testrechnung, wird nicht versendet/.test(p.text)), "Protokoll zeigt den übersprungenen Versand");
+  ok(stT.protokoll.some((p) => p.ergebnis === "uebersprungen" && /Test- oder Entwurfsbeleg, wird nicht versendet/.test(p.text)), "Protokoll zeigt den übersprungenen Versand");
   const eb = stT.eingang.find((x) => x.art === "beleg");
   ok(eb?.doc?.test === true && eb.doc.titel === "Testrechnung" && eb.pdf, "Testbeleg mit PDF liegt zum Übernehmen bereit, als Testrechnung markiert");
   // Danach echte Rechnung für dieselbe Bestellung: klappt weiterhin im echten Kreis.
@@ -206,6 +206,51 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   ok(mB.length === 0, "Testbetrieb: keine E-Mail an den Kunden");
   const eb = stB.eingang.find((x) => x.art === "beleg");
   ok(eb?.doc?.test && eb.doc.titel === "Testrechnung", "Testbetrieb: Beleg heißt „Testrechnung“");
+}
+
+// --- Billbee-Regeln im Testbetrieb: Sprache und Layout landen auf der Testrechnung --------
+{
+  const { billbeeRegelnAnlegen } = await import("../../src/lib/kreislauf/billbeeRegeln.js");
+  const layouts = [{ id: "L-reise", name: "Reise – Vorkasse (§25 UStG)", art: "rechnung" }, { id: "L-tickets", name: "Tickets – Vorkasse (7 Tage)", art: "rechnung" }];
+  const vorlagen = [{ id: "v-re", name: "Rechnung per E-Mail", betreff: "Rechnung", text: "x", anhang: "beleg" }];
+  const bb = billbeeRegelnAnlegen({ vorlagen, layouts, neueId: (() => { let i = 0; return () => `id-${++i}-xxxxxxxx`; })() });
+  const stC = { v: 1, aktiv: true, paket: { firma, vorlagen: [...vorlagen, ...bb.vorlagen], layouts, kunden: [], mailKonto: konto, numberSeries: [], testbetrieb: true, regeln: bb.regeln },
+    protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {} };
+  const mC = []; let zC = 0;
+  const dC = { ...deps, naechsteNummer: async () => ++zC, sendeMail: async (k, n) => { mC.push(n); return { weg: "smtp" }; } };
+  const b0 = beispielBestellung();
+  const bc = { ...b0, id: "9001", nummer: "9001", zahlarten: ["Vorkasse"], positionen: b0.positionen.map((p) => ({ ...p, titel: "Reise Hamburg" })), lieferadresse: { ...(b0.lieferadresse || b0.rechnungsadresse), land: "NL" } };
+  for (const ev of neueEreignisse(stC, bc)) await verarbeite(stC, ev, bc, dC);
+  const doc = stC.eingang.find((x) => x.art === "beleg")?.doc;
+  ok(stC.belege[bc.id]?.test && !stC.belege[bc.id]?.rechnung, "Billbee-Regeln im Testbetrieb: Testrechnung, keine echte Rechnung");
+  ok(doc?.layoutId === "L-reise", "Billbee „Layout Vorkasse Reise“ landet auf der Rechnung: " + doc?.layoutId);
+  ok(doc?.sprache === "en", "Billbee „Kundensprache Englisch“ (Lieferland NL) macht die Rechnung englisch");
+  ok(mC.length === 0, "Billbee-Regeln im Testbetrieb: keine E-Mail");
+  ok(!(stC.markierungen[bc.id] || []).includes("Tickets"), "kein Tag „Tickets“ ohne Ticket-Artikel");
+  // Ohne Testbetrieb: Mail ohne Rechnung kennt trotzdem die Bestellnummer
+  stC.paket.testbetrieb = false;
+  const bez = stC.paket.regeln.find((r) => r.billbeeId === 126454);
+  await verarbeite(stC, { typ: "manuell" }, bc, dC, { nurRegelId: bez.id });
+  ok(mC.length === 1 && /9001/.test(mC[0].text) && mC[0].betreff === "Zahlung eingegangen", "„Bestellung wurde bezahlt“: Mail ohne Rechnung nennt die Bestellnummer");
+  const ev2 = neueEreignisse(stC, { ...bc, geschlossenAm: "2026-12-01T00:00:00Z" });
+  ok(ev2.some((e) => e.typ === "bestellung.abgeschlossen"), "abgeschlossene Bestellung löst „Bestellung abgeschlossen“ aus");
+}
+
+// --- Schutz (nicht abschaltbar): Test-/Entwurfsbelege gehen nie raus, auch ohne Testbetrieb ------
+{
+  const regelS = { id: "s1", name: "Test und dann versenden", aktiv: true, ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [] },
+    schritte: [{ typ: "beleg.erstellen", art: "rechnung", test: true }, { typ: "mail.kunde", vorlageId: "v-rechnung" }, { typ: "mail.adresse", vorlageId: "v-buchhaltung", an: "belege@datev.example" }, { typ: "webhook", url: "https://hook.example/x" }, { typ: "shopify.anhaengen" }, { typ: "mahnung" }] };
+  const stS = { v: 1, aktiv: true, paket: { firma, vorlagen: [], kunden: [], mailKonto: konto, numberSeries: [], testbetrieb: false, regeln: [regelS] },
+    protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {} };
+  const mS = []; let rufe = 0;
+  const dS = { ...deps, sendeMail: async (k, n) => { mS.push(n); return { weg: "smtp" }; } };
+  const altFetch = globalThis.fetch; globalThis.fetch = async () => { rufe++; return { ok: true, json: async () => ({}) }; };
+  const bs = { ...beispielBestellung(), id: "7001", nummer: "7001" };
+  for (const ev of neueEreignisse(stS, bs)) await verarbeite(stS, ev, bs, dS);
+  globalThis.fetch = altFetch;
+  ok(stS.belege[bs.id]?.test && mS.length === 0 && rufe === 0, "Schutz ohne Testbetrieb: Testrechnung, aber keine Kundenmail, keine DATEV-Mail, kein Webhook, nichts an Shopify");
+  ok(stS.protokoll.filter((p) => /Schutz/.test(p.text)).length === 5, "Schutz: alle 5 Versand-Schritte als gesperrt protokolliert");
+  ok(stS.protokoll.some((p) => p.objekt === "Bestellung 7001" && /greift: Test und dann versenden/.test(p.text)), "Protokoll erklärt je Bestellung, welche Regel gegriffen hat");
 }
 
 // --- HTTP: Freigabe, Status, Test-E-Mail, Webhook ---------------------------------

@@ -210,3 +210,6 @@ export function stornieren(doc, { datum, now = Date.now() } = {}) {
 
 /** Testrechnung (eigener Nummernkreis, wird nie versendet, zählt nirgends mit). */
 export const istTestbeleg = (d) => !!d?.test;
+// Schutz (nicht abschaltbar): Test- und Entwurfsbelege gehen nie an Kunden, Shopify, Webhooks oder DATEV.
+export const belegGesperrt = (d) => !!d && (!!d.test || d.status === "entwurf" || /^TEST/i.test(String(d.nummer || "")) || /test|entwurf/i.test(String(d.titel || "")));
+export const dateiGesperrt = (name) => /(^|[^a-zäöü])(test|entwurf)/i.test(String(name || ""));

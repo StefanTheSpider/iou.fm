@@ -266,7 +266,7 @@
   <ol>
   <li>Ich möchte, dass jede Shopify-Bestellung automatisch eine Rechnung per E-Mail bekommt → öffne <strong>Angebote &amp; Rechnungen → Automatik</strong>. Lies den Kasten <strong>Bevor du einschaltest</strong>, setze den Haken und klicke <strong>Automatik einschalten</strong>. Ab dann arbeitet iou.fm auch, wenn die App geschlossen ist.</li>
   <li>Unter <strong>Fertige Abläufe zum Einschalten</strong> wählst du einen Ablauf, z. B. <strong>Shopify-Bestellung: Rechnung sofort mailen</strong> oder <strong>… erst nach Zahlung</strong>, und klickst <strong>Übernehmen und anpassen</strong>. Speichere ihn und setze in <strong>Meine Regeln</strong> den Haken davor. Erst dann läuft die Regel.</li>
-  <li>Jede Regel liest sich wie ein Satz: <strong>Wann</strong> (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, neuer Kunde, Rechnung X Tage überfällig, täglich um 8 Uhr), <strong>Nur wenn</strong> (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags, Stückzahl, Versandkosten, teilweise bezahlt, Anzahl Bestellungen oder Umsatz des Kunden) und <strong>Dann</strong> (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Mahnung senden, Rechnungsnummer in Shopify speichern, andere Adresse benachrichtigen, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.</li>
+  <li>Jede Regel liest sich wie ein Satz: <strong>Wann</strong> (z. B. neue Bestellung, Bestellung bezahlt, Bestellung abgeschlossen, Geld erstattet, neuer Kunde, Rechnung X Tage überfällig, täglich um 8 Uhr), <strong>Nur wenn</strong> (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags, Stückzahl, Versandkosten, teilweise bezahlt, Anzahl Bestellungen oder Umsatz des Kunden) und <strong>Dann</strong> (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Mahnung senden, Rechnungsnummer in Shopify speichern, andere Adresse benachrichtigen, Tag setzen, Rechnungslayout oder Sprache für die Bestellung festlegen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.</li>
   <li><strong>Probelauf</strong>: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt. Bei Regeln für überfällige Rechnungen prüft der Probelauf deine offenen Rechnungen.</li>
   <li><strong>Verschiedene Rechnungen für verschiedene Fälle</strong>: Im Schritt <strong>Beleg erstellen</strong> wählst du je Regel das Layout (z. B. „Reise noch nicht bezahlt“), die Sprache (Deutsch oder Englisch), das Zahlungsziel, den Nummernkreis und bei Bedarf die Steuer-Sonderregel (Reiseleistung § 25 oder Differenzbesteuerung § 25a; dann steht auf der Rechnung keine Umsatzsteuer, sondern der Pflichthinweis). Eine Regel „Vorkasse-Reisen“ kann so ein anderes Layout und andere Nummern bekommen als „Tickets bezahlt“.</li>
   <li><strong>Reihenfolge</strong>: Die Regeln laufen von oben nach unten. Mit den Pfeilen in <strong>Meine Regeln</strong> änderst du die Reihenfolge. Hakst du in einer Regel <strong>danach keine weiteren Regeln ausführen</strong> an, laufen die Regeln darunter für dasselbe Ereignis nicht mehr, sobald diese greift. Unter <strong>Bemerkung</strong> notierst du, wofür die Regel da ist.</li>
@@ -558,6 +558,7 @@
   <p><strong>Ich möchte die Rechnung noch einmal drucken →</strong> in der Bestellung unter „Rechnungen zu dieser Bestellung" auf <strong>„PDF drucken"</strong> klicken. Die PDF landet im Ordner „Downloads". Bei festgeschriebenen Rechnungen ist es immer genau dieselbe Datei wie beim ersten Mal.</p>
   <p><strong>Zu einer Bestellung gibt es noch keine Rechnung →</strong> auf <strong>„Rechnungsentwurf erstellen"</strong> klicken. Der Entwurf öffnet sich, du prüfst ihn und schreibst ihn fest. Er wird nicht von selbst versendet.</p>
   <h3>Testbetrieb: für jede Bestellung eine Testrechnung</h3>
+  <p>Der Testbetrieb ist von Anfang an <strong>eingeschaltet</strong> und bleibt es, bis du ihn ausdrücklich beendest.</p>
   <p><strong>Ich möchte erst testen, bevor echte Rechnungen rausgehen → so geht's:</strong></p>
   <ol>
     <li><strong>Einstellungen → Automatik (Regeln)</strong> öffnen. Falls die Automatik noch aus ist, die Zustimmung anhaken.</li>
@@ -567,6 +568,26 @@
     <li>Du findest die Testrechnungen in der Bestellung und unter <strong>Rechnungen &amp; Angebote</strong> im Filter <strong>„Testrechnungen"</strong>.</li>
   </ol>
   <p class="note"><strong>Test beenden:</strong> im Kasten Testbetrieb auf „Testbetrieb beenden" klicken. Ab dann entstehen echte Rechnungen, und deine Regeln versenden wieder.</p>
+
+  <h3>Ich möchte meine Regeln aus Billbee übernehmen</h3>
+  <p>Das passiert von selbst: Sind deine Layouts und Mailvorlagen aus Billbee importiert, legt iou.fm beim Start deine Billbee-Regeln einmal an, mit demselben An/Aus-Stand wie in Billbee und mit deinen Mailvorlagen und Layouts verknüpft. Dazu kommen zwei Regeln, die bezahlten Bestellungen das Layout für bezahlte Rechnungen geben (Tickets oder Reise). Fehlt eine Regel einmal, kannst du sie unter <strong>Automatik → Fertige Abläufe</strong> mit <strong>„Billbee-Regeln übernehmen"</strong> nachholen.</p>
+  <ol>
+    <li>Fehlende Mailvorlagen legt iou.fm mit den Texten aus Billbee an. Wo ein Link nicht übernommen werden konnte, steht <strong>„[LINK AUS BILLBEE EINFÜGEN]"</strong>. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter <strong>E-Mail-Vorlagen</strong>, setze den Link ein und speichere.</li>
+    <li>Siehst du oben den Hinweis <strong>„Deine Regeln laufen noch nicht"</strong>, klicke <strong>„Zustimmen und Automatik starten"</strong>. Erst dann laufen die Regeln auf dem iou.fm-Server, auch wenn die App zu ist.</li>
+  </ol>
+  <p class="note"><strong>Gut zu wissen:</strong> Regeln wie „Rechnungslayout festlegen" oder „Sprache festlegen" laufen vor den Regeln, die Rechnungen erstellen. So bekommt die Rechnung gleich das richtige Layout und die richtige Sprache. Das gilt auch, wenn du in der Bestellung von Hand auf „Testrechnung erstellen" bzw. „Rechnungsentwurf erstellen" klickst.</p>
+
+  <h3>Ich möchte sehen, was die Regeln mit einer Bestellung machen</h3>
+  <p>Öffne unter <strong>Bestellungen</strong> eine Bestellung. Der Kasten <strong>„Was die Regeln hier tun"</strong> zeigt:</p>
+  <ul>
+    <li>ob und wann eine Rechnung entsteht und ob sie per E-Mail an den Kunden geht (im Testbetrieb: gesperrt),</li>
+    <li>welches Layout und welche Sprache die Rechnung bekommt,</li>
+    <li>welche Regeln greifen und, aufgeklappt, warum die anderen nicht greifen,</li>
+    <li>was die Automatik zu dieser Bestellung schon getan hat.</li>
+  </ul>
+
+  <h3>Schutz: Test und Entwürfe gehen nie raus</h3>
+  <p>Diese Regel steht ganz oben in der Automatik und lässt sich nicht ausschalten: Testrechnungen, Entwürfe und alles mit „Test" oder „Entwurf" im Titel oder einer Nummer mit TEST gehen <strong>nie</strong> an Kunden. Keine E-Mail, keine Mahnung, nichts an Shopify, Webhooks oder DATEV, auch nicht, wenn du von Hand versendest. Nur die <strong>Test-E-Mail</strong> an deine eigene Adresse ist erlaubt.</p>
 
   <h2 id="rueck">7 · Rückbuchungen & Stornos im Blick</h2>
   <p>Im Bereich <strong>Rückbuchungen</strong> siehst du offene Chargebacks aus deinem Shop mit Status und Frist, damit du rechtzeitig widersprechen kannst – inklusive Kennzahlen (offen / gewonnen / verloren / Gewinnquote) und Jahres-Verlauf. Im <strong>Stornos</strong> findest du den abgeglichenen Überblick. Beides wird nachts automatisch aktualisiert; „Jetzt abgleichen" stößt es sofort an. In <strong>Stornos</strong> und <strong>Erstattungen</strong> kannst du über das <strong>Suchfeld</strong> nach <strong>Bestellnummer oder Name</strong> suchen.</p>

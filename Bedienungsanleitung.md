@@ -195,7 +195,7 @@ Umsätze, die du zusätzlich per camt-Datei einliest, legt die App nicht doppelt
 **Rechnungen automatisch erstellen und senden (Bereich „Automatik")**
 1. Ich möchte, dass jede Shopify-Bestellung automatisch eine Rechnung per E-Mail bekommt → öffne **Angebote & Rechnungen → Automatik**. Lies den Kasten **Bevor du einschaltest**, setze den Haken und klicke **Automatik einschalten**. Ab dann arbeitet iou.fm auch, wenn die App geschlossen ist.
 2. Unter **Fertige Abläufe zum Einschalten** wählst du einen Ablauf, z. B. **Shopify-Bestellung: Rechnung sofort mailen** oder **… erst nach Zahlung**, und klickst **Übernehmen und anpassen**. Speichere ihn und setze in **Meine Regeln** den Haken davor. Erst dann läuft die Regel.
-3. Jede Regel liest sich wie ein Satz: **Wann** (z. B. neue Bestellung, Bestellung bezahlt, Geld erstattet, neuer Kunde, Rechnung X Tage überfällig, täglich um 8 Uhr), **Nur wenn** (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags, Stückzahl, Versandkosten, teilweise bezahlt, Anzahl Bestellungen oder Umsatz des Kunden) und **Dann** (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Mahnung senden, Rechnungsnummer in Shopify speichern, andere Adresse benachrichtigen, Tag setzen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.
+3. Jede Regel liest sich wie ein Satz: **Wann** (z. B. neue Bestellung, Bestellung bezahlt, Bestellung abgeschlossen, Geld erstattet, neuer Kunde, Rechnung X Tage überfällig, täglich um 8 Uhr), **Nur wenn** (z. B. Shop, Land, Firmen- oder Privatkunde, Betrag, Zahlart, Tags, Stückzahl, Versandkosten, teilweise bezahlt, Anzahl Bestellungen oder Umsatz des Kunden) und **Dann** (Rechnung erstellen, E-Mail an Kunden, E-Mail an eine Adresse, Mahnung senden, Rechnungsnummer in Shopify speichern, andere Adresse benachrichtigen, Tag setzen, Rechnungslayout oder Sprache für die Bestellung festlegen, ein paar Tage warten). Mehrere Schritte stehen einfach untereinander.
 4. **Probelauf**: zeigt für deine letzten 20 Shopify-Bestellungen, ob die Regel greifen würde und was sie täte, ohne etwas zu verschicken. Bei „nein" steht dabei, welche Bedingung nicht passt. Bei Regeln für überfällige Rechnungen prüft der Probelauf deine offenen Rechnungen.
 5. **Verschiedene Rechnungen für verschiedene Fälle**: Im Schritt **Beleg erstellen** wählst du je Regel das Layout (z. B. „Reise noch nicht bezahlt“), die Sprache (Deutsch oder Englisch), das Zahlungsziel, den Nummernkreis und bei Bedarf die Steuer-Sonderregel (Reiseleistung § 25 oder Differenzbesteuerung § 25a; dann steht auf der Rechnung keine Umsatzsteuer, sondern der Pflichthinweis). Eine Regel „Vorkasse-Reisen“ kann so ein anderes Layout und andere Nummern bekommen als „Tickets bezahlt“.
 6. **Reihenfolge**: Die Regeln laufen von oben nach unten. Mit den Pfeilen in **Meine Regeln** änderst du die Reihenfolge. Hakst du in einer Regel **danach keine weiteren Regeln ausführen** an, laufen die Regeln darunter für dasselbe Ereignis nicht mehr, sobald diese greift. Unter **Bemerkung** notierst du, wofür die Regel da ist.
@@ -540,6 +540,8 @@ Nur Lese-Rechte nötig; Zugangsdaten bleiben verschlüsselt auf dem Gerät.
 
 ### Testbetrieb: für jede Bestellung eine Testrechnung
 
+Der Testbetrieb ist von Anfang an **eingeschaltet** und bleibt es, bis du ihn ausdrücklich beendest.
+
 **Ich möchte erst testen, bevor echte Rechnungen rausgehen → so geht's:**
 
 1. **Einstellungen → Automatik (Regeln)** öffnen. Falls die Automatik noch aus ist, die Zustimmung anhaken.
@@ -549,6 +551,28 @@ Nur Lese-Rechte nötig; Zugangsdaten bleiben verschlüsselt auf dem Gerät.
 5. Du findest die Testrechnungen in der Bestellung und unter **Rechnungen & Angebote** im Filter **„Testrechnungen"**.
 
 **Ich möchte den Test beenden →** im Kasten Testbetrieb auf **„Testbetrieb beenden"** klicken. Ab dann entstehen echte Rechnungen, und deine Regeln versenden wieder.
+
+### Ich möchte meine Regeln aus Billbee übernehmen
+
+Das passiert von selbst: Sind deine Layouts und Mailvorlagen aus Billbee importiert, legt iou.fm beim Start deine Billbee-Regeln einmal an, mit demselben An/Aus-Stand wie in Billbee und mit deinen Mailvorlagen und Layouts verknüpft. Dazu kommen zwei Regeln, die bezahlten Bestellungen das Layout für bezahlte Rechnungen geben (Tickets oder Reise). Fehlt eine Regel einmal, kannst du sie unter **Automatik → Fertige Abläufe** mit **„Billbee-Regeln übernehmen"** nachholen.
+
+1. Fehlende Mailvorlagen legt iou.fm mit den Texten aus Billbee an. Wo ein Link nicht übernommen werden konnte, steht **„[LINK AUS BILLBEE EINFÜGEN]"**. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter **E-Mail-Vorlagen**, setze den Link ein und speichere.
+2. Siehst du oben den Hinweis **„Deine Regeln laufen noch nicht"**, klicke **„Zustimmen und Automatik starten"**. Erst dann laufen die Regeln auf dem iou.fm-Server, auch wenn die App zu ist.
+
+**Gut zu wissen:** Regeln wie **„Rechnungslayout festlegen"** oder **„Sprache festlegen"** laufen vor den Regeln, die Rechnungen erstellen. So bekommt die Rechnung gleich das richtige Layout und die richtige Sprache. Das gilt auch, wenn du in der Bestellung von Hand auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"** klickst.
+
+### Ich möchte sehen, was die Regeln mit einer Bestellung machen
+
+Öffne unter **Bestellungen** eine Bestellung. Der Kasten **„Was die Regeln hier tun"** zeigt:
+
+- ob und wann eine Rechnung entsteht und ob sie per E-Mail an den Kunden geht (im Testbetrieb: gesperrt),
+- welches Layout und welche Sprache die Rechnung bekommt,
+- welche Regeln greifen und, aufgeklappt, warum die anderen nicht greifen,
+- was die Automatik zu dieser Bestellung schon getan hat.
+
+### Schutz: Test und Entwürfe gehen nie raus
+
+Diese Regel steht ganz oben in der Automatik und lässt sich nicht ausschalten: Testrechnungen, Entwürfe und alles mit „Test" oder „Entwurf" im Titel oder einer Nummer mit TEST gehen **nie** an Kunden. Keine E-Mail, keine Mahnung, nichts an Shopify, Webhooks oder DATEV, auch nicht, wenn du von Hand versendest. Nur die **Test-E-Mail** an deine eigene Adresse ist erlaubt.
 
 ## 7 · Rückbuchungen & Stornos im Blick
 

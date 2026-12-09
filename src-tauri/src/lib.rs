@@ -268,7 +268,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
 
     // AUTO-UPDATE (Desktop): aktiv, da in tauri.conf "plugins.updater" konfiguriert ist.
-    #[cfg(desktop)]
+    // Im Mac-App-Store-Build (Feature "appstore") NICHT: dort kommen Updates nur über den App Store.
+    #[cfg(all(desktop, not(feature = "appstore")))]
     {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }

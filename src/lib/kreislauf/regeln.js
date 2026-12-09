@@ -24,6 +24,7 @@ export const AUSLOESER = {
   "bestellung.neu": { label: "Neue Shopify-Bestellung", satz: () => "eine neue Shopify-Bestellung eingeht", objekt: "bestellung" },
   "bestellung.bezahlt": { label: "Bestellung bezahlt", satz: () => "eine Shopify-Bestellung bezahlt ist", objekt: "bestellung" },
   "bestellung.versendet": { label: "Bestellung versendet", satz: () => "eine Shopify-Bestellung versendet wurde", objekt: "bestellung" },
+  "bestellung.abgeschlossen": { label: "Bestellung abgeschlossen", satz: () => "eine Shopify-Bestellung abgeschlossen (archiviert) wird", objekt: "bestellung" },
   "bestellung.storniert": { label: "Bestellung storniert", satz: () => "eine Shopify-Bestellung storniert wird", objekt: "bestellung" },
   "bestellung.erstattet": { label: "Geld erstattet", satz: () => "in Shopify Geld erstattet wird", objekt: "bestellung" },
   "rechnung.ueberfaellig": { label: "Rechnung überfällig", satz: (a) => `eine Rechnung ${a.tage || 1} Tag${(a.tage || 1) == 1 ? "" : "e"} überfällig ist`, objekt: "rechnung" },
@@ -89,7 +90,7 @@ export const BEDINGUNGEN = [
   B("teilbezahlt", "Bestellung ist nur teilweise bezahlt", "ja", (c) => b(c).zahlstatus === "partially_paid" || (b(c).offenCent > 0 && b(c).offenCent < b(c).summeCent && b(c).zahlstatus !== "pending")),
   B("hatZahldatum", "Bestellung hat ein Zahldatum", "ja", (c) => !!b(c).bezahltAm),
   B("physisch", "Bestellung enthält physische Artikel", "ja", (c) => (b(c).positionen || []).some((p) => !p.digital)),
-  B("artikel.text", "Ein Artikel (Titel oder SKU)", "liste", (c) => (b(c).positionen || []).flatMap((p) => [p.titel, p.sku])),
+  B("artikel.text", "Ein Artikel (Titel, SKU oder Eigenschaft)", "liste", (c) => (b(c).positionen || []).flatMap((p) => [p.titel, p.sku, ...(p.merkmale || [])])),
   B("nurDigital", "Bestellung enthält nur digitale Artikel", "ja", (c) => (b(c).positionen || []).length > 0 && b(c).positionen.every((p) => p.digital)),
   B("waehrung", "Währung", "auswahl", (c) => b(c).waehrung),
   // Adresse / Land
@@ -207,6 +208,8 @@ export const SCHRITTE = {
   "mail.adresse": { label: "E-Mail an Adresse", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an ${s.an || "?"} senden` },
   webhook: { label: "Andere Adresse benachrichtigen (Webhook)", satz: (s) => `Daten an ${s.url || "?"} melden` },
   "status.setzen": { label: "Status ändern", satz: (s) => `Status auf „${s.status}“ setzen` },
+  "layout.festlegen": { label: "Rechnungslayout festlegen", satz: (s, v, l) => `für spätere Rechnungen dieser Bestellung das Layout „${(l || []).find((x) => x.id === s.layoutId)?.name || "?"}“ verwenden` },
+  "sprache.festlegen": { label: "Sprache festlegen", satz: (s) => `Rechnungen und E-Mails zu dieser Bestellung auf ${s.sprache === "en" ? "Englisch" : "Deutsch"}` },
   "tag.hinzu": { label: "Tag setzen", satz: (s) => `Tag „${s.tag}“ setzen` },
   "tag.weg": { label: "Tag entfernen", satz: (s) => `Tag „${s.tag}“ entfernen` },
   warten: { label: "Warten", satz: (s) => `${s.tage || 0} Tag${s.tage == 1 ? "" : "e"} warten${s.nurWenn?.liste?.length ? `, dann nur weiter, wenn ${s.nurWenn.liste.map(bedingungSatz).join(s.nurWenn.modus === "eine" ? " oder " : " und ")}` : ""}` },
@@ -227,11 +230,11 @@ export function formatFuerKunde(kunde = {}, gewaehlt = "auto") {
 
 // --------------------------------------------------------- Satz, Prüfung, Plan ---
 /** Die ganze Regel als lesbarer Satz – so steht sie in der Liste. */
-export function regelSatz(r, { vorlagen = [] } = {}) {
+export function regelSatz(r, { vorlagen = [], layouts = [] } = {}) {
   const a = AUSLOESER[r.ausloeser?.typ];
   const wenn = a ? a.satz(r.ausloeser || {}) : "?";
   const bed = (r.bedingungen?.liste || []).length ? ` und ${r.bedingungen.liste.map(bedingungSatz).join(r.bedingungen.modus === "eine" ? " oder " : " und ")}` : "";
-  const dann = (r.schritte || []).map((s) => SCHRITTE[s.typ]?.satz(s, vorlagen) || s.typ).join(", dann ");
+  const dann = (r.schritte || []).map((s) => SCHRITTE[s.typ]?.satz(s, vorlagen, layouts) || s.typ).join(", dann ");
   return `Wenn ${wenn}${bed}: ${dann}.${r.stopp ? " Danach keine weiteren Regeln." : ""}`;
 }
 
@@ -262,7 +265,8 @@ export function validiereRegel(r, { vorlagen = [], layouts = [] } = {}) {
     if (s.bcc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.bcc)) fehler.push(`${n}: Die Kopie-Adresse ist ungültig.`);
     if (s.typ === "warten" && !(Number(s.tage) > 0 || Number(s.stunden) > 0)) fehler.push(`${n}: Wie lange soll gewartet werden?`);
     if ((s.typ === "tag.hinzu" || s.typ === "tag.weg") && !String(s.tag || "").trim()) fehler.push(`${n}: Welcher Tag?`);
-    if (s.typ === "beleg.erstellen" && s.layoutId && !layouts.some((l) => l.id === s.layoutId)) fehler.push(`${n}: Das gewählte Layout gibt es nicht mehr.`);
+    if ((s.typ === "beleg.erstellen" || s.typ === "layout.festlegen") && s.layoutId && !layouts.some((l) => l.id === s.layoutId)) fehler.push(`${n}: Das gewählte Layout gibt es nicht mehr.`);
+    if (s.typ === "layout.festlegen" && !s.layoutId) fehler.push(`${n}: Bitte ein Layout wählen.`);
     if (s.typ === "webhook" && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.url || "")) fehler.push(`${n}: Bitte eine Internetadresse mit https:// eintragen.`);
     if (s.typ === "beleg.erstellen" && s.zahlungszielTage !== "" && s.zahlungszielTage != null && !(Number(s.zahlungszielTage) >= 0 && Number(s.zahlungszielTage) <= 365)) fehler.push(`${n}: Das Zahlungsziel muss zwischen 0 und 365 Tagen liegen.`);
     if (s.typ === "shopify.anhaengen" && !belegDa && AUSLOESER[r.ausloeser?.typ]?.objekt === "bestellung") fehler.push(`${n}: Vorher muss ein Beleg erstellt werden.`);
@@ -390,4 +394,36 @@ export function regelAusRezept(rezeptId, { id = `r-${rezeptId}-${Date.now().toSt
   const z = REZEPTE.find((x) => x.id === rezeptId);
   if (!z) throw new Error("Unbekanntes Rezept.");
   return { id, rezept: z.id, aktiv: false, ...JSON.parse(JSON.stringify(z.regel)), createdAt: Date.now(), updatedAt: Date.now() };
+}
+
+/**
+ * Was passiert mit dieser Bestellung? Prüft alle aktiven Regeln gegen die Ereignisse, die die
+ * Bestellung schon hatte (neu, bezahlt, versendet …), ohne etwas zu tun. Liefert die Zeilen für die
+ * Bestellansicht, das festgelegte Layout und die Sprache (auch für Rechnungen von Hand) und einen Satz,
+ * was mit der Rechnung passiert.
+ */
+export function bestellungErklaeren(regeln = [], ctx, { testbetrieb = true, vorlagen = [], layouts = [] } = {}) {
+  const b = ctx.bestellung || {};
+  const ereignisse = ["bestellung.neu", ...(["paid", "partially_refunded", "refunded"].includes(b.zahlstatus) ? ["bestellung.bezahlt"] : []),
+    ...(b.versandstatus === "fulfilled" ? ["bestellung.versendet"] : []), ...(b.storniertAm ? ["bestellung.storniert"] : []), ...(b.geschlossenAm ? ["bestellung.abgeschlossen"] : [])];
+  const zeilen = [];
+  let layoutId = "", sprache = "", echt = false, test = false, mail = false;
+  for (const ev of ereignisse) for (const r of sortiereRegeln(regeln).filter((x) => x.aktiv && !x.deleted && x.ausloeser?.typ === ev)) {
+    const p = plane(r, ctx);
+    zeilen.push({ regel: r.name, wann: AUSLOESER[ev].label, greift: p.passt, warum: p.passt ? "" : p.details.find((d) => !d.ok)?.satz || "",
+      schritte: p.jetzt.map((s) => SCHRITTE[s.typ]?.satz(s, vorlagen, layouts) || s.typ) });
+    if (!p.passt) continue;
+    for (const s of p.jetzt) {
+      if (s.typ === "layout.festlegen" && s.layoutId) layoutId = s.layoutId;
+      if (s.typ === "sprache.festlegen") sprache = s.sprache || "";
+      if (s.typ === "beleg.erstellen" && (s.art || "rechnung") === "rechnung") { if (s.test) test = true; else echt = true; if (s.layoutId) layoutId = s.layoutId; }
+      if (s.typ === "mail.kunde" && echt) mail = true;
+    }
+  }
+  const layout = layouts.find((l) => l.id === layoutId)?.name || "";
+  const text = echt
+    ? `Eine Rechnung entsteht automatisch${mail ? " und geht sofort per E-Mail an den Kunden" : ""}.${testbetrieb ? " Im Testbetrieb nur als Testrechnung, der Versand ist gesperrt." : ""}`
+    : test || testbetrieb ? "Keine Regel erstellt hierfür eine echte Rechnung (wie bei Billbee: automatisch nur bei Vorkasse und Gutschein). Im Testbetrieb bekommt die Bestellung eine Testrechnung, die nie versendet wird."
+      : "Keine Regel erstellt hierfür automatisch eine Rechnung. Du kannst sie unten von Hand erstellen.";
+  return { zeilen, layoutId, layout, sprache, text };
 }

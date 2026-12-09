@@ -12,6 +12,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { dateiGesperrt } from "../src/lib/kreislauf/documents.js";
 
 export const MAX_BLOB = 25 * 1024 * 1024; // 25 MB je Datei (Chiffrat)
 const validHash = (h) => /^[0-9a-f]{64}$/.test(h || "");
@@ -194,6 +195,8 @@ async function sendMail(req, res, parts, id, t, h) {
     attachments.push({ filename, content });
   }
   if (total > MAIL_MAX_BYTES) return h.send(res, 413, { error: "too_large" });
+  // Schutz, nicht abschaltbar: Test- und Entwurfsbelege nur als Test-E-Mail (an eigene Adressen).
+  if (b.art !== "test" && (attachments.some((a) => dateiGesperrt(a.filename)) || /testrechnung|entwurf/i.test(subject))) { console.log(`[mail] tenant=${id} blockiert: Test-/Entwurfsbeleg`); return h.send(res, 403, { error: "beleg_gesperrt" }); }
 
   // Tageslimit je Mandant (nur Zähler, keine Inhalte)
   const limit = Number(process.env.MAIL_DAILY_LIMIT) || 200;

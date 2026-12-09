@@ -500,12 +500,12 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
       </div>
       <div className="row row-dicht">
         <label className="field"><span>Bezug / Bauvorhaben</span><input value={d.bezug || ""} onChange={(e) => set({ bezug: e.target.value })} disabled={locked} /></label>
-        {(data.layouts || []).filter((l) => !l.deleted).length > 1 && <label className="field"><span>Layout</span><select value={d.layoutId || ""} disabled={locked} onChange={(e) => {
+        {(data.layouts || []).filter((l) => !l.deleted).length > 1 && <label className="field"><span>Layout</span><select value={d.layoutId || layoutFuerBeleg(d, data.layouts).id || ""} disabled={locked} onChange={(e) => {
           // Das Layout bringt seine Texte mit. Eigene Texte des Belegs werden ersetzt, wenn das Layout welche hat.
           const lay = (data.layouts || []).find((l) => l.id === e.target.value) || layoutFuerBeleg({ ...d, layoutId: "" }, data.layouts);
           const lt = layoutTexte(lay, d.art, d.sprache === "en" ? "en" : "de");
           set({ layoutId: e.target.value, texte: { vor: lt.vor ?? d.texte?.vor ?? "", nach: lt.nach ?? d.texte?.nach ?? "" } });
-        }}><option value="">Standard für {ARTEN[d.art]?.label || "Beleg"}</option>{(data.layouts || []).filter((l) => !l.deleted).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
+        }}>{(data.layouts || []).filter((l) => !l.deleted).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
         <label className="field"><span>Zahlungsziel (Tage)</span><input inputMode="numeric" value={d.zahlungszielTage ?? ""} onChange={(e) => set({ zahlungszielTage: e.target.value.replace(/\D/g, "") })} disabled={locked} /></label>
         <label className="field"><span>Skonto %</span><input inputMode="decimal" value={d.skonto?.prozent ?? ""} onChange={(e) => set({ skonto: { ...(d.skonto || {}), prozent: e.target.value } })} disabled={locked} /></label>
         <label className="field"><span>Skonto-Tage</span><input inputMode="numeric" value={d.skonto?.tage ?? ""} onChange={(e) => set({ skonto: { ...(d.skonto || {}), tage: e.target.value.replace(/\D/g, "") } })} disabled={locked} /></label>

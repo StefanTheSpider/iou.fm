@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import LockScreen from "./components/LockScreen.jsx";
 import Paywall from "./components/Paywall.jsx";
+import { APPSTORE } from "./config.js";
 import Stammdaten from "./components/Stammdaten.jsx";
 import Lohn from "./components/Lohn.jsx";
 import Erstattungen from "./components/Erstattungen.jsx";
@@ -45,6 +46,7 @@ import AutomatikHintergrund from "./components/AutomatikHintergrund.jsx";
 import Start from "./components/Start.jsx";
 import { startZahlen } from "./lib/startKacheln.js";
 import Icon from "./components/Icon.jsx";
+import { importKopienAufraeumen } from "./lib/kreislauf/layoutImport.js";
 import { Seitenleiste, HandyLeiste, NeuKnopf, MehrSeite, EinstellungenSeite, ProfilMenue } from "./components/Navigation.jsx";
 import { KREISLAUF_SEITEN, tabFuerKreislauf, istErlaubt, alleZiele, hauptaktion } from "./lib/navigation.js";
 
@@ -335,6 +337,15 @@ export default function App() {
     saveVault(s, s.data).then(() => { setDirty(false); setDirtyCount(0); setSaveErr(""); flashSaved(); pendingRef.current = true; pushQuiet(); })
       .catch((e) => { console.error("Speichern fehlgeschlagen", e); setSaveErr("Speichern fehlgeschlagen – deine Änderungen wurden NICHT gespeichert. Bitte erneut versuchen."); });
   }, [flashSaved, pushQuiet]);
+
+  // Einmaliges Aufräumen: Kopien früherer Layout-Importe („… (Import)“) entfernen, sobald Daten da sind.
+  // Läuft nur ohne ungespeicherte Änderungen und speichert sofort, damit alle Geräte den bereinigten Stand bekommen.
+  const layoutsStand = session?.data?.layouts;
+  useEffect(() => {
+    const s = sessionRef.current;
+    if (!s?.data || dirtyRef.current || s.currentUser?.support) return;
+    if (importKopienAufraeumen(s.data) !== s.data) updateData((d) => importKopienAufraeumen(d), true);
+  }, [layoutsStand, updateData]);
 
   function lock() {
     // window.confirm gibt es in der Desktop-WebView nicht – daher beim Abmelden
@@ -653,13 +664,13 @@ export default function App() {
       {license?.status === "trialing" && license?.active && !inSupport && (
         <div className="owner-banner" style={{ background: "linear-gradient(90deg, rgba(201,162,75,.18), rgba(201,162,75,.06))", borderColor: "rgba(201,162,75,.5)", color: "#e7c982" }}>
           Testphase – noch <strong>{license.trialDaysLeft} Tag{license.trialDaysLeft === 1 ? "" : "e"}</strong>.
-          <button className="btn small" style={{ marginLeft: 12 }} onClick={() => setShowPaywall(true)}>Jetzt abonnieren</button>
+          {!APPSTORE && <button className="btn small" style={{ marginLeft: 12 }} onClick={() => setShowPaywall(true)}>Jetzt abonnieren</button>}
         </div>
       )}
       {license && license.status === "past_due" && !inSupport && (
         <div className="owner-banner" style={{ background: "rgba(255,107,107,.12)", borderColor: "rgba(255,107,107,.5)", color: "#ffb3b3" }}>
           Zahlung offen – bitte das Zahlungsmittel prüfen.
-          <button className="btn small" style={{ marginLeft: 12 }} onClick={manageBilling} disabled={!!billingBusy}>Abo verwalten</button>
+          {!APPSTORE && <button className="btn small" style={{ marginLeft: 12 }} onClick={manageBilling} disabled={!!billingBusy}>Abo verwalten</button>}
         </div>
       )}
 

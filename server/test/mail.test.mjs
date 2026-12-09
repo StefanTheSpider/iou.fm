@@ -46,6 +46,10 @@ try {
   ok((await mail({ attachments: [] })).status === 400, "ohne Anhang → 400");
   ok((await mail({ attachments: [{ filename: "virus.exe", content: pdf }] })).status === 400, "nur PDF/XML als Anhang");
   ok((await mail({ subject: "" })).status === 400, "Betreff ist Pflicht");
+  // Schutz: Test- und Entwurfsbelege nie an Kunden (nur als Test-E-Mail)
+  ok((await mail({ art: "rechnung", subject: "Ihre Rechnung", attachments: [{ filename: "Testrechnung TESTRECHNUNG-2026-00001.pdf", content: pdf }] })).status === 403, "Schutz: Testrechnung als Anhang an Kunden → 403");
+  ok((await mail({ art: "rechnung", subject: "Ihre Rechnung", attachments: [{ filename: "Rechnung Entwurf.pdf", content: pdf }] })).status === 403, "Schutz: Entwurf als Anhang an Kunden → 403");
+  ok((await mail({ art: "mahnung", subject: "Mahnung zu TESTRECHNUNG-2026-00001" })).status === 403, "Schutz: Betreff mit Testrechnung → 403");
 
   let r = await mail();
   const j = await r.json();

@@ -80,3 +80,31 @@ export function layoutsExport(layouts = [], mailTemplates = []) {
 export function belegeUmhaengen(documents = [], ersetzt = {}) {
   return documents.map((d) => (!d.lockedAt && ersetzt[d.layoutId] ? { ...d, layoutId: ersetzt[d.layoutId], updatedAt: Date.now() } : d));
 }
+
+/** Aufräumen beim Start: Kopien früherer Importe („Name (Import)“, auch mehrfach) entfernen.
+ *  Je Name bleibt ein Layout (das Original mit Logo, sonst die älteste Kopie unter dem Namen ohne Zusatz).
+ *  Es bekommt die Texte der neuesten Fassung. Entwürfe, die eine Kopie nutzen, zeigen danach aufs behaltene Layout.
+ *  Gibt dasselbe data-Objekt zurück, wenn nichts zu tun ist. */
+export function importKopienAufraeumen(data, jetzt = Date.now()) {
+  const layouts = data?.layouts || [];
+  const key = (n) => String(n || "").trim().toLowerCase();
+  const istKopie = (n) => /\s*\(import\)\s*$/i.test(String(n || ""));
+  const grund = (n) => String(n || "").replace(/(\s*\(Import\))+\s*$/i, "").trim();
+  const aktiv = layouts.filter((l) => !l.deleted);
+  if (!aktiv.some((l) => istKopie(l.name))) return data;
+  const zeit = (l) => l.updatedAt || l.createdAt || 0;
+  const familien = new Map();
+  for (const l of aktiv) { const k = key(grund(l.name)); if (!familien.has(k)) familien.set(k, []); familien.get(k).push(l); }
+  const neu = new Map(); // id → geändertes Layout
+  const ersetzt = {};
+  for (const fam of familien.values()) {
+    if (!fam.some((l) => istKopie(l.name))) continue;
+    const original = fam.find((l) => !istKopie(l.name)) || [...fam].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
+    const neueste = [...fam].sort((a, b) => zeit(b) - zeit(a))[0];
+    const std = fam.some((l) => l.istStandard);
+    neu.set(original.id, { ...original, name: grund(original.name), texte: neueste.texte || original.texte, istStandard: std, updatedAt: jetzt });
+    for (const l of fam) if (l.id !== original.id) { ersetzt[l.id] = original.id; neu.set(l.id, { ...l, deleted: true, istStandard: false, updatedAt: jetzt }); }
+  }
+  if (!neu.size) return data;
+  return { ...data, layouts: layouts.map((l) => neu.get(l.id) || l), documents: belegeUmhaengen(data.documents || [], ersetzt) };
+}

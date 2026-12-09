@@ -3,6 +3,7 @@ import { toast, toastError } from "../lib/toast.js";
 import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedingung, regelSatz, validiereRegel, regelAusRezept, sortiereRegeln, regelnExport, regelnImport } from "../lib/kreislauf/regeln.js";
 import { validateTemplate } from "../lib/kreislauf/placeholders.js";
 import * as A from "../lib/kreislauf/automatik.js";
+import { billbeeRegelnAnlegen, billbeeVerfuegbar, BILLBEE_REGELN, vorlagenMitFehlendemLink } from "../lib/kreislauf/billbeeRegeln.js";
 import { RegelnErklaert, Tipp, PlatzhalterHilfe } from "./AutomatikHilfe.jsx";
 import TestMailKnopf from "./TestMailKnopf.jsx";
 
@@ -20,6 +21,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
   const [edit, setEdit] = useState(null);       // Regel im Editor
   const [vorlage, setVorlage] = useState(null); // Vorlage im Editor
   const [ok, setOk] = useState(false);          // Zustimmung
+  const [billbeeHinweise, setBillbeeHinweise] = useState(null);
   const regeln = sortiereRegeln((data.automatikRegeln || []).filter((r) => !r.deleted));
   const vorlagen = A.alleVorlagen(data);
   const offline = !session?.tenantId;
@@ -64,7 +66,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
     } catch (e) { toastError(e.message); } finally { setBusy(""); }
   }
   // Testbetrieb: für jede neue Bestellung automatisch eine Testrechnung, nichts wird versendet.
-  const testbetrieb = !!data.company?.testbetrieb;
+  const testbetrieb = A.testbetriebAn(data.company);
   async function testbetriebSetzen(an) {
     if (!an && !window.confirm("Testbetrieb beenden? Ab jetzt entstehen echte Rechnungen mit echten Nummern, und deine Regeln versenden E-Mails wieder.")) return;
     setBusy("test");
@@ -73,9 +75,11 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
         const company = { ...(d.company || {}), testbetrieb: an, testbetriebSeit: an ? new Date().toISOString() : null, updatedAt: Date.now() };
         let automatikRegeln = d.automatikRegeln || [];
         // Beim Start: sicherstellen, dass eine aktive Regel jede neue Bestellung in eine Rechnung verwandelt.
-        if (an && !automatikRegeln.some((r) => !r.deleted && r.aktiv && r.ausloeser?.typ === "bestellung.neu" && (r.schritte || []).some((s) => s.typ === "beleg.erstellen" && (s.art || "rechnung") === "rechnung"))) {
-          automatikRegeln = [...automatikRegeln, { ...regelAusRezept("shopify-testrechnung"), name: "Rechnung für jede Bestellung", aktiv: true, pos: -1, schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }] }];
+        if (an && !automatikRegeln.some((r) => !r.deleted && r.rezept === "shopify-testrechnung")) {
+          automatikRegeln = [...automatikRegeln, { ...regelAusRezept("shopify-testrechnung"), aktiv: true, pos: -1 }];
         }
+        // Beim Beenden: die reine Test-Regel ausschalten, ab jetzt gelten nur deine echten Regeln.
+        if (!an) automatikRegeln = automatikRegeln.map((r) => (r.rezept === "shopify-testrechnung" && (r.schritte || []).every((x) => x.test) ? { ...r, aktiv: false, updatedAt: Date.now() } : r));
         return { ...d, company, automatikRegeln };
       };
       let n;
@@ -115,7 +119,15 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
       toast(`${neu.length} Regel${neu.length === 1 ? "" : "n"} importiert (ausgeschaltet)`);
     } catch (e) { toastError(e.message); }
   };
-  const speichereVorlage = (v) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
+  const billbeeUebernehmen = () => {
+    const r = billbeeRegelnAnlegen({ regeln: data.automatikRegeln || [], vorlagen, layouts: data.layouts || [] });
+    if (!r.regeln.length) return toast("Die Billbee-Regeln sind schon alle übernommen");
+    aendernUndSenden((x) => ({ ...x, automatikRegeln: [...(x.automatikRegeln || []), ...r.regeln], mailTemplates: [...(x.mailTemplates || []), ...r.vorlagen] }));
+    setBillbeeHinweise(r.hinweise);
+    toast(`${r.regeln.length} Regeln aus Billbee übernommen`);
+  };
+  const billbeeOffen = BILLBEE_REGELN.some((d) => !regeln.some((r) => r.billbeeId === d.billbeeId));
+  const speichereVorlage = ({ billbeePlatzhalter, ...v }) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
 
   if (offline) return <div className="card"><h2 style={{ marginTop: 0 }}>Automatik</h2><p>Die Automatik braucht ein Konto mit Cloud-Sync.</p></div>;
   if (edit) return <RegelEditor regel={edit} vorlagen={vorlagen} layouts={data.layouts || []} serien={data.numberSeries || []} session={session} kunden={data.customers || []} onClose={() => setEdit(null)} onSave={(r) => { speichereRegel(r); setEdit(null); toast("Regel gespeichert"); }} />;
@@ -147,6 +159,12 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
           </div>
         )}
         {st?.fehler && <p className="note" style={{ color: "var(--red)" }}>{st.fehler}</p>}
+      </div>
+
+      <div className="card" style={{ borderColor: "var(--green)" }}>
+        <div className="toolbar" style={{ marginTop: 0 }}><h3 style={{ margin: 0 }}>Schutz: Test und Entwürfe gehen nie raus</h3><div className="spacer" /><span className="pill">immer an</span></div>
+        <p className="note" style={{ margin: "6px 0 0" }}>Testrechnungen, Entwürfe und alles mit „Test“ oder „Entwurf“ im Titel oder einer Nummer mit TEST werden <b>nie</b> an Kunden geschickt: keine E-Mail, keine Mahnung, nichts an Shopify, Webhooks oder DATEV. Das gilt für alle Regeln und auch, wenn du von Hand versendest. Diese Regel lässt sich nicht ausschalten. Nur die „Test-E-Mail“ an deine eigene Adresse geht.</p>
+        {vorlagenMitFehlendemLink(vorlagen).length > 0 && <p className="note" style={{ color: "var(--amber)", marginBottom: 0 }}>In {vorlagenMitFehlendemLink(vorlagen).map((v) => `„${v.name}“`).join(", ")} fehlt noch ein Link aus Billbee. Bitte unten bei den E-Mail-Vorlagen „[LINK AUS BILLBEE EINFÜGEN]“ ersetzen.</p>}
       </div>
 
       {canEdit && (
@@ -181,6 +199,14 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
             );
           })}
         </div>
+        {canEdit && billbeeVerfuegbar(data.layouts || []) && (billbeeOffen || billbeeHinweise) && (
+          <div className="card" style={{ margin: "10px 0 0" }}>
+            <b>Regeln aus Billbee übernehmen</b>
+            <p className="note">Legt deine {BILLBEE_REGELN.length} Billbee-Regeln hier an, mit gleichem An/Aus-Stand und deinen importierten Mailvorlagen und Layouts. Im Testbetrieb wird dabei nichts versendet.</p>
+            {billbeeOffen && <button className="btn small" onClick={billbeeUebernehmen}>Billbee-Regeln übernehmen</button>}
+            {billbeeHinweise?.length > 0 && <ul className="note">{billbeeHinweise.map((h, i) => <li key={i}>{h}</li>)}</ul>}
+          </div>
+        )}
       </div>
 
       <div className="card">
@@ -200,7 +226,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
             </label>
             <div style={{ flex: 1 }}>
               <b>{r.name}</b>
-              <div className="note">{regelSatz(r, { vorlagen })}</div>
+              <div className="note">{regelSatz(r, { vorlagen, layouts: data.layouts || [] })}</div>
               {r.bemerkung && <div className="note" style={{ fontStyle: "italic" }}>{r.bemerkung}</div>}
             </div>
             {canEdit && regeln.length > 1 && <button className="btn ghost small" title="nach oben" disabled={i === 0} onClick={() => verschiebe(i, -1)}>↑</button>}
@@ -373,6 +399,8 @@ function RegelEditor({ regel, vorlagen, layouts, serien = [], session, kunden, o
             <input inputMode="numeric" style={{ maxWidth: 70 }} value={s.tage || ""} onChange={(e) => setS(i, { tage: Number(e.target.value.replace(/\D/g, "")) || "" })} /> Tage
             <label className="note"><input type="checkbox" checked={!!s.nurWenn?.liste?.length} onChange={(e) => setS(i, { nurWenn: e.target.checked ? { modus: "alle", liste: [{ feld: "rechnung.offen", op: "ja" }] } : null })} /> danach nur weiter, wenn die Rechnung noch offen ist</label>
           </>}
+          {s.typ === "layout.festlegen" && <select value={s.layoutId || ""} onChange={(e) => setS(i, { layoutId: e.target.value })}><option value="">Layout wählen …</option>{layouts.filter((l) => !l.deleted).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
+          {s.typ === "sprache.festlegen" && <select value={s.sprache || "en"} onChange={(e) => setS(i, { sprache: e.target.value })}><option value="en">Englisch</option><option value="de">Deutsch</option></select>}
           {(s.typ === "tag.hinzu" || s.typ === "tag.weg") && <input placeholder="Tag" value={s.tag || ""} onChange={(e) => setS(i, { tag: e.target.value })} />}
           {s.typ === "status.setzen" && <select value={s.status || "versendet"} onChange={(e) => setS(i, { status: e.target.value })}><option value="versendet">versendet</option><option value="bezahlt">bezahlt</option></select>}
           <button className="btn ghost small" disabled={i === 0} onClick={() => set({ schritte: schieb(r.schritte, i, -1) })}>↑</button>
@@ -384,7 +412,7 @@ function RegelEditor({ regel, vorlagen, layouts, serien = [], session, kunden, o
 
       <div className="card" style={{ marginTop: 14, background: "var(--raised)" }}>
         <b>So liest sich die Regel:</b>
-        <p style={{ margin: "6px 0" }}>{regelSatz(r, { vorlagen })}</p>
+        <p style={{ margin: "6px 0" }}>{regelSatz(r, { vorlagen, layouts })}</p>
         {fehler.length > 0 && <ul style={{ color: "var(--red)", margin: "4px 0 0 18px" }}>{fehler.map((f, i) => <li key={i}>{f}</li>)}</ul>}
       </div>
 

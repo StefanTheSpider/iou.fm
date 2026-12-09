@@ -30,6 +30,10 @@ base64 = "0.22"
 tauri-plugin-updater = "2"
 robius-authentication = "0.1"       # Biometrie-Prompt (Touch ID / Windows Hello)
 
+# Mac-App-Store-Build: ohne eigenen Updater (Apple-Richtlinie 2.4.5 vii).
+[features]
+appstore = []
+
 [profile.release]
 panic = "abort"
 codegen-units = 1

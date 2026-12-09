@@ -1,6 +1,6 @@
 // Bestellungen-Ansicht und Testrechnungen: Kurzliste aus Shopify, Test-Nummernkreis,
 // Testbelege zählen nirgends mit (Abgleich, Mahnwesen, DATEV, Start), Regel-Prüfung.
-import { bestellungKurz, bestellungAusShopify, beispielBestellung, rechnungAusBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
+import { bestellungKurz, bestellungAusShopify, shopifySuche, passtZurSuche, zahlartenAus, beispielBestellung, rechnungAusBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
 import { TEST_SERIE, mitTestSerie, testSerie, DEFAULT_SERIES, formatNumber, validateMuster } from "../src/lib/kreislauf/numbers.js";
 import { validiereRegel, regelAusRezept, regelSatz, REZEPTE } from "../src/lib/kreislauf/regeln.js";
 import { festschreiben, istTestbeleg } from "../src/lib/kreislauf/documents.js";
@@ -67,6 +67,32 @@ ok(/^Testrechnung /.test(pdfDateiname(test)), "PDF-Dateiname beginnt mit „Test
 
 // --- Navigation --------------------------------------------------------------------
 ok(bereiche({}).find((g) => g.id === "shop").items[0].id === "bestellungen" && istErlaubt("bestellungen", {}), "Bereich „Bestellungen“ steht oben in der Shop-Gruppe");
+
+// --- Suche: Nummer und E-Mail gezielt, Freitext nachgefiltert ------------------------
+ok(shopifySuche("#47473").query === "name:#47473" && shopifySuche("47473").query === "name:#47473" && !shopifySuche("47473").frei, "Suche „#47473“ und „47473“ → name:#47473");
+ok(shopifySuche(" kundin@example.com ").query === "email:kundin@example.com", "Suche mit @ → email:…");
+ok(shopifySuche("Gillner").query === "Gillner" && shopifySuche("Gillner").frei, "sonstiger Text bleibt Freitext");
+const k1 = { nummer: "47473", kunde: "Tix GmbH", name: "Max Muster", email: "max@example.com", firma: "Tix GmbH" }, k2 = { nummer: "15275", kunde: "Meike Gillner", email: "m@example.com" };
+ok(passtZurSuche(k1, "muster") && passtZurSuche(k1, "#47473") && !passtZurSuche(k2, "muster") && passtZurSuche(k2, "gillner"), "Freitext-Treffer nur, wenn Text in Nummer, Name, E-Mail oder Firma steht");
+{
+  const { holeListe } = await import("../server/automatik.mjs");
+  const gesendet = [];
+  const node = (nr, nachname, email) => ({ id: `gid://shopify/Order/${nr}`, name: `#${nr}`, email, billingAddress: { firstName: "X", lastName: nachname }, totalPriceSet: { shopMoney: { amount: "1.00" } } });
+  const fake = async (url, o) => { gesendet.push(JSON.parse(o.body).variables.q); return { ok: true, json: async () => ({ data: { orders: { edges: [{ node: node("47473", "Muster", "max@example.com") }, { node: node("15275", "Gillner", "m@example.com") }], pageInfo: {} } } }) }; };
+  const z = { domain: "x.myshopify.com", token: "t" };
+  await holeListe(z, { suche: "#47473", filter: "financial_status:pending" }, fake);
+  ok(gesendet[0] === "financial_status:pending name:#47473", "Liste: Filter + name:#47473 an Shopify: " + gesendet[0]);
+  const r = await holeListe(z, { suche: "Muster" }, fake);
+  ok(r.bestellungen.length === 1 && r.bestellungen[0].nummer === "47473", "Freitext: fremde Bestellung #15275 wird aussortiert");
+}
+
+// --- Zahlart nur aus erfolgreichen bzw. offenen Transaktionen ----------------------------
+const tx47473 = { paymentGatewayNames: ["shopify_payments", "Überweisung"], transactions: [{ status: "FAILURE", gateway: "shopify_payments" }, { status: "FAILURE", gateway: "shopify_payments" }, { status: "PENDING", gateway: "Überweisung" }] };
+ok(zahlartenAus(tx47473).join() === "Überweisung", "Fehlgeschlagene Kreditkartenversuche zählen nicht: nur „Überweisung“");
+ok(zahlartenAus({ paymentGatewayNames: ["paypal"] }).join() === "paypal", "ohne Transaktionen: Zahlarten der Bestellung");
+ok(bestellungKurz({ id: "gid://shopify/Order/1", name: "#1", ...tx47473 }).zahlarten.join() === "Überweisung", "Liste zeigt die bereinigte Zahlart");
+const bv = bestellungAusShopify({ id: "gid://shopify/Order/2", name: "#2", lineItems: { edges: [] }, ...tx47473 });
+ok(bv.zahlarten.join() === "Überweisung", "Details/Regeln (Bedingung Zahlart, Billbee Vorkasse) nutzen die bereinigte Zahlart");
 
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

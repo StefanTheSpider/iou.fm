@@ -32,6 +32,7 @@ import { inboxAddress, newInboxToken, tokenFromAddress, sha256Hex, safeName } fr
 import { parseEmail } from "./mime.mjs";
 import { handleKreislauf, zaehlerWeiter } from "./kreislauf.mjs";
 import { handleAutomatik, handleShopifyWebhook, automatikTakt } from "./automatik.mjs";
+import { dateiGesperrt } from "../src/lib/kreislauf/documents.js";
 import { handleDatev } from "./datev.mjs";
 import { handleFinapi } from "./finapi.mjs";
 import { emailToPdf } from "./emailpdf.mjs";
@@ -827,7 +828,8 @@ const server = http.createServer(async (req, res) => {
       const files = (Array.isArray(b.files) ? b.files : [])
         .filter((f) => f && f.filename && f.content)
         .slice(0, 50)
-        .map((f) => ({ filename: String(f.filename).slice(0, 120), content: String(f.content) }));
+        .map((f) => ({ filename: String(f.filename).slice(0, 120), content: String(f.content) }))
+        .filter((f) => !dateiGesperrt(f.filename)); // Schutz: Test-/Entwurfsbelege nie an die Buchhaltung
       if (!to.length) return send(res, 400, { error: "no_recipient" });
       if (!files.length) return send(res, 400, { error: "no_files" });
       if (!t.senderToken) { t.senderToken = newInboxToken(); await writeTenant(t); } // eindeutige Absenderadresse

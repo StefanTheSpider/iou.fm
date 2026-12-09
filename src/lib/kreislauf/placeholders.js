@@ -34,6 +34,8 @@ const foermlich = (k = {}) => {
   const n = join(k.titel, k.nachname);
   if (k.anrede === "Frau" && k.nachname) return `Sehr geehrte Frau ${n}`;
   if (k.anrede === "Herr" && k.nachname) return `Sehr geehrter Herr ${n}`;
+  // Shopify kennt keine Anrede: Name bekannt → persönlich statt „Damen und Herren“.
+  if (k.nachname && !k.firma) return `Guten Tag ${join(k.vorname, n)}`;
   return "Sehr geehrte Damen und Herren";
 };
 const summen = (ctx) => ctx._summen || (ctx._summen = ctx.doc?.summen || berechne(ctx.doc || {}));

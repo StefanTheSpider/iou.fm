@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PLAN_INFO, SEAT_INFO, PRICE_NOTE, baseSeatsForPlan } from "../lib/billing.js";
+import { APPSTORE } from "../config.js";
 
 const STATUS_LABEL = {
   active: "Aktiv", trialing: "Testphase", past_due: "Zahlung offen",
@@ -74,6 +75,7 @@ export default function BillingSettings({ billing, license, tenantId = "" }) {
         {lic.status === "trialing" && <div className="stat"><div className="num">{lic.trialDaysLeft}</div><div className="lbl">Tage Test übrig</div></div>}
       </div>
 
+      {!APPSTORE && <>
       <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>{lic.status === "active" ? "Tarif wechseln" : "Tarif wählen"}</h3>
       <div className="row">
         {PLAN_INFO.map((p) => (
@@ -98,6 +100,7 @@ export default function BillingSettings({ billing, license, tenantId = "" }) {
         {lic.hasCustomer && <button className="btn ghost" disabled={busy === "portal"} onClick={portal}>{busy === "portal" ? "Öffne…" : "Abo verwalten / kündigen"}</button>}
       </div>
       {!lic.hasCustomer && <p className="note" style={{ marginTop: 8 }}>Sitzplätze lassen sich erweitern, sobald ein Abo aktiv ist.</p>}
+      </>}
 
       <details style={{ marginTop: 18 }}>
         <summary className="muted" style={{ cursor: "pointer", fontSize: 13 }}>Owner-Status freischalten (nur Anbieter)</summary>

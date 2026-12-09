@@ -71,9 +71,9 @@ echo "    tauri.conf   : $(grep -m1 '"version"' src-tauri/tauri.conf.json | tr -
 # --- 5. Commit, Tag, Push ---------------------------------------------------
 git add -A
 git commit -m "$TAG – $MSG"
-git tag "$TAG"
+# Kein eigener Tag mehr: der Push auf main löst die GitHub-Action aus,
+# die dieselbe Version aus den Tags berechnet, den Tag anlegt und baut.
 git push
-git push origin "$TAG"
 
 echo ""
 echo "🚀 $TAG veröffentlicht. Die GitHub-Action baut jetzt mac + Windows + latest.json."

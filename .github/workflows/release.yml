@@ -1,12 +1,22 @@
 # iou.fm – Release-Pipeline (Multi-Plattform, EIN Release mit zusammengeführter latest.json).
 # Ablauf: 1) Release-Entwurf anlegen  2) Mac + Windows bauen & in DENSELBEN Release laden
 #         3) Release automatisch veröffentlichen.
-# Auslösen: git tag v0.1.x && git push origin v0.1.x
+# Auslösen: jeder Push auf main (Version wird automatisch hochgezählt)
+#           oder wie bisher ./release.sh bzw. git tag vX.Y.Z && git push origin vX.Y.Z
 name: release
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "**/*.pdf"
   workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   create-release:
@@ -15,17 +25,38 @@ jobs:
       contents: write
     outputs:
       release_id: ${{ steps.create.outputs.result }}
+      version: ${{ steps.ver.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version bestimmen
+        id: ver
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF#refs/tags/v}"
+          else
+            LATEST="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+            [ -z "$LATEST" ] && LATEST="v0.0.0"
+            IFS='.' read -r MA MI PA <<< "${LATEST#v}"
+            V="$MA.$MI.$((PA+1))"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Version: $V"
       - uses: actions/github-script@v7
         id: create
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
         with:
           result-encoding: string
           script: |
-            const tag = context.ref.replace('refs/tags/', '');
+            const tag = 'v' + process.env.VERSION;
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: tag,
+              target_commitish: context.sha,
               name: `iou.fm ${tag}`,
               body: 'Automatisch gebaut. Auto-Update zieht diese Version.',
               draft: true,
@@ -54,6 +85,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - name: Version in die App schreiben
+        shell: bash
+        env:
+          NEXT: ${{ needs.create-release.outputs.version }}
+        run: |
+          perl -0pi -e 's/"version":\s*"[0-9]+\.[0-9]+\.[0-9]+"/"version": "'"$NEXT"'"/ if !$done++' package.json
+          perl -0pi -e 's/^version = "[0-9]+\.[0-9]+\.[0-9]+"/version = "'"$NEXT"'"/m if !$done++' src-tauri/Cargo.toml
+          perl -0pi -e 's/"version":\s*"[0-9]+\.[0-9]+\.[0-9]+"/"version": "'"$NEXT"'"/ if !$done++' src-tauri/tauri.conf.json
+          grep -m1 '"version"' src-tauri/tauri.conf.json
       - name: Abhängigkeiten installieren
         run: npm ci
       - name: Bauen & in den Release laden

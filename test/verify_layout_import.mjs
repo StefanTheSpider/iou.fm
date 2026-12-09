@@ -1,7 +1,7 @@
 // Layout-Import/-Export: Format, neue IDs, Logo/Farben vom Standard-Layout, Namenskonflikte,
 // Platzhalter in heutiger Schreibweise, E-Mail-Vorlagen und die mitgelieferte Tix-&-Travel-Datei.
 import { readFileSync } from "node:fs";
-import { layoutsImport, layoutsExport, layoutsEinspielen, belegeUmhaengen } from "../src/lib/kreislauf/layoutImport.js";
+import { layoutsImport, layoutsExport, layoutsEinspielen, belegeUmhaengen, importKopienAufraeumen } from "../src/lib/kreislauf/layoutImport.js";
 import { belegTexte, layoutTexte } from "../src/lib/kreislauf/pdfModel.js";
 import { beispielKontext, validateTemplate } from "../src/lib/kreislauf/placeholders.js";
 
@@ -103,6 +103,28 @@ ok(layoutTexte(t.layouts[12], "storno").vor.startsWith("RECHNUNG-Nr. {DocumentNu
   ok(docs[0].layoutId === konto.find((l) => l.name === namen[0]).id && docs[1].layoutId === kopie.id, "Entwurf auf Kopie wird umgehängt, festgeschriebener Beleg nicht");
   const r2 = layoutsImport(datei, { vorhandene: aktiv });
   ok(layoutsEinspielen(aktiv, r2).filter((l) => !l.deleted).length === aktiv.length && r2.aktualisiert.length === 14, "zweiter Import: nichts doppelt, alle 14 aktualisiert");
+}
+
+// Aufräumen beim Start (ohne erneuten Import)
+{
+  const datei = JSON.parse(readFileSync(new URL("./fixtures/tix-travel-vorlagen.json", import.meta.url), "utf8"));
+  const namen = datei.layouts.map((l) => l.name);
+  let n = 0;
+  const mk = (name, t, texte = { rechnung: { vor: "alt" } }, extra = {}) => ({ id: "A" + n++, name, art: "rechnung", logo: { hash: "LOGO" }, texte, createdAt: t, updatedAt: t, ...extra });
+  const orig = namen.map((x, i) => mk(x, 2, undefined, i === 0 ? { istStandard: true } : {}));
+  const k1 = namen.map((x) => mk(x + " (Import)", 3, { rechnung: { vor: "neu" } }));
+  const k2 = namen.map((x) => mk(x + " (Import)", 4, { rechnung: { vor: "neuer" } }));
+  const fremd = mk("Klassisch", 1);
+  const data = { layouts: [fremd, ...orig, ...k1, ...k2, mk("Solo (Import)", 5), mk("Solo (Import) (Import)", 6)], documents: [{ id: "e", layoutId: k2[3].id }, { id: "f", layoutId: k1[3].id, lockedAt: 1 }] };
+  const sauber = importKopienAufraeumen(data);
+  const aktiv = sauber.layouts.filter((l) => !l.deleted);
+  ok(aktiv.length === 16 && !aktiv.some((l) => /\(Import\)/.test(l.name)), `Start-Aufräumen: ${aktiv.length} aktive Layouts, keine „(Import)“ mehr`);
+  ok(namen.every((x) => aktiv.filter((l) => l.name === x).length === 1), "jede Vorlage genau einmal");
+  ok(orig.every((o) => aktiv.some((l) => l.id === o.id && l.logo?.hash === "LOGO" && l.texte.rechnung.vor === "neuer")), "Originale bleiben (Logo, ID) und bekommen die neuesten Texte");
+  ok(aktiv.filter((l) => l.istStandard).length === 1 && aktiv.find((l) => l.istStandard).id === orig[0].id, "Standard bleibt am Original");
+  ok(aktiv.some((l) => l.name === "Solo") && aktiv.some((l) => l.id === fremd.id), "Kopie ohne Original heißt wieder wie die Vorlage; fremde Layouts unberührt");
+  ok(sauber.documents[0].layoutId === orig[3].id && sauber.documents[1].layoutId === k1[3].id, "Entwurf auf Kopie umgehängt, festgeschriebener Beleg nicht");
+  ok(importKopienAufraeumen(sauber) === sauber, "zweiter Lauf ändert nichts");
 }
 
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);

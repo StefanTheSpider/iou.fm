@@ -123,11 +123,11 @@ function positionsZeilen(doc, s, ctx, L, sprache) {
 export const TEXT_ARTEN = { alle: "Alle Belege", rechnung: "Rechnung", angebot: "Angebot", auftrag: "Auftragsbestätigung", gutschrift: "Gutschrift", storno: "Stornorechnung" };
 export const STANDARD_TEXTE = {
   de: {
-    rechnung: { vor: "{CustomerSalutationFormal},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: "Bitte überweisen Sie {AmountOpen} bis {DueDate}." },
+    rechnung: { vor: "{CustomerSalutationFormal},\nfür unsere Leistungen erlauben wir uns zu berechnen:", nach: "{if AmountOpen}Bitte überweisen Sie {AmountOpen} bis {DueDate}.{else}Der Rechnungsbetrag ist bereits bezahlt. Vielen Dank!{/if}" },
     angebot: { vor: "{CustomerSalutationFormal},\nvielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen an:", nach: "Dieses Angebot gilt bis {DocumentDate+30d}." },
   },
   en: {
-    rechnung: { vor: "Dear customer,\nwe hereby invoice the following:", nach: "Please transfer {AmountOpen} by {DueDate}." },
+    rechnung: { vor: "Dear customer,\nwe hereby invoice the following:", nach: "{if AmountOpen}Please transfer {AmountOpen} by {DueDate}.{else}This invoice has already been paid. Thank you!{/if}" },
     angebot: { vor: "Dear customer,\nthank you for your enquiry. We are pleased to offer:", nach: "This quotation is valid until {DocumentDate+30d}." },
   },
 };

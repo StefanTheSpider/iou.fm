@@ -15,8 +15,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln } from "../src/lib/kreislauf/regeln.js";
-import { ORDER_INVOICE_FIELDS, ORDER_LIST_FIELDS, bestellungKurz, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
-import { festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/documents.js";
+import { ORDER_INVOICE_FIELDS, ORDER_LIST_FIELDS, bestellungKurz, shopifySuche, passtZurSuche, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
+import { belegGesperrt, festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/documents.js";
 import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
 import { counterScope, formatNumber, serieForArt, DEFAULT_SERIES, testSerie } from "../src/lib/kreislauf/numbers.js";
 import { renderTemplate } from "../src/lib/kreislauf/placeholders.js";
@@ -55,7 +55,7 @@ export async function speichere(h, id, st) {
   const enc = h.enc(text);
   await h.writeJson(datei(h, id), enc && enc !== text ? { enc } : st);
 }
-const leer = () => ({ v: 1, aktiv: false, paket: null, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {}, letzterAbruf: null, posten: null, mahnungen: {} });
+const leer = () => ({ v: 1, aktiv: false, paket: null, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, vorgaben: {}, zeitplanLetzter: {}, letzterAbruf: null, posten: null, mahnungen: {} });
 
 function log(st, e) {
   st.protokoll.push({ at: iso(), ...e });
@@ -90,11 +90,15 @@ export async function holeNachNummern(zugang, nummern, fetchImpl) {
   return (d?.orders?.edges || []).map((e) => bestellungAusShopify(e.node, { shop: zugang.domain }));
 }
 /** Seite der Bestellliste (neueste zuerst). `suche` = Shopify-Suchsyntax oder freier Text. */
-export async function holeListe(zugang, { nach = null, suche = "", n = 50 } = {}, fetchImpl) {
+export async function holeListe(zugang, { nach = null, suche = "", filter = "", n = 50 } = {}, fetchImpl) {
+  // Shopifys Freitextsuche findet zu viel (z. B. „#47473“ auch in fremden Bestellungen): Nummer und
+  // E-Mail gezielt suchen, Freitext-Treffer nachfiltern.
+  const s = shopifySuche(String(suche || "").slice(0, 200));
+  const q = [String(filter || "").slice(0, 200), s.query].filter(Boolean).join(" ") || null;
   const d = await gql(zugang, `query($n: Int!, $nach: String, $q: String) { orders(first: $n, after: $nach, reverse: true, sortKey: CREATED_AT, query: $q) { pageInfo { hasNextPage endCursor } edges { node { ${ORDER_LIST_FIELDS} } } } }`,
-    { n: Math.min(Math.max(Number(n) || 50, 1), 100), nach: nach || null, q: String(suche || "").slice(0, 200) || null }, fetchImpl);
+    { n: Math.min(Math.max(Number(n) || 50, 1), 100), nach: nach || null, q }, fetchImpl);
   return {
-    bestellungen: (d?.orders?.edges || []).map((e) => bestellungKurz(e.node, { shop: zugang.domain })),
+    bestellungen: (d?.orders?.edges || []).map((e) => bestellungKurz(e.node, { shop: zugang.domain })).filter((k) => !s.frei || passtZurSuche(k, suche)),
     weiter: d?.orders?.pageInfo?.hasNextPage ? d.orders.pageInfo.endCursor : null,
   };
 }
@@ -149,6 +153,7 @@ export function neueEreignisse(st, b) {
   if (b.zahlstatus === "paid" || b.zahlstatus === "partially_refunded" || b.zahlstatus === "refunded") neu("bestellung.bezahlt");
   if (b.versandstatus === "fulfilled") neu("bestellung.versendet");
   if (b.storniertAm) neu("bestellung.storniert");
+  if (b.geschlossenAm) neu("bestellung.abgeschlossen");
   for (const r of b.erstattungen || []) if (!g.r.includes(r.id)) { g.r.push(r.id); ev.push({ typ: "bestellung.erstattet", erstattung: r }); }
   return ev;
 }
@@ -190,7 +195,8 @@ function kontext(st, b, extra = {}) {
   const offene = (st.posten?.liste || []).filter((x) => x.offenCent > 0 && x.doc?.id !== rechnung?.id
     && ((kunde?.id && x.doc?.kundeId === kunde.id) || (mail && String(x.doc?.kunde?.email || "").toLowerCase() === mail))).length;
   const kundeStatistik = b?.kundeStatistik || st.posten ? { ...(b?.kundeStatistik || {}), offeneBestellungen: offene } : null;
-  return { bestellung: b ? { ...b, tags } : null, kunde, rechnung, kundeStatistik, jetzt: extra.jetzt || new Date(), ...extra };
+  const vg = (b && st.vorgaben?.[b.id]) || {};
+  return { bestellung: b ? { ...b, tags, ...(vg.sprache ? { sprache: vg.sprache } : {}) } : null, kunde, rechnung, kundeStatistik, jetzt: extra.jetzt || new Date(), ...extra };
 }
 
 async function nummerFuer(st, doc, deps, serieId = "") {
@@ -242,10 +248,12 @@ async function mailSchritt(st, s, ctx, deps, { an, test = false } = {}) {
   const p = st.paket || {};
   const v = [...(p.vorlagen || []), ...STANDARD_VORLAGEN].find((x) => x.id === s.vorlageId);
   if (!v) throw new Error("E-Mail-Vorlage nicht gefunden.");
-  const doc = ctx.beleg?.doc || ctx.rechnung;
+  // Ohne Beleg (z. B. „Bestellung wurde bezahlt“): Bestelldaten trotzdem für {OrderNumber}, {TrackingNumber} … bereitstellen.
+  const ob = ctx.bestellung;
+  const doc = ctx.beleg?.doc || ctx.rechnung || (ob ? { bestellung: { quelle: "shopify", shop: ob.shop, id: ob.id, nummer: ob.nummer, datum: ob.erstelltAm, tags: ob.tags, zahlart: (ob.zahlarten || []).join(", "), tracking: ob.tracking || [] } } : null);
   const tctx = { doc, kunde: doc?.kunde || ctx.kunde, firma: p.firma || {}, heute: (ctx.jetzt || new Date()).toISOString().slice(0, 10) };
   // Englische Fassung der Vorlage, wenn Beleg bzw. Kunde Englisch ist.
-  const en = (doc?.sprache || tctx.kunde?.sprache) === "en" && (v.betreffEn || v.textEn);
+  const en = (doc?.sprache || st.vorgaben?.[ctx.bestellung?.id]?.sprache || tctx.kunde?.sprache) === "en" && (v.betreffEn || v.textEn);
   if (en) tctx.sprache = "en";
   const betreff = (test ? "[TEST] " : "") + renderTemplate((en && v.betreffEn) || v.betreff || "", tctx).replace(/[\r\n]+/g, " ");
   const quelle = (en && v.textEn) || v.text || "";
@@ -265,8 +273,11 @@ async function mailSchritt(st, s, ctx, deps, { an, test = false } = {}) {
   return deps.sendeMail(p.mailKonto, { an, bcc, betreff, text, html, anhaenge, antwortAn: p.firma?.email });
 }
 
-async function belegSchritt(st, s, ctx, ereignis, deps) {
+async function belegSchritt(st, s0, ctx, ereignis, deps) {
   const b = ctx.bestellung, p = st.paket || {};
+  // Layout/Sprache, die eine frühere Regel für diese Bestellung festgelegt hat („Rechnungslayout festlegen“).
+  const vg = st.vorgaben?.[b.id] || {};
+  const s = { ...s0, layoutId: s0.layoutId || vg.layoutId || "", sprache: s0.sprache || vg.sprache || "" };
   const art = s.art || "rechnung";
   const eintrag = (st.belege[b.id] = st.belege[b.id] || { gutschriften: [] });
   let doc;
@@ -323,8 +334,8 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
 }
 
 async function schritt(st, regel, s, ctx, ereignis, deps) {
-  // Testrechnungen verlassen nie den Hub: kein Versand, keine Weitergabe an Shopify oder Webhooks.
-  if (ctx.beleg?.doc?.test && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook"].includes(s.typ)) return { uebersprungen: true, text: "Testrechnung, wird nicht versendet" };
+  // Schutz, nicht abschaltbar: Test- und Entwurfsbelege verlassen nie den Hub (auch ohne Testbetrieb).
+  if (belegGesperrt(ctx.beleg?.doc || ctx.rechnung) && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook", "mahnung"].includes(s.typ)) return { uebersprungen: true, text: "Schutz: Test- oder Entwurfsbeleg, wird nicht versendet" };
   // Testbetrieb: nichts verlässt den Hub, auch keine Mahnung und keine Mail ohne Beleg.
   if (st.paket?.testbetrieb && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook", "mahnung"].includes(s.typ)) return { uebersprungen: true, text: "Testbetrieb, wird nicht versendet" };
   switch (s.typ) {
@@ -347,6 +358,13 @@ async function schritt(st, regel, s, ctx, ereignis, deps) {
       s.typ === "tag.hinzu" ? m.add(s.tag) : m.delete(s.tag);
       st.markierungen[id] = [...m];
       return { text: `Tag „${s.tag}“ ${s.typ === "tag.hinzu" ? "gesetzt" : "entfernt"}` };
+    }
+    case "layout.festlegen": case "sprache.festlegen": {
+      const id = ctx.bestellung?.id; if (!id) return { uebersprungen: true, text: "kein Objekt" };
+      st.vorgaben = st.vorgaben || {};
+      const k = s.typ === "layout.festlegen" ? "layoutId" : "sprache";
+      st.vorgaben[id] = { ...(st.vorgaben[id] || {}), [k]: s[k] || "" };
+      return { text: s.typ === "layout.festlegen" ? `Layout „${(st.paket?.layouts || []).find((l) => l.id === s.layoutId)?.name || s.layoutId}“ festgelegt` : `Sprache ${s.sprache === "en" ? "Englisch" : "Deutsch"} festgelegt` };
     }
     case "status.setzen": {
       const e = ctx.bestellung && st.belege[ctx.bestellung.id];
@@ -482,9 +500,11 @@ async function fuehreRegelAus(st, regel, ctx, ereignis, deps, { abSchritt = 0, m
 export async function verarbeite(st, ereignis, b, deps, { nurRegelId = null } = {}) {
   const regeln = sortiereRegeln(st.paket?.regeln || []).filter((r) => (nurRegelId ? r.id === nurRegelId : ausloeserPasst(r, ereignis)));
   const ctx0 = kontext(st, b, { jetzt: deps.jetzt || new Date() });
+  const greift = [], nicht = [];
   for (const regel of regeln) {
     const ctx = { ...ctx0, rechnung: b ? rechnungFuer(st, st.belege[b.id]?.rechnung?.id) : ctx0.rechnung };
     const { neueBelege, passt } = await fuehreRegelAus(st, nurRegelId ? { ...regel, aktiv: true } : regel, ctx, ereignis, deps, { manuell: !!nurRegelId });
+    (passt ? greift : nicht).push(regel.name);
     // Folge-Ereignis „Rechnung erstellt“ (eine Ebene, keine Endlosschleifen).
     if (ereignis.typ !== "rechnung.erstellt") for (const doc of neueBelege) {
       for (const r2 of (st.paket?.regeln || []).filter((r) => ausloeserPasst(r, { typ: "rechnung.erstellt" }))) {
@@ -494,6 +514,11 @@ export async function verarbeite(st, ereignis, b, deps, { nurRegelId = null } = 
     }
     // „Danach keine weiteren Regeln“: nur wenn diese Regel gegriffen hat.
     if (passt && regel.stopp) break;
+  }
+  // Nachvollziehbar machen, was mit der Bestellung passiert ist (auch wenn keine Regel greift).
+  if (b && !nurRegelId && ereignis.typ !== "rechnung.erstellt") {
+    const name = AUSLOESER[ereignis.typ]?.label || ereignis.typ;
+    log(st, { ergebnis: "hinweis", objekt: `Bestellung ${b.nummer}`, text: `${name}: ${greift.length ? `greift: ${greift.join(", ")}` : "keine Regel greift"}${nicht.length ? ` · greift nicht: ${nicht.join(", ")}` : ""}${st.paket?.testbetrieb !== false ? " · Testbetrieb: nichts wird versendet" : ""}` });
   }
 }
 
@@ -601,6 +626,7 @@ export async function handleAutomatik(req, res, parts, h) {
     const st = await lade(h, id);
     h.send(res, 200, st ? {
       aktiv: st.aktiv, freigegebenAm: st.freigegebenAm, regeln: (st.paket?.regeln || []).length,
+      testbetrieb: st.paket?.testbetrieb !== false, regelStand: Math.max(0, ...(st.paket?.regeln || []).map((r) => Number(r.updatedAt) || 0)),
       postfach: st.paket?.mailKonto ? { email: st.paket.mailKonto.email, host: st.paket.mailKonto.host } : null,
       protokoll: st.protokoll.slice(-300).reverse(), wartend: st.warteschlange.length, eingang: st.eingang.length,
       pdf: (h.pdfVerfuegbar || pdfVerfuegbar)(), webhooks: st.webhooks || null,
@@ -627,7 +653,7 @@ export async function handleAutomatik(req, res, parts, h) {
       const st = (await lade(h, id)) || leer();
       const alt = st.paket?.mailKonto;
       if (p.mailKonto && !p.mailKonto.passwort && alt?.email === p.mailKonto.email) p.mailKonto.passwort = alt.passwort;
-      st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0, testbetrieb: !!p.testbetrieb };
+      st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0, testbetrieb: p.testbetrieb !== false };
       // Bereits von der App übernommene Kunden aus „neueKunden“ entfernen.
       st.neueKunden = st.neueKunden.filter((k) => !st.paket.kunden.some((x) => x.id === k.id));
       if (!st.aktiv) { st.aktiv = true; st.freigegebenAm = iso(); st.letzterAbruf = iso(); }
@@ -736,7 +762,7 @@ export async function handleAutomatik(req, res, parts, h) {
         return true;
       }
       const q = new URL(req.url, "http://x").searchParams;
-      const r = await (h.holeListe || holeListe)(zugang, { nach: q.get("nach"), suche: q.get("suche") || "", n: q.get("n") || 50 }, h.fetch);
+      const r = await (h.holeListe || holeListe)(zugang, { nach: q.get("nach"), suche: q.get("suche") || "", filter: q.get("filter") || "", n: q.get("n") || 50 }, h.fetch);
       h.send(res, 200, { ...r, belege: Object.fromEntries(r.bestellungen.map((b) => [b.id, belegeZu(b.id)]).filter(([, v]) => v)) });
     } catch (e) { h.send(res, 502, { error: "shopify", text: `Shopify-Bestellungen konnten nicht geladen werden: ${e.message}` }); }
     return true;
@@ -846,7 +872,7 @@ async function bestellungVerarbeiten(h, t, orderId) {
   if (!zugang) return;
   await h.withLock("automatik:" + id, async () => {
     const st = await lade(h, id);
-    if (!st?.aktiv) return;
+    if (!st?.aktiv) { console.log(`[automatik] tenant=${id} Bestellung ${orderId} gemeldet, aber Automatik ist nicht eingeschaltet (keine Zustimmung/kein Paket) – keine Regel läuft`); return; }
     const b = await (h.holeBestellung || holeBestellung)(zugang, orderId, h.fetch);
     if (!b) return;
     if (b.erstelltAm && st.freigegebenAm && new Date(b.erstelltAm) < new Date(st.freigegebenAm) && !st.gesehen[b.id]) {
@@ -878,6 +904,7 @@ export async function automatikTakt(h, { mitAbruf = false } = {}) {
           const seit = st.letzterAbruf || st.freigegebenAm || iso();
           const start = iso();
           const liste = await (h.holeGeaenderte || holeGeaenderte)(zugang, seit, h.fetch);
+          if (liste.length) console.log(`[automatik] tenant=${id} Abgleich: ${liste.length} geänderte Bestellung(en) seit ${seit}`);
           for (const b of liste) {
             if (b.erstelltAm && new Date(b.erstelltAm) < new Date(st.freigegebenAm) && !st.gesehen[b.id]) { neueEreignisse(st, b); continue; }
             for (const ev of neueEreignisse(st, b)) await verarbeite(st, ev, b, d);

@@ -1,12 +1,28 @@
 import { useState } from "react";
 import { PLAN_INFO, SEAT_INFO, PRICE_NOTE } from "../lib/billing.js";
 import BRANDING from "../branding.js";
+import { APPSTORE } from "../config.js";
 
 // Voll-Screen-Sperre, wenn kein aktives Abo (und Durchsetzung aktiv ist).
 // Zeigt die drei Tarife; „Abonnieren" öffnet die Stripe-Bezahlseite (SEPA-Lastschrift).
 export default function Paywall({ license, onSubscribe, onManage, onLogout, onClose, busy = "", error = "", branding = BRANDING }) {
   const [chosen, setChosen] = useState("pro");
   const expiredTrial = license?.status === "trialing" || license?.status === "none";
+
+  // App-Store-Version: keine Tarife, keine Kauf- oder Verwaltungs-Knöpfe.
+  if (APPSTORE) return (
+    <div className="lock-screen">
+      <div style={{ maxWidth: 520, width: "100%", textAlign: "center" }}>
+        <h1 style={{ margin: "8px 0 6px", fontSize: 22 }}>{expiredTrial ? "Dein Test ist abgelaufen" : "Kein aktives Abo"}</h1>
+        <p className="muted" style={{ marginTop: 0 }}>Für dieses Konto ist derzeit kein aktives Abo hinterlegt.</p>
+        <p className="note" style={{ marginTop: 16 }}>
+          {onClose
+            ? <button className="link-btn" onClick={onClose}>Später</button>
+            : <button className="link-btn" onClick={onLogout}>Abmelden</button>}
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="lock-screen" style={{ alignItems: "flex-start", overflowY: "auto", padding: "40px 20px" }}>
