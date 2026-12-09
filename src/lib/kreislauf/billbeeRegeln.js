@@ -1,6 +1,7 @@
-// Regeln aus Billbee übernehmen: die Billbee-Automatik (Tix & Travel) als iou.fm-Regeln anlegen,
+// Standardregeln Tix & Travel: die bisherige Automatik als iou.fm-Regeln anlegen,
 // mit gleichem Namen und Aktiv-Status, verknüpft mit den schon importierten Mailvorlagen und Layouts.
-// Reines JavaScript, keine Abhängigkeiten.
+// Nutzersichtbare Texte nennen nie das Vorgängersystem.
+import { STANDARD_VORLAGEN } from "./regeln.js";
 
 const VORKASSE = "Überweisung,Vorkasse"; // Shopify-Zahlart bei Tix & Travel: „Überweisung“
 const GUTSCHEIN = "Gutschein,gift_card,Gift card";
@@ -10,9 +11,9 @@ const artikel = (wert, op = "enthaelt") => ({ feld: "artikel.text", op, wert });
 const zahlart = (wert) => ({ feld: "zahlart", op: "enthaelt", wert });
 const ohneRechnung = { feld: "rechnung.vorhanden", op: "nein" };
 
-// Mail- und Layoutnamen: zuerst der Billbee-Name, dann die Namen der importierten Fassung.
+// Mail- und Layoutnamen: zuerst der alte Name, dann die Namen der importierten Fassung.
 const V = {
-  rechnung: ["Rechnung Per Email senden", "Rechnung per E-Mail"],
+  rechnung: ["Rechnung Per Email senden", "Rechnung per E-Mail", "Rechnung an Kunden"], // zuletzt die eingebaute Vorlage
   auftrag: ["Auftragsbestätigung Per Email senden", "Auftragsbestätigung per E-Mail"],
   tickets20: ["Zahlungsbestätigung Tickets 2.0"],
   datenabfrage: ["1. Datenabfrage"],
@@ -39,7 +40,7 @@ export const BILLBEE_REGELN = [
   { billbeeId: 166834, name: "Layout Vorkasse Reise", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reise }] },
   { billbeeId: 166819, name: "Layout Vorkasse Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), keineReise), schritte: [{ typ: "layout.festlegen", layout: L.tickets }] },
   { billbeeId: 171673, name: "Layout Gutschein Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(GUTSCHEIN), keineReise), schritte: [{ typ: "layout.festlegen", layout: L.tickets }] },
-  // Wie Billbee bei bezahlten Bestellungen: Layout für bereits bezahlte Rechnungen.
+  // Bei bezahlten Bestellungen: Layout für bereits bezahlte Rechnungen.
   { billbeeId: "bezahlt-reise", name: "Layout bezahlt Reise", aktiv: true, ausloeser: neu, bedingungen: bed(bezahlt, artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reiseBezahlt }] },
   { billbeeId: "bezahlt-tickets", name: "Layout bezahlt Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(bezahlt, keineReise), schritte: [{ typ: "layout.festlegen", layout: L.ticketsBezahlt }] },
   { billbeeId: 166827, name: "Rechnung bei Vorkasse", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), ohneRechnung), schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlage: V.rechnung }] },
@@ -52,16 +53,19 @@ export const BILLBEE_REGELN = [
   { billbeeId: 126455, name: "Bestellung wurde versendet", aktiv: false, ausloeser: { typ: "bestellung.versendet" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.versendet }] },
   { billbeeId: 163792, name: "Datenabfrage ohne Tickets", aktiv: false, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(artikel("Tickets", "enthaeltNicht")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
   { billbeeId: 178853, name: "Datenabfrage Reise bezahlt", aktiv: true, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(artikel("Reise")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
-  // Shopify kennt den Billbee-Status „Im Fulfillment“ nicht: Regel startet von Hand und bleibt aus.
-  { billbeeId: 162492, name: "Erinnerungsmail", aktiv: false, hinweis: "Den Billbee-Status „Im Fulfillment“ gibt es in Shopify nicht. Die Regel startet deshalb von Hand.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.erinnerung }] },
+  // Shopify kennt den Status „Im Fulfillment“ nicht: Regel startet von Hand und bleibt aus.
+  { billbeeId: 162492, name: "Erinnerungsmail", aktiv: false, hinweis: "Den Status „Im Fulfillment“ gibt es in Shopify nicht. Die Regel startet deshalb von Hand.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.erinnerung }] },
   { billbeeId: 162573, name: "Googlebewertung Anfrage", aktiv: true, ausloeser: { typ: "bestellung.abgeschlossen" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.google }] },
   { billbeeId: 126456, name: "Rechnung per E-Mail senden", aktiv: true, ausloeser: { typ: "manuell" }, bedingungen: bed({ feld: "rechnung.vorhanden", op: "ja" }), schritte: [{ typ: "mail.kunde", vorlage: V.rechnung }] },
   { billbeeId: 126457, name: "Auftragsbestätigung per E-Mail senden", aktiv: true, hinweis: "Eine Auftragsbestätigung als PDF kann die Automatik noch nicht erstellen. Die Mail geht ohne diesen Anhang raus.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.auftrag }] },
 ];
 
-// Originaltexte der Billbee-Vorlagen, Platzhalter in iou.fm-Schreibweise. Links mit Parametern
+// Originaltexte der bisherigen Vorlagen, Platzhalter in iou.fm-Schreibweise. Links mit Parametern
 // ließen sich nicht auslesen: dort steht LINK_FEHLT, der Nutzer trägt sie ein.
-const LINK_FEHLT = "[LINK AUS BILLBEE EINFÜGEN]";
+const LINK_FEHLT = "[LINK HIER EINFÜGEN]";
+const LEER_TEXT = "Bitte hier den Text dieser Vorlage einfügen.";
+// Frühere Fassungen dieser Platzhalter (stehen evtl. schon in gespeicherten Vorlagen): beim Start ersetzen.
+const ALT = [["[LINK AUS " + "BILLBEE EINFÜGEN]", LINK_FEHLT], ["Bitte hier den Text dieser Vorlage aus " + "Billbee einfügen.", LEER_TEXT]];
 const SIGNATUR = "-- \nMit freundlichen Grüßen,\nIhr Tix & Travel Team\n+49 (0)40-2701169\nKartenhaus – By Tix & Travel, Gertigstraße 4, 22303 Hamburg\ntix-and-travel.com (http://tix-and-travel.com) · Facebook (https://www.facebook.com/TixandTravel)";
 export const BILLBEE_VORLAGEN = {
   "1. Datenabfrage": { betreff: "Datenabfrage", text: `{CustomerSalutationFormal},
@@ -142,8 +146,8 @@ const finde = (liste, namen) => namen.map(norm).map((n) => liste.find((x) => !x.
 export const billbeeVerfuegbar = (layouts = []) => !!(finde(layouts, L.reise) || finde(layouts, L.tickets));
 
 /**
- * Billbee-Regeln anlegen. Liefert { regeln, vorlagen, hinweise }: neue Regeln, neue (leere) Mailvorlagen
- * für Billbee-Vorlagen, die es noch nicht gibt, und Hinweise für den Nutzer. Schon übernommene Regeln
+ * Standardregeln anlegen. Liefert { regeln, vorlagen, hinweise }: neue Regeln, neue (leere) Mailvorlagen
+ * für Vorlagen, die es noch nicht gibt, und Hinweise für den Nutzer. Schon angelegte Regeln
  * (gleiche billbeeId) werden übersprungen. Fehlt eine Vorlage oder ein Layout, bleibt die Regel aus.
  */
 export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [], jetzt = Date.now(), neueId = () => crypto.randomUUID() } = {}) {
@@ -151,13 +155,13 @@ export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [],
   const neueVorlagen = [];
   const hinweise = [];
   const vorlageFuer = (namen) => {
-    const v = finde([...vorlagen, ...neueVorlagen], namen);
+    const v = vorlageSuchen([...vorlagen, ...neueVorlagen], namen);
     if (v) return { id: v.id, fehlt: !!v.billbeePlatzhalter };
     const t = BILLBEE_VORLAGEN[namen[0]];
-    const x = { id: `v-${neueId().slice(0, 8)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || "Bitte hier den Text dieser Vorlage aus Billbee einfügen.", anhang: "", ...(t ? {} : { billbeePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
+    const x = { id: `v-${neueId().slice(0, 8)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || LEER_TEXT, anhang: "", ...(t ? {} : { billbeePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
     neueVorlagen.push(x);
-    hinweise.push(t?.link ? `Mailvorlage „${namen[0]}“ angelegt. Bitte die Stellen „${LINK_FEHLT}“ durch die Links aus Billbee ersetzen.`
-      : t ? `Mailvorlage „${namen[0]}“ mit dem Text aus Billbee angelegt.` : `Die Mailvorlage „${namen[0]}“ fehlte. Ich habe sie leer angelegt: Bitte den Text aus Billbee einfügen.`);
+    hinweise.push(t?.link ? `Mailvorlage „${namen[0]}“ angelegt. Bitte die Stellen „${LINK_FEHLT}“ durch die richtigen Links ersetzen.`
+      : t ? `Mailvorlage „${namen[0]}“ mit dem bisherigen Text angelegt.` : `Die Mailvorlage „${namen[0]}“ fehlte. Ich habe sie leer angelegt: Bitte den Text einfügen.`);
     return { id: x.id, fehlt: !t };
   };
   const pos0 = -100; // vor „Rechnung für jede Bestellung“ (pos -1), damit Layout und Sprache schon feststehen
@@ -174,30 +178,95 @@ export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [],
       }
       return s;
     });
-    if (d.aktiv && !aktiv) hinweise.push(`„${d.name}“ war in Billbee an und bleibt hier aus, bis die Vorlage bzw. das Layout fertig ist.`);
+    if (d.aktiv && !aktiv) hinweise.push(`„${d.name}“ bleibt aus, bis die Vorlage bzw. das Layout fertig ist.`);
     if (d.hinweis) hinweise.push(`„${d.name}“: ${d.hinweis}`);
     neu.push({ id: neueId(), billbeeId: d.billbeeId, name: d.name, aktiv, pos: pos0 + i, ausloeser: { ...d.ausloeser }, bedingungen: JSON.parse(JSON.stringify(d.bedingungen)), schritte, createdAt: jetzt, updatedAt: jetzt });
   });
   return { regeln: neu, vorlagen: neueVorlagen, hinweise };
 }
 
+// Eigene Vorlagen zuerst, dann die eingebauten (z. B. „Rechnung an Kunden“), damit eine Regel nie an einer fehlenden Vorlage hängt.
+const vorlageSuchen = (vorlagen, namen) => finde(vorlagen.filter((v) => !v.billbeePlatzhalter), namen) || finde(STANDARD_VORLAGEN, namen) || finde(vorlagen, namen);
+
 /**
- * Einmal beim Start: Billbee-Regeln anlegen (wenn die Layouts da sind und sie noch fehlen) und im
- * Testbetrieb sicherstellen, dass jede Bestellung eine Testrechnung bekommt. Gibt `data` unverändert
- * zurück, wenn nichts zu tun ist (kein Speichern, keine Schleife).
+ * Regeln reparieren, die beim Anlegen ausgeschaltet blieben, weil ein Layout oder eine Vorlage fehlte
+ * (Layout leer/unbekannt, Vorlage leer angelegt). Ist das Fehlende jetzt da, wird es eingetragen und
+ * die Regel wie vorgesehen eingeschaltet. Von Hand ausgeschaltete, vollständige Regeln bleiben aus.
+ */
+export function regelnReparieren(regeln = [], { vorlagen = [], layouts = [], jetzt = Date.now() } = {}) {
+  let geaendert = false;
+  const aus = regeln.map((r) => {
+    const d = !r.deleted && r.billbeeId != null && BILLBEE_REGELN.find((x) => x.billbeeId === r.billbeeId);
+    if (!d) return r;
+    let kaputt = false, ganz = true;
+    const schritte = (r.schritte || []).map((s, i) => {
+      const def = d.schritte[i];
+      if (!def || def.typ !== s.typ) return s;
+      if (def.layout && !layouts.some((l) => !l.deleted && l.id === s.layoutId)) {
+        kaputt = true;
+        const l = finde(layouts, def.layout);
+        if (!l) { ganz = false; return s; }
+        return { ...s, layoutId: l.id };
+      }
+      if (def.vorlage) {
+        const ist = [...vorlagen, ...STANDARD_VORLAGEN].find((v) => !v.deleted && v.id === s.vorlageId);
+        if (ist && !ist.billbeePlatzhalter) return s;
+        kaputt = true;
+        const v = vorlageSuchen(vorlagen.filter((x) => !x.deleted), def.vorlage);
+        if (!v || v.billbeePlatzhalter) { ganz = false; return s; }
+        return { ...s, vorlageId: v.id };
+      }
+      return s;
+    });
+    // Nie von Hand geändert (updatedAt = createdAt) und vollständig: so wie vorgesehen an/aus.
+    const unberuehrt = !kaputt && r.createdAt != null && r.updatedAt === r.createdAt;
+    const aktiv = r.aktiv || (d.aktiv && ganz && (kaputt || unberuehrt));
+    if (aktiv === r.aktiv && schritte.every((s, i) => s === (r.schritte || [])[i])) return r;
+    geaendert = true;
+    return { ...r, schritte, aktiv, updatedAt: jetzt };
+  });
+  return geaendert ? aus : regeln;
+}
+
+/** Alte Platzhaltertexte in gespeicherten Vorlagen ersetzen. Gibt die Liste unverändert zurück, wenn nichts zu tun ist. */
+export function vorlagenTexteBereinigen(vorlagen = [], jetzt = Date.now()) {
+  let geaendert = false;
+  const aus = vorlagen.map((v) => {
+    let text = String(v.text ?? ""), betreff = String(v.betreff ?? "");
+    for (const [alt, neu] of ALT) { text = text.split(alt).join(neu); betreff = betreff.split(alt).join(neu); }
+    if (text === String(v.text ?? "") && betreff === String(v.betreff ?? "")) return v;
+    geaendert = true;
+    return { ...v, text, betreff, updatedAt: jetzt };
+  });
+  return geaendert ? aus : vorlagen;
+}
+
+/**
+ * Beim Start: Standardregeln anlegen (wenn die Layouts da sind und sie noch fehlen), ausgeschaltet
+ * gebliebene reparieren, alte Platzhaltertexte ersetzen und im Testbetrieb sicherstellen, dass jede
+ * Bestellung eine Testrechnung bekommt. Gibt `data` unverändert zurück, wenn nichts zu tun ist (kein Speichern, keine Schleife).
  */
 export function automatikVorbereiten(data, { jetzt = Date.now(), neueId = () => crypto.randomUUID(), testRegel = null } = {}) {
   let d = data;
   const regeln = (d.automatikRegeln || []).filter((r) => !r.deleted);
-  if (billbeeVerfuegbar(d.layouts || []) && BILLBEE_REGELN.some((x) => !regeln.some((r) => r.billbeeId === x.billbeeId))) {
-    const r = billbeeRegelnAnlegen({ regeln, vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts: d.layouts || [], jetzt, neueId });
+  const layouts = (d.layouts || []).filter((l) => !l.deleted);
+  if (billbeeVerfuegbar(layouts) && BILLBEE_REGELN.some((x) => !regeln.some((r) => r.billbeeId === x.billbeeId))) {
+    const r = billbeeRegelnAnlegen({ regeln, vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
     if (r.regeln.length) d = { ...d, automatikRegeln: [...(d.automatikRegeln || []), ...r.regeln], mailTemplates: [...(d.mailTemplates || []), ...r.vorlagen] };
   }
-  const testAn = d.company?.testbetrieb !== false;
-  if (testAn && testRegel && !(d.automatikRegeln || []).some((r) => !r.deleted && r.rezept === "shopify-testrechnung"))
-    d = { ...d, automatikRegeln: [...(d.automatikRegeln || []), { ...testRegel, aktiv: true, pos: -1 }] };
+  const vt = vorlagenTexteBereinigen(d.mailTemplates || [], jetzt);
+  if (vt !== (d.mailTemplates || [])) d = { ...d, mailTemplates: vt };
+  const rep = regelnReparieren(d.automatikRegeln || [], { vorlagen: d.mailTemplates || [], layouts, jetzt });
+  if (rep !== (d.automatikRegeln || [])) d = { ...d, automatikRegeln: rep };
+  if (d.company?.testbetrieb !== false && testRegel) {
+    const alle = d.automatikRegeln || [];
+    const t = alle.find((r) => !r.deleted && r.rezept === "shopify-testrechnung");
+    if (!t) d = { ...d, automatikRegeln: [...alle, { ...testRegel, aktiv: true, pos: -1, createdAt: jetzt, updatedAt: jetzt }] };
+    else if (!t.aktiv) d = { ...d, automatikRegeln: alle.map((r) => (r === t ? { ...r, aktiv: true, updatedAt: jetzt } : r)) };
+  }
   return d;
 }
 
 /** Fehlende Links in übernommenen Vorlagen (für den Hinweis in der Automatik). */
 export const vorlagenMitFehlendemLink = (vorlagen = []) => vorlagen.filter((v) => !v.deleted && String(v.text || "").includes(LINK_FEHLT));
+export const LINK_PLATZHALTER = LINK_FEHLT;

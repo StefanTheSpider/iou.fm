@@ -1,4 +1,4 @@
-// Bestellungen: jede Shopify-Bestellung einzeln, wie in Billbee – Zahlstatus, Versand, Kunde,
+// Bestellungen: jede Shopify-Bestellung einzeln – Zahlstatus, Versand, Kunde,
 // Positionen, Zahlungen, Erstattungen und die Rechnungen dazu (echte und Testrechnungen).
 // Die Liste kommt live aus Shopify (über den Hub, der den Shopify-Zugang hält); die Belege
 // stehen im eigenen, verschlüsselten Datenbestand und werden über die Bestell-ID zugeordnet.
@@ -10,6 +10,7 @@ import { ZAHLSTATUS_TEXT, VERSANDSTATUS_TEXT, zahlartText, kundeAusBestellung, r
 import { bestellungenLaden, bestellungLaden, testbetriebAn, alleVorlagen } from "../lib/kreislauf/automatik.js";
 import { bestellungErklaeren } from "../lib/kreislauf/regeln.js";
 import { layoutTexte } from "../lib/kreislauf/pdfModel.js";
+import { firmendatenVorschlag } from "../lib/kreislauf/firmendaten.js";
 import { belegPdfHolen } from "../lib/kreislauf/belegDatei.js";
 
 const de = (iso) => (iso ? new Date(iso).toLocaleDateString("de-DE") : "—");
@@ -170,8 +171,14 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
     return bestellungErklaeren(data.automatikRegeln || [], { bestellung: x.bestellung, kunde, jetzt: new Date() }, { testbetrieb: testbetriebAn(data.company), vorlagen: alleVorlagen(data), layouts: (data.layouts || []).filter((l) => !l.deleted) });
   }, [x, data]);
 
+  const firmaAbw = useMemo(() => firmendatenVorschlag(data.company || {}, data.layouts || []), [data.company, data.layouts]);
+  const firmaUebernehmen = () => {
+    updateData((d) => ({ ...d, company: { ...(d.company || {}), ...Object.fromEntries(firmaAbw.map((a) => [a.feld, a.vorschlag])), updatedAt: Date.now() } }), true);
+    toast("Firmendaten übernommen");
+  };
+
   // Rechnungsentwurf aus der Bestellung (wird nicht versendet; festschreiben und versenden wie jede Rechnung).
-  // Layout und Sprache wie von den Regeln festgelegt (wie bei Billbee).
+  // Layout und Sprache wie von den Regeln festgelegt.
   function entwurf() {
     const b = x.bestellung;
     const { kunde, neu } = kundeAusBestellung(b, (data.customers || []).filter((k) => !k.deleted));
@@ -248,6 +255,15 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
             {x.protokoll?.length > 0 && <details style={{ marginTop: 6 }}><summary className="note">Was die Automatik getan hat ({x.protokoll.length})</summary>
               {x.protokoll.map((p, i) => <div key={i} className="note" style={{ margin: "2px 0" }}>{deZeit(p.at)} · {p.regelName ? `${p.regelName}: ` : ""}{p.text}</div>)}</details>}
             {!x.protokoll?.length && <p className="note" style={{ margin: "6px 0 0" }}>Die Automatik hat zu dieser Bestellung noch nichts protokolliert. Läuft sie auf dem Server? Siehe Hinweis oben bzw. unter Automatik.</p>}
+          </div>
+        )}
+
+        {firmaAbw.length > 0 && (
+          <div className="card" style={{ borderColor: "var(--amber)" }}>
+            <b>Deine Firmendaten weichen von deinen Layouts ab</b>
+            <p className="note" style={{ margin: "6px 0" }}>Diese Angaben stehen so auf deinen Rechnungen. In deinen importierten Layouts steht etwas anderes:</p>
+            {firmaAbw.map((a) => <div key={a.feld} className="note" style={{ margin: "2px 0" }}>{a.label}: <s>{a.ist || "leer"}</s> → <b>{a.vorschlag}</b></div>)}
+            <button className="btn small" style={{ marginTop: 8 }} onClick={firmaUebernehmen}>Werte aus dem Layout übernehmen</button>
           </div>
         )}
 

@@ -29,7 +29,7 @@ ok(r.vorlagen.length === 6 && !r.vorlagen.some((v) => v.billbeePlatzhalter), `fe
 const vf = r.vorlagen.flatMap((v) => [v.betreff, v.text].map((t) => validateTemplate(t, "email")).filter((x) => !x.ok).map((x) => `${v.name}: ${x.errors[0]?.message}`));
 ok(!vf.length, "alle Billbee-Vorlagen sind gültige Vorlagen: " + vf.join(" | "));
 ok(!r.vorlagen.some((v) => /\{(DeliveryTitle|BuyerLastname|OrderRef|TrackingNumberAvailable)\}/.test(v.text + v.betreff)), "keine Billbee-Platzhalter mehr im Text");
-ok(r.vorlagen.filter((v) => v.text.includes("[LINK AUS BILLBEE EINFÜGEN]")).map((v) => v.name).sort().join() === "1. Datenabfrage,3. Googlebewertung Anfrage" && r.hinweise.some((h) => /LINK AUS BILLBEE/.test(h)), "fehlende Links deutlich markiert, mit Hinweis");
+ok(r.vorlagen.filter((v) => v.text.includes("[LINK HIER EINFÜGEN]")).map((v) => v.name).sort().join() === "1. Datenabfrage,3. Googlebewertung Anfrage" && r.hinweise.some((h) => /LINK HIER EINFÜGEN/.test(h)), "fehlende Links deutlich markiert, mit Hinweis");
 const versendet = r.vorlagen.find((v) => v.name === "Bestellung wurde versendet");
 const mitT = renderTemplate(versendet.text, { doc: { bestellung: { nummer: "5001", tracking: [{ nummer: "00340", link: "https://track.example/00340" }] } }, kunde: { anrede: "Frau", nachname: "Müller" } });
 const ohneT = renderTemplate(versendet.text, { doc: { bestellung: { nummer: "5001", tracking: [] } }, kunde: {} });
@@ -58,7 +58,7 @@ const pos = (titel, extra) => ({ titel, sku: "Sitzplatz Kurve", merkmale: ["Tix 
 const b47485 = { nummer: "47485", zahlstatus: "paid", versandstatus: "unfulfilled", zahlarten: ["shopify_payments"], positionen: [pos("Die Toten Hosen_Nürnberg_Sa. 12.06.2027")], lieferadresse: { land: "DE" }, email: "j@example.com" };
 const e1 = bestellungErklaeren(regelnT, { bestellung: b47485, kunde: { email: "j@example.com" } }, { testbetrieb: true, vorlagen: alleV, layouts });
 ok(e1.layout === "Tickets – bezahlt", "#47485 (Kreditkarte, bezahlt): Layout „Tickets – bezahlt“ wie bei Billbee: " + e1.layout);
-ok(/Keine Regel erstellt hierfür eine echte Rechnung/.test(e1.text) && /Testrechnung/.test(e1.text), "#47485: keine echte Rechnung (wie Billbee), aber Testrechnung im Testbetrieb");
+ok(/Keine deiner Regeln erstellt hierfür eine echte Rechnung/.test(e1.text) && /Testrechnung/.test(e1.text), "#47485: keine echte Rechnung (wie Billbee), aber Testrechnung im Testbetrieb");
 ok(e1.zeilen.some((z) => z.greift && z.regel === "Tag Tickets") && e1.zeilen.some((z) => z.greift && z.regel === "Testrechnung für jede Bestellung"), "#47485: Tag Tickets (aus Artikel-Eigenschaft) und Testrechnung greifen");
 const bVk = { nummer: "47482", zahlstatus: "pending", zahlarten: ["Überweisung"], positionen: [pos("Herbert Grönemeyer_Klam")], lieferadresse: { land: "AT" } };
 const e2 = bestellungErklaeren(regelnT, { bestellung: bVk, kunde: { email: "k@example.com" } }, { testbetrieb: true, vorlagen: alleV, layouts });

@@ -8,9 +8,10 @@ import { platzhalterUmstellen } from "../lib/kreislauf/platzhalterUmstellung.js"
 // Läuft unsichtbar, solange die App offen ist (egal welcher Bereich): holt Belege und Mahnungen,
 // die die Automatik auf dem Server erstellt hat, ins eigene verschlüsselte Archiv und schickt
 // den Zahlungsstand für Mahn-Regeln. Tut nichts, wenn die Automatik aus ist.
-// Außerdem: Billbee-Regeln und die Testrechnung-für-jede-Bestellung einmal anlegen und das Paket
+// Außerdem: Standardregeln und die Testrechnung-für-jede-Bestellung einmal anlegen und das Paket
 // hochladen, sobald es vom Stand auf dem Server abweicht. Fehlt die Zustimmung, fragt ein Banner danach.
-const regelStand = (d) => Math.max(0, ...(d?.automatikRegeln || []).filter((r) => !r.deleted).map((r) => Number(r.updatedAt) || 0));
+// Auch gelöschte Regeln zählen: Löschen hebt den Stand, damit der Server die Löschung bekommt.
+const regelStand = (d) => Math.max(0, ...(d?.automatikRegeln || []).map((r) => Number(r.updatedAt) || 0));
 export default function AutomatikHintergrund({ session, data, updateData, blobs }) {
   const ref = useRef({ data, updateData, blobs });
   ref.current = { data, updateData, blobs };
@@ -21,7 +22,8 @@ export default function AutomatikHintergrund({ session, data, updateData, blobs 
   useEffect(() => {
     if (!data) return;
     const testRegel = () => regelAusRezept("shopify-testrechnung");
-    if (automatikVorbereiten(data, { testRegel: testRegel() }) !== data) updateData((d) => automatikVorbereiten(d, { testRegel: testRegel() }));
+    // Sofort speichern (nicht erst über „Änderungen speichern“), sonst gingen die Regeln beim Schließen verloren.
+    if (automatikVorbereiten(data, { testRegel: testRegel() }) !== data) updateData((d) => automatikVorbereiten(d, { testRegel: testRegel() }), true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, !!data, (data?.layouts || []).length]);
   // Gespeicherte Texte einmal auf die heutige Platzhalter-Schreibweise umstellen (danach nichts mehr zu tun).
@@ -40,7 +42,7 @@ export default function AutomatikHintergrund({ session, data, updateData, blobs 
         setServerAus(!s?.aktiv);
         if (!s?.aktiv) return;
         const d = ref.current.data;
-        if (s.regelStand !== regelStand(d) || s.testbetrieb !== A.testbetriebAn(d.company)) await A.hochladen(session, d, ref.current.blobs?.get);
+        if (regelStand(d) > (Number(s.regelStand) || 0) || s.testbetrieb !== A.testbetriebAn(d.company)) await A.hochladen(session, d, ref.current.blobs?.get);
         const v = await A.eingangUebernehmen(session, ref.current);
         if (v.anzahl) toast(`${v.anzahl} Beleg${v.anzahl === 1 ? "" : "e"} von der Automatik übernommen`);
         if (v.mahnungen) toast(`${v.mahnungen} Mahnung${v.mahnungen === 1 ? "" : "en"} von der Automatik übernommen`);

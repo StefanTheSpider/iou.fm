@@ -3,7 +3,7 @@ import { toast, toastError } from "../lib/toast.js";
 import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedingung, regelSatz, validiereRegel, regelAusRezept, sortiereRegeln, regelnExport, regelnImport } from "../lib/kreislauf/regeln.js";
 import { validateTemplate } from "../lib/kreislauf/placeholders.js";
 import * as A from "../lib/kreislauf/automatik.js";
-import { billbeeRegelnAnlegen, billbeeVerfuegbar, BILLBEE_REGELN, vorlagenMitFehlendemLink } from "../lib/kreislauf/billbeeRegeln.js";
+import { billbeeRegelnAnlegen, billbeeVerfuegbar, BILLBEE_REGELN, vorlagenMitFehlendemLink, LINK_PLATZHALTER } from "../lib/kreislauf/billbeeRegeln.js";
 import { RegelnErklaert, Tipp, PlatzhalterHilfe } from "./AutomatikHilfe.jsx";
 import TestMailKnopf from "./TestMailKnopf.jsx";
 
@@ -52,7 +52,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
   };
   const aendernUndSenden = (fn) => {
     let neu;
-    updateData((d) => (neu = fn(d)));
+    updateData((d) => (neu = fn(d)), true);
     setTimeout(() => senden(neu), 50);
   };
 
@@ -83,7 +83,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
         return { ...d, company, automatikRegeln };
       };
       let n;
-      updateData((d) => (n = neu(d)));
+      updateData((d) => (n = neu(d)), true);
       await new Promise((r) => setTimeout(r, 50));
       await A.hochladen(session, n || neu(data), blobs?.get);
       toast(an ? "Testbetrieb läuft: jede neue Bestellung bekommt eine Testrechnung, nichts wird versendet" : "Testbetrieb beendet");
@@ -121,10 +121,10 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
   };
   const billbeeUebernehmen = () => {
     const r = billbeeRegelnAnlegen({ regeln: data.automatikRegeln || [], vorlagen, layouts: data.layouts || [] });
-    if (!r.regeln.length) return toast("Die Billbee-Regeln sind schon alle übernommen");
+    if (!r.regeln.length) return toast("Die Standardregeln sind schon alle angelegt");
     aendernUndSenden((x) => ({ ...x, automatikRegeln: [...(x.automatikRegeln || []), ...r.regeln], mailTemplates: [...(x.mailTemplates || []), ...r.vorlagen] }));
     setBillbeeHinweise(r.hinweise);
-    toast(`${r.regeln.length} Regeln aus Billbee übernommen`);
+    toast(`${r.regeln.length} Standardregeln angelegt`);
   };
   const billbeeOffen = BILLBEE_REGELN.some((d) => !regeln.some((r) => r.billbeeId === d.billbeeId));
   const speichereVorlage = ({ billbeePlatzhalter, ...v }) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
@@ -164,7 +164,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
       <div className="card" style={{ borderColor: "var(--green)" }}>
         <div className="toolbar" style={{ marginTop: 0 }}><h3 style={{ margin: 0 }}>Schutz: Test und Entwürfe gehen nie raus</h3><div className="spacer" /><span className="pill">immer an</span></div>
         <p className="note" style={{ margin: "6px 0 0" }}>Testrechnungen, Entwürfe und alles mit „Test“ oder „Entwurf“ im Titel oder einer Nummer mit TEST werden <b>nie</b> an Kunden geschickt: keine E-Mail, keine Mahnung, nichts an Shopify, Webhooks oder DATEV. Das gilt für alle Regeln und auch, wenn du von Hand versendest. Diese Regel lässt sich nicht ausschalten. Nur die „Test-E-Mail“ an deine eigene Adresse geht.</p>
-        {vorlagenMitFehlendemLink(vorlagen).length > 0 && <p className="note" style={{ color: "var(--amber)", marginBottom: 0 }}>In {vorlagenMitFehlendemLink(vorlagen).map((v) => `„${v.name}“`).join(", ")} fehlt noch ein Link aus Billbee. Bitte unten bei den E-Mail-Vorlagen „[LINK AUS BILLBEE EINFÜGEN]“ ersetzen.</p>}
+        {vorlagenMitFehlendemLink(vorlagen).length > 0 && <p className="note" style={{ color: "var(--amber)", marginBottom: 0 }}>In {vorlagenMitFehlendemLink(vorlagen).map((v) => `„${v.name}“`).join(", ")} fehlt noch ein Link. Bitte unten bei den E-Mail-Vorlagen „{LINK_PLATZHALTER}“ ersetzen.</p>}
       </div>
 
       {canEdit && (
@@ -201,9 +201,9 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
         </div>
         {canEdit && billbeeVerfuegbar(data.layouts || []) && (billbeeOffen || billbeeHinweise) && (
           <div className="card" style={{ margin: "10px 0 0" }}>
-            <b>Regeln aus Billbee übernehmen</b>
-            <p className="note">Legt deine {BILLBEE_REGELN.length} Billbee-Regeln hier an, mit gleichem An/Aus-Stand und deinen importierten Mailvorlagen und Layouts. Im Testbetrieb wird dabei nichts versendet.</p>
-            {billbeeOffen && <button className="btn small" onClick={billbeeUebernehmen}>Billbee-Regeln übernehmen</button>}
+            <b>Standardregeln Tix &amp; Travel anlegen</b>
+            <p className="note">Legt deine {BILLBEE_REGELN.length} gewohnten Regeln hier an, mit gleichem An/Aus-Stand und deinen importierten Mailvorlagen und Layouts. Im Testbetrieb wird dabei nichts versendet.</p>
+            {billbeeOffen && <button className="btn small" onClick={billbeeUebernehmen}>Standardregeln anlegen</button>}
             {billbeeHinweise?.length > 0 && <ul className="note">{billbeeHinweise.map((h, i) => <li key={i}>{h}</li>)}</ul>}
           </div>
         )}

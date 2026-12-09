@@ -807,6 +807,28 @@ export async function handleAutomatik(req, res, parts, h) {
   return true;
 }
 
+/** Nachholen nur im Testbetrieb, nur einmal, und erst wenn eine aktive Regel bei neuen Bestellungen einen Beleg erstellt. */
+export const nachholenNoetig = (st) => !!st?.aktiv && st.paket?.testbetrieb !== false && !st.nachgeholt
+  && (st.paket?.regeln || []).some((r) => r.aktiv && r.ausloeser?.typ === "bestellung.neu" && (r.schritte || []).some((x) => x.typ === "beleg.erstellen"));
+
+/**
+ * Bestellungen seit `ab`, die noch keinen Beleg haben, wie neu durchlaufen lassen (Testbetrieb: es entsteht
+ * nur eine Testrechnung, nichts wird versendet). Liefert die nachgeholten Bestellnummern.
+ * shortcut: nur die ersten 50 geänderten Bestellungen (holeGeaenderte), reicht für einen Nachmittag Testbetrieb.
+ */
+export async function nachholen(st, liste, deps, ab) {
+  const erledigt = [];
+  for (const b of liste) {
+    if (!b?.id || (ab && b.erstelltAm && new Date(b.erstelltAm) < new Date(ab))) continue;
+    if (st.belege[b.id]?.test || st.belege[b.id]?.rechnung) continue;
+    await verarbeite(st, { typ: "bestellung.neu" }, b, deps);
+    if (["paid", "partially_refunded", "refunded"].includes(b.zahlstatus)) await verarbeite(st, { typ: "bestellung.bezahlt" }, b, deps);
+    erledigt.push(b.nummer);
+  }
+  st.nachgeholt = iso();
+  return erledigt;
+}
+
 /** Offene Beispiel-Rechnung (fällig vor 10 Tagen) für den Probelauf ohne echte Daten. */
 function beispielRechnung(firma, jetzt = new Date()) {
   const datum = heuteBerlin(new Date(jetzt.getTime() - 24 * TAG));
@@ -910,6 +932,12 @@ export async function automatikTakt(h, { mitAbruf = false } = {}) {
             for (const ev of neueEreignisse(st, b)) await verarbeite(st, ev, b, d);
           }
           st.letzterAbruf = start;
+          // Einmal: Bestellungen seit Beginn des Testbetriebs nachholen, die noch keine (Test-)Rechnung haben.
+          if (nachholenNoetig(st)) {
+            const ab = st.paket.firma?.testbetriebSeit || st.freigegebenAm;
+            const n = await nachholen(st, await (h.holeGeaenderte || holeGeaenderte)(zugang, ab, h.fetch), d, ab);
+            console.log(`[automatik] tenant=${id} Nachgeholt: ${n.join(", ") || "nichts"} (seit ${ab})`);
+          }
         }
         await takt(st, d, { holeBestellung: zugang ? (oid) => (h.holeBestellung || holeBestellung)(zugang, oid, h.fetch) : null });
         await speichere(h, id, st);

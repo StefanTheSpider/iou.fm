@@ -569,10 +569,10 @@
   </ol>
   <p class="note"><strong>Test beenden:</strong> im Kasten Testbetrieb auf „Testbetrieb beenden" klicken. Ab dann entstehen echte Rechnungen, und deine Regeln versenden wieder.</p>
 
-  <h3>Ich möchte meine Regeln aus Billbee übernehmen</h3>
-  <p>Das passiert von selbst: Sind deine Layouts und Mailvorlagen aus Billbee importiert, legt iou.fm beim Start deine Billbee-Regeln einmal an, mit demselben An/Aus-Stand wie in Billbee und mit deinen Mailvorlagen und Layouts verknüpft. Dazu kommen zwei Regeln, die bezahlten Bestellungen das Layout für bezahlte Rechnungen geben (Tickets oder Reise). Fehlt eine Regel einmal, kannst du sie unter <strong>Automatik → Fertige Abläufe</strong> mit <strong>„Billbee-Regeln übernehmen"</strong> nachholen.</p>
+  <h3>Ich möchte meine gewohnten Regeln (Standardregeln) nutzen</h3>
+  <p>Das passiert von selbst: Sind deine Layouts und Mailvorlagen importiert, legt iou.fm beim Start deine gewohnten Regeln einmal an, mit demselben An/Aus-Stand wie bisher und mit deinen Mailvorlagen und Layouts verknüpft. Die Regeln werden sofort gespeichert, du musst nichts bestätigen. War eine Regel ausgeschaltet, weil ihr Layout oder ihre Vorlage fehlte, schaltet iou.fm sie ein, sobald beides da ist. Fehlt eine eigene Rechnungsvorlage, nimmt die Regel die eingebaute Vorlage „Rechnung an Kunden". Dazu kommen zwei Regeln, die bezahlten Bestellungen das Layout für bezahlte Rechnungen geben (Tickets oder Reise). Fehlt eine Regel einmal, kannst du sie unter <strong>Automatik → Fertige Abläufe</strong> mit <strong>„Standardregeln anlegen"</strong> nachholen.</p>
   <ol>
-    <li>Fehlende Mailvorlagen legt iou.fm mit den Texten aus Billbee an. Wo ein Link nicht übernommen werden konnte, steht <strong>„[LINK AUS BILLBEE EINFÜGEN]"</strong>. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter <strong>E-Mail-Vorlagen</strong>, setze den Link ein und speichere.</li>
+    <li>Fehlende Mailvorlagen legt iou.fm mit den bisherigen Texten an. Wo ein Link nicht übernommen werden konnte, steht <strong>„[LINK HIER EINFÜGEN]"</strong>. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter <strong>E-Mail-Vorlagen</strong>, setze den Link ein und speichere.</li>
     <li>Siehst du oben den Hinweis <strong>„Deine Regeln laufen noch nicht"</strong>, klicke <strong>„Zustimmen und Automatik starten"</strong>. Erst dann laufen die Regeln auf dem iou.fm-Server, auch wenn die App zu ist.</li>
   </ol>
   <p class="note"><strong>Gut zu wissen:</strong> Regeln wie „Rechnungslayout festlegen" oder „Sprache festlegen" laufen vor den Regeln, die Rechnungen erstellen. So bekommt die Rechnung gleich das richtige Layout und die richtige Sprache. Das gilt auch, wenn du in der Bestellung von Hand auf „Testrechnung erstellen" bzw. „Rechnungsentwurf erstellen" klickst.</p>
@@ -585,6 +585,9 @@
     <li>welche Regeln greifen und, aufgeklappt, warum die anderen nicht greifen,</li>
     <li>was die Automatik zu dieser Bestellung schon getan hat.</li>
   </ul>
+  <p>Klickst du dort auf <strong>„Testrechnung erstellen"</strong> bzw. <strong>„Rechnungsentwurf erstellen"</strong>, bekommt die Rechnung dasselbe Layout und dieselbe Sprache, die die Regeln festlegen (z. B. „Tickets – Vorkasse (7 Tage)" bei Überweisung).</p>
+  <p class="note"><strong>Firmendaten passen nicht zum Layout?</strong> Steht in deinen importierten Layouts eine andere Adresse, Telefonnummer oder E-Mail als in deinen Firmendaten, zeigt die Bestellung einen gelben Kasten mit beiden Werten. Ein Klick auf „Werte aus dem Layout übernehmen" trägt sie in deine Firmendaten ein.</p>
+  <p class="note"><strong>Bestellungen aus dem Testbetrieb nachholen:</strong> Haben Bestellungen seit Beginn des Testbetriebs noch keine Testrechnung (z. B. weil die Regeln noch nicht liefen), holt die Automatik das einmal von selbst nach, sobald deine Regeln auf dem Server laufen. Es entstehen nur Testrechnungen, nichts wird versendet.</p>
 
   <h3>Schutz: Test und Entwürfe gehen nie raus</h3>
   <p>Diese Regel steht ganz oben in der Automatik und lässt sich nicht ausschalten: Testrechnungen, Entwürfe und alles mit „Test" oder „Entwurf" im Titel oder einer Nummer mit TEST gehen <strong>nie</strong> an Kunden. Keine E-Mail, keine Mahnung, nichts an Shopify, Webhooks oder DATEV, auch nicht, wenn du von Hand versendest. Nur die <strong>Test-E-Mail</strong> an deine eigene Adresse ist erlaubt.</p>

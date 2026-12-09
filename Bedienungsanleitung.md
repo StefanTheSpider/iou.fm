@@ -552,11 +552,11 @@ Der Testbetrieb ist von Anfang an **eingeschaltet** und bleibt es, bis du ihn au
 
 **Ich möchte den Test beenden →** im Kasten Testbetrieb auf **„Testbetrieb beenden"** klicken. Ab dann entstehen echte Rechnungen, und deine Regeln versenden wieder.
 
-### Ich möchte meine Regeln aus Billbee übernehmen
+### Ich möchte meine gewohnten Regeln (Standardregeln) nutzen
 
-Das passiert von selbst: Sind deine Layouts und Mailvorlagen aus Billbee importiert, legt iou.fm beim Start deine Billbee-Regeln einmal an, mit demselben An/Aus-Stand wie in Billbee und mit deinen Mailvorlagen und Layouts verknüpft. Dazu kommen zwei Regeln, die bezahlten Bestellungen das Layout für bezahlte Rechnungen geben (Tickets oder Reise). Fehlt eine Regel einmal, kannst du sie unter **Automatik → Fertige Abläufe** mit **„Billbee-Regeln übernehmen"** nachholen.
+Das passiert von selbst: Sind deine Layouts und Mailvorlagen importiert, legt iou.fm beim Start deine gewohnten Regeln einmal an, mit demselben An/Aus-Stand wie bisher und mit deinen Mailvorlagen und Layouts verknüpft. Die Regeln werden sofort gespeichert, du musst nichts bestätigen. War eine Regel ausgeschaltet, weil ihr Layout oder ihre Vorlage fehlte, schaltet iou.fm sie ein, sobald beides da ist. Fehlt eine eigene Rechnungsvorlage, nimmt die Regel die eingebaute Vorlage „Rechnung an Kunden". Dazu kommen zwei Regeln, die bezahlten Bestellungen das Layout für bezahlte Rechnungen geben (Tickets oder Reise). Fehlt eine Regel einmal, kannst du sie unter **Automatik → Fertige Abläufe** mit **„Standardregeln anlegen"** nachholen.
 
-1. Fehlende Mailvorlagen legt iou.fm mit den Texten aus Billbee an. Wo ein Link nicht übernommen werden konnte, steht **„[LINK AUS BILLBEE EINFÜGEN]"**. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter **E-Mail-Vorlagen**, setze den Link ein und speichere.
+1. Fehlende Mailvorlagen legt iou.fm mit den bisherigen Texten an. Wo ein Link nicht übernommen werden konnte, steht **„[LINK HIER EINFÜGEN]"**. Die Automatik zeigt dir, welche Vorlagen das betrifft: Öffne sie unter **E-Mail-Vorlagen**, setze den Link ein und speichere.
 2. Siehst du oben den Hinweis **„Deine Regeln laufen noch nicht"**, klicke **„Zustimmen und Automatik starten"**. Erst dann laufen die Regeln auf dem iou.fm-Server, auch wenn die App zu ist.
 
 **Gut zu wissen:** Regeln wie **„Rechnungslayout festlegen"** oder **„Sprache festlegen"** laufen vor den Regeln, die Rechnungen erstellen. So bekommt die Rechnung gleich das richtige Layout und die richtige Sprache. Das gilt auch, wenn du in der Bestellung von Hand auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"** klickst.
@@ -569,6 +569,12 @@ Das passiert von selbst: Sind deine Layouts und Mailvorlagen aus Billbee importi
 - welches Layout und welche Sprache die Rechnung bekommt,
 - welche Regeln greifen und, aufgeklappt, warum die anderen nicht greifen,
 - was die Automatik zu dieser Bestellung schon getan hat.
+
+Klickst du dort auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"**, bekommt die Rechnung dasselbe Layout und dieselbe Sprache, die die Regeln festlegen (z. B. „Tickets – Vorkasse (7 Tage)" bei Überweisung).
+
+**Firmendaten passen nicht zum Layout?** Steht in deinen importierten Layouts eine andere Adresse, Telefonnummer oder E-Mail als in deinen Firmendaten, zeigt die Bestellung einen gelben Kasten mit beiden Werten. Ein Klick auf **„Werte aus dem Layout übernehmen"** trägt sie in deine Firmendaten ein.
+
+**Bestellungen aus dem Testbetrieb nachholen:** Haben Bestellungen seit Beginn des Testbetriebs noch keine Testrechnung (z. B. weil die Regeln noch nicht liefen), holt die Automatik das einmal von selbst nach, sobald deine Regeln auf dem Server laufen. Es entstehen nur Testrechnungen, nichts wird versendet.
 
 ### Schutz: Test und Entwürfe gehen nie raus
 

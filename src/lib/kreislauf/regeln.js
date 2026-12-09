@@ -423,7 +423,7 @@ export function bestellungErklaeren(regeln = [], ctx, { testbetrieb = true, vorl
   const layout = layouts.find((l) => l.id === layoutId)?.name || "";
   const text = echt
     ? `Eine Rechnung entsteht automatisch${mail ? " und geht sofort per E-Mail an den Kunden" : ""}.${testbetrieb ? " Im Testbetrieb nur als Testrechnung, der Versand ist gesperrt." : ""}`
-    : test || testbetrieb ? "Keine Regel erstellt hierfür eine echte Rechnung (wie bei Billbee: automatisch nur bei Vorkasse und Gutschein). Im Testbetrieb bekommt die Bestellung eine Testrechnung, die nie versendet wird."
+    : test || testbetrieb ? "Keine deiner Regeln erstellt hierfür eine echte Rechnung. Im Testbetrieb bekommt die Bestellung eine Testrechnung, die nie versendet wird."
       : "Keine Regel erstellt hierfür automatisch eine Rechnung. Du kannst sie unten von Hand erstellen.";
   return { zeilen, layoutId, layout, sprache, text };
 }
