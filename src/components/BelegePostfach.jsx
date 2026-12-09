@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment } from "react";
-import { postfachAktiv, postfachVerbinden, postfachManuell, postfachSenden, gueltig, istDatevAdresse } from "../lib/postfach.js";
+import { postfachAktiv, postfachVerbinden, postfachManuell, postfachSenden, gueltig, istDatevAdresse, bytesToB64 } from "../lib/postfach.js";
+import { eigeneAdresse, KEINE_EIGENE_ADRESSE, testBetreff, testText, testPdf } from "../lib/kreislauf/testMail.js";
 
 // ALTER Weg (Versand über Resend von belege-<token>@iou-tech.com + Cloudflare-Empfang der
 // DATEV-Bestätigung) bleibt AUS: DATEV lehnt ihn ab, weil Resend/SES den Umschlag-Absender
@@ -73,6 +74,24 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
     try {
       await postfachSenden(konto, { an: [konto.email], betreff: "iou.fm: Test-Mail", text: "Dein Postfach ist mit iou.fm verbunden. Belege an Steuerberater und DATEV werden von dieser Adresse gesendet." });
       setMsg(`✓ Test-Mail an ${konto.email} gesendet – schau in dein Postfach.`);
+    } catch (e) { setErr(e.message || "Test fehlgeschlagen."); } finally { setBusy(""); }
+  }
+
+  // Test-Belegversand: dieselbe Beleg-E-Mail wie an Steuerberater/DATEV, mit einem Testbeleg
+  // als PDF, aber nur an die eigene Adresse. Geht über denselben Weg (eigenes Postfach oder iou.fm).
+  async function testBelegversand() {
+    setErr(""); setMsg("");
+    const an = eigeneAdresse(data || {});
+    if (!an) return setErr(KEINE_EIGENE_ADRESSE);
+    const empf = [cfg?.belegEmail, pfAktiv ? cfg?.datevEmail : ""].filter(Boolean).join(", ");
+    const betreff = testBetreff("Belege (1)");
+    const text = testText("Anbei 1 Beleg(e).\n\nGesendet mit iou.fm.", empf);
+    const bytes = testPdf("Testbeleg von iou.fm");
+    setBusy("belegtest");
+    try {
+      if (pfAktiv) await postfachSenden(konto, { an: [an], betreff, text, files: [{ filename: "Testbeleg.pdf", content: bytesToB64(bytes) }] });
+      else await inbox.testMail({ to: an, subject: betreff, text, attachments: [{ filename: "Testbeleg.pdf", bytes }], art: "test" });
+      setMsg(`✓ Test-Belegversand an ${an} gesendet${pfAktiv ? ` (über dein Postfach ${konto.email})` : ""}. Steuerberater und DATEV haben nichts bekommen.`);
     } catch (e) { setErr(e.message || "Test fehlgeschlagen."); } finally { setBusy(""); }
   }
 
@@ -231,6 +250,11 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
               <input type="checkbox" checked={!!iopts.autoSendBelege} onChange={(e) => setAutoSendInvoices(e.target.checked)} />
               <span><strong>Bezahlte Rechnungen</strong> – nach jedem Rechnungs-SEPA-Lauf gehen die Rechnungs-PDFs an dieselben Empfänger. <span className="muted">(wird sofort gespeichert)</span></span>
             </label>
+          )}
+          {(pfAktiv || inbox.testMail) && (
+            <div className="toolbar" style={{ marginTop: 8 }}>
+              <button className="btn ghost small" disabled={busy === "belegtest"} onClick={testBelegversand} title="Schickt dir eine Beleg-E-Mail mit Testbeleg, so wie sie an Steuerberater/DATEV ginge. Nur an deine eigene Adresse.">{busy === "belegtest" ? "Sende…" : "Test-Belegversand an mich"}</button>
+            </div>
           )}
 
           {DATEV_ENABLED && (

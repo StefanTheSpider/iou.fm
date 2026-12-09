@@ -123,7 +123,7 @@ export function postenAusBelegen(documents = [], matches = []) {
   const bezahlt = new Map();
   for (const m of matches) for (const z of m.zuordnungen || []) bezahlt.set(z.postenId, (bezahlt.get(z.postenId) || 0) + z.betragCent);
   return documents
-    .filter((d) => d.lockedAt && ["rechnung"].includes(d.art) && !["storniert", "bezahlt"].includes(d.status))
+    .filter((d) => d.lockedAt && !d.test && ["rechnung"].includes(d.art) && !["storniert", "bezahlt"].includes(d.status))
     .map((d) => ({
       id: d.id, art: "debitor", nummer: d.nummer, bruttoCent: d.summen.bruttoCent,
       offenCent: d.summen.offenCent - (bezahlt.get(d.id) || 0), kundeId: d.kundeId,

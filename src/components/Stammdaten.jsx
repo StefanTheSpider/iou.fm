@@ -624,6 +624,17 @@ function AccountantSettings({ accountant }) {
     try { const r = await accountant.sendNow(sendMonth || undefined); setMsg(`Versand ausgelöst für ${r.month || sendMonth} an ${r.to || email}.`); }
     catch (e) { setErr(e.message); } finally { setBusy(""); }
   }
+  // Test: derselbe Report nur an die eigene CC-Adresse. Speichert vorher die Eingaben.
+  async function sendTest() {
+    setErr(""); setMsg("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cc.trim())) return setErr("Trag unter „CC (eigene Adresse)“ deine E-Mail-Adresse ein. Dorthin geht die Test-E-Mail.");
+    setBusy("test");
+    try {
+      await accountant.save({ email: email.trim(), cc: cc.trim(), enabled });
+      const r = await accountant.sendTest(sendMonth || undefined);
+      setMsg(`Test-E-Mail für ${r.month || sendMonth} an ${r.to || cc} gesendet. Der Steuerberater hat nichts bekommen.`);
+    } catch (e) { setErr(e.message); } finally { setBusy(""); }
+  }
 
   return (
     <div className="card">
@@ -653,9 +664,10 @@ function AccountantSettings({ accountant }) {
         <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>Monat
           <input type="month" value={sendMonth} onChange={(e) => setSendMonth(e.target.value)} style={{ maxWidth: 170 }} />
         </label>
+        {accountant.sendTest && <button className="btn ghost" onClick={sendTest} disabled={!!busy || !sendMonth} title="Schickt dir den Report für den gewählten Monat. Nur an deine CC-Adresse.">{busy === "test" ? "Sende…" : "Test an mich"}</button>}
         <button className="btn" onClick={sendNow} disabled={!!busy || !email.trim() || !sendMonth}>{busy === "send" ? "Sende…" : "Monat jetzt senden"}</button>
       </div>
-      <p className="note" style={{ margin: "6px 0 0", fontSize: 12 }}>Schickt den Report für den gewählten Monat sofort (an Steuerberater + CC an dich) – z. B. um einen Monat nachträglich oder korrigiert zu versenden.</p>
+      <p className="note" style={{ margin: "6px 0 0", fontSize: 12 }}>Schickt den Report für den gewählten Monat sofort (an Steuerberater + CC an dich) – z. B. um einen Monat nachträglich oder korrigiert zu versenden. „Test an mich“ schickt denselben Report nur an deine CC-Adresse.</p>
     </div>
   );
 }

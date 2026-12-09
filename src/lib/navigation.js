@@ -53,6 +53,7 @@ export function bereiche(ctx = {}) {
     },
     {
       id: "shop", titel: "Shop", items: [
+        { id: "bestellungen", label: "Bestellungen", icon: "box", text: "Jede Bestellung mit Zahlstatus und Rechnung" },
         { id: "anfragen", label: "Rückbuchungen", icon: "undo", text: "Rückbuchungen aus dem Shop" },
         { id: "stornos", label: "Stornos", icon: "x", text: "Stornierte Bestellungen" },
         { id: "versand", label: "Versand-Archiv", icon: "truck", text: "Versendete Bestellungen" },

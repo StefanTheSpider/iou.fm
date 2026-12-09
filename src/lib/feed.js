@@ -172,10 +172,10 @@ export async function pushAppRefunds(session, refunds) {
   } catch { /* offline egal – läuft beim nächsten Mal */ }
 }
 
-export async function sendAccountantNow(session, month) {
+export async function sendAccountantNow(session, month, { test = false } = {}) {
   const r = await fetch(api(`/api/tenants/${session.tenantId}/accountant/send-now`), {
     method: "POST", headers: { ...auth(session), "Content-Type": "application/json" },
-    body: JSON.stringify(month ? { month } : {}),
+    body: JSON.stringify({ ...(month ? { month } : {}), ...(test ? { test: true } : {}) }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || j.error || `Versand fehlgeschlagen (${r.status}).`);

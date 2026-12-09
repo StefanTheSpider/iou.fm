@@ -202,7 +202,7 @@ function istText(def, ist) {
 // ------------------------------------------------------------------- Schritte ---
 export const FORMATE_TEXT = { auto: "E-Rechnung passend zum Kunden", pdf: "nur PDF (keine E-Rechnung)", "zugferd-en16931": "ZUGFeRD", "xrechnung-cii": "XRechnung", "xrechnung-ubl": "XRechnung (UBL)" };
 export const SCHRITTE = {
-  "beleg.erstellen": { label: "Beleg erstellen", satz: (s) => `${{ rechnung: "Rechnung", gutschrift: "Gutschrift", storno: "Stornorechnung", auftrag: "Auftragsbestätigung" }[s.art || "rechnung"]} erstellen (${[FORMATE_TEXT[s.format || "auto"], s.sprache === "en" ? "auf Englisch" : "", s.steuerfall === "R25" ? "als Reiseleistung § 25" : s.steuerfall === "D25A" ? "differenzbesteuert § 25a" : "", s.zahlungszielTage !== "" && s.zahlungszielTage != null ? `zahlbar in ${s.zahlungszielTage} Tagen` : "", s.serieId ? `Nummernkreis ${s.serieId}` : ""].filter(Boolean).join(", ")})` },
+  "beleg.erstellen": { label: "Beleg erstellen", satz: (s) => s.test ? `Testrechnung erstellen (Nummernkreis TEST, wird nicht versendet${s.sprache === "en" ? ", auf Englisch" : ""})` : `${{ rechnung: "Rechnung", gutschrift: "Gutschrift", storno: "Stornorechnung", auftrag: "Auftragsbestätigung" }[s.art || "rechnung"]} erstellen (${[FORMATE_TEXT[s.format || "auto"], s.sprache === "en" ? "auf Englisch" : "", s.steuerfall === "R25" ? "als Reiseleistung § 25" : s.steuerfall === "D25A" ? "differenzbesteuert § 25a" : "", s.zahlungszielTage !== "" && s.zahlungszielTage != null ? `zahlbar in ${s.zahlungszielTage} Tagen` : "", s.serieId ? `Nummernkreis ${s.serieId}` : ""].filter(Boolean).join(", ")})` },
   "mail.kunde": { label: "E-Mail an Kunden", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an den Kunden senden${s.bcc ? ` (Kopie an ${s.bcc})` : ""}` },
   "mail.adresse": { label: "E-Mail an Adresse", satz: (s, v) => `E-Mail „${vorlageName(v, s.vorlageId)}“ an ${s.an || "?"} senden` },
   webhook: { label: "Andere Adresse benachrichtigen (Webhook)", satz: (s) => `Daten an ${s.url || "?"} melden` },
@@ -251,11 +251,12 @@ export function validiereRegel(r, { vorlagen = [], layouts = [] } = {}) {
   });
   pruefe(r.bedingungen);
   if (!(r.schritte || []).length) fehler.push("Die Regel braucht mindestens einen Schritt.");
-  let belegDa = false;
+  let belegDa = false, testDa = false;
   (r.schritte || []).forEach((s, i) => {
     const n = `Schritt ${i + 1}`;
     if (!SCHRITTE[s.typ]) return fehler.push(`${n}: unbekannte Aktion.`);
-    if (s.typ === "beleg.erstellen") belegDa = true;
+    if (s.typ === "beleg.erstellen") { belegDa = true; testDa = testDa || !!s.test; }
+    if (testDa && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook"].includes(s.typ)) fehler.push(`${n}: Testrechnungen werden nie versendet oder weitergegeben. Bitte diesen Schritt entfernen.`);
     if ((s.typ === "mail.kunde" || s.typ === "mail.adresse") && !vorlagen.some((v) => v.id === s.vorlageId)) fehler.push(`${n}: Bitte eine E-Mail-Vorlage wählen.`);
     if (s.typ === "mail.adresse" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.an || "")) fehler.push(`${n}: Die E-Mail-Adresse ist ungültig.`);
     if (s.bcc && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.bcc)) fehler.push(`${n}: Die Kopie-Adresse ist ungültig.`);
@@ -338,6 +339,9 @@ export const STANDARD_VORLAGEN = [
 ];
 
 export const REZEPTE = [
+  { id: "shopify-testrechnung", titel: "Testbetrieb: Testrechnung für jede Bestellung", text: "Jede neue Bestellung bekommt eine Rechnung im eigenen Nummernkreis TEST. Sie wird nicht versendet, nicht gemahnt und nicht an DATEV gegeben. So prüfst du alles in Ruhe, bevor echte Rechnungen rausgehen.",
+    regel: { name: "Testrechnung für jede Bestellung", ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [] },
+      schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto", test: true }] } },
   { id: "shopify-rechnung-sofort", titel: "Shopify-Bestellung: Rechnung sofort mailen", text: "Jede neue Bestellung bekommt sofort eine Rechnung per E-Mail.",
     regel: { name: "Rechnung sofort mailen", ausloeser: { typ: "bestellung.neu" }, bedingungen: { modus: "alle", liste: [{ feld: "kunde.email", op: "ja" }] },
       schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlageId: "v-rechnung" }] } },

@@ -15,10 +15,10 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { REZEPTE, STANDARD_VORLAGEN, AUSLOESER, ausloeserPasst, plane, probelauf, fortsetzen, zeitplanFaellig, formatFuerKunde, ausfuehrungsSchluessel, SCHRITTE, sortiereRegeln } from "../src/lib/kreislauf/regeln.js";
-import { ORDER_INVOICE_FIELDS, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
+import { ORDER_INVOICE_FIELDS, ORDER_LIST_FIELDS, bestellungKurz, bestellungAusShopify, kundeAusBestellung, rechnungAusBestellung, gutschriftAusErstattung, beispielBestellung } from "../src/lib/kreislauf/shopifyBeleg.js";
 import { festschreiben, stornieren, faelligAm } from "../src/lib/kreislauf/documents.js";
 import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
-import { counterScope, formatNumber, serieForArt, DEFAULT_SERIES } from "../src/lib/kreislauf/numbers.js";
+import { counterScope, formatNumber, serieForArt, DEFAULT_SERIES, testSerie } from "../src/lib/kreislauf/numbers.js";
 import { renderTemplate } from "../src/lib/kreislauf/placeholders.js";
 import { belegZuPdfDaten, pdfDateiname, layoutTexte, belegTexte } from "../src/lib/kreislauf/pdfModel.js";
 import { buildEInvoice } from "../src/lib/einvoice/index.js";
@@ -88,6 +88,15 @@ export async function holeNachNummern(zugang, nummern, fetchImpl) {
   const q = nummern.map((n) => `name:${String(n).replace(/[^0-9A-Za-z#-]/g, "")}`).join(" OR ");
   const d = await gql(zugang, `query($q: String!) { orders(first: 50, query: $q) { edges { node { ${ORDER_INVOICE_FIELDS} } } } }`, { q }, fetchImpl);
   return (d?.orders?.edges || []).map((e) => bestellungAusShopify(e.node, { shop: zugang.domain }));
+}
+/** Seite der Bestellliste (neueste zuerst). `suche` = Shopify-Suchsyntax oder freier Text. */
+export async function holeListe(zugang, { nach = null, suche = "", n = 50 } = {}, fetchImpl) {
+  const d = await gql(zugang, `query($n: Int!, $nach: String, $q: String) { orders(first: $n, after: $nach, reverse: true, sortKey: CREATED_AT, query: $q) { pageInfo { hasNextPage endCursor } edges { node { ${ORDER_LIST_FIELDS} } } } }`,
+    { n: Math.min(Math.max(Number(n) || 50, 1), 100), nach: nach || null, q: String(suche || "").slice(0, 200) || null }, fetchImpl);
+  return {
+    bestellungen: (d?.orders?.edges || []).map((e) => bestellungKurz(e.node, { shop: zugang.domain })),
+    weiter: d?.orders?.pageInfo?.hasNextPage ? d.orders.pageInfo.endCursor : null,
+  };
 }
 export async function holeLetzte(zugang, n = 20, fetchImpl) {
   const d = await gql(zugang, `query($n: Int!) { orders(first: $n, reverse: true, sortKey: CREATED_AT) { edges { node { ${ORDER_INVOICE_FIELDS} } } } }`, { n }, fetchImpl);
@@ -186,6 +195,12 @@ function kontext(st, b, extra = {}) {
 
 async function nummerFuer(st, doc, deps, serieId = "") {
   const serien = st.paket?.numberSeries?.length ? st.paket.numberSeries : DEFAULT_SERIES;
+  // Testrechnungen immer im Test-Kreis, nie in einem echten Rechnungskreis.
+  if (doc.test) {
+    const t = testSerie(serien);
+    const value = await deps.naechsteNummer("test", counterScope(t, doc.datum), { start: Number(t.start) || 1, ref: doc.id });
+    return formatNumber(t.muster, value, doc.datum);
+  }
   const id = serieId && serien.some((x) => x.id === serieId) ? serieId : serieForArt(doc.art);
   const s = serien.find((x) => x.id === id) || DEFAULT_SERIES.find((x) => x.id === id);
   const value = await deps.naechsteNummer(id, counterScope(s, doc.datum), { start: Number(s.start) || 1, ref: doc.id });
@@ -255,7 +270,16 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
   const art = s.art || "rechnung";
   const eintrag = (st.belege[b.id] = st.belege[b.id] || { gutschriften: [] });
   let doc;
-  if (art === "rechnung") {
+  const test = !!s.test && art === "rechnung";
+  if (test) {
+    // Testrechnung: eigener Platz je Bestellung, blockiert die echte Rechnung nicht.
+    if (eintrag.test) return { text: `Testrechnung ${eintrag.test.nummer} gibt es schon`, uebersprungen: true };
+    const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
+    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
+    // Abweichungen nicht als Entwurf parken, sondern als Hinweis am Testbeleg zeigen: genau dafür ist der Test da.
+    doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
+    ctx.testWarnungen = r.warnungen;
+  } else if (art === "rechnung") {
     if (eintrag.rechnung) return { text: `Rechnung ${eintrag.rechnung.nummer} gibt es schon`, uebersprungen: true };
     const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
     const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
@@ -281,19 +305,23 @@ async function belegSchritt(st, s, ctx, ereignis, deps) {
   const format = formatFuerKunde(doc.kunde || ctx.kunde, s.format || "auto");
   const { pdf, xml, format: fmt } = await pdfUndXml(st, doc, format, deps, s.layoutId);
   const leicht = { ...doc, blobs: undefined };
-  if (art === "rechnung") eintrag.rechnung = leicht;
+  if (test) eintrag.test = { id: doc.id, nummer: doc.nummer, datum: doc.datum };
+  else if (art === "rechnung") eintrag.rechnung = leicht;
   else if (art === "gutschrift") eintrag.gutschriften.push({ erstattungId: ereignis.erstattung.id, nummer: doc.nummer });
   else eintrag.storno = doc.nummer;
   const kundeNeu = ctx.kunde && !(p.kunden || []).some((k) => k.id === ctx.kunde.id) && !st.neueKunden.some((k) => k.id === ctx.kunde.id);
   if (kundeNeu) { st.neueKunden.push(ctx.kunde); st.eingang.push({ id: crypto.randomUUID(), art: "kunde", at: iso(), kunde: ctx.kunde }); }
-  st.eingang.push({ id: crypto.randomUUID(), art: "beleg", at: iso(), doc, format: fmt, pdf: b64(pdf), xml });
+  st.eingang.push({ id: crypto.randomUUID(), art: "beleg", at: iso(), doc, format: fmt, pdf: b64(pdf), xml, ...(test && ctx.testWarnungen?.length ? { warnungen: ctx.testWarnungen } : {}) });
   if (st.eingang.length > MAX_EINGANG) log(st, { ergebnis: "hinweis", text: `Der Eingang hat ${st.eingang.length} Belege. Bitte die App öffnen, damit sie übernommen werden.` });
   ctx.beleg = { doc, pdf, xml, format: fmt };
+  if (test) return { text: `Testrechnung ${doc.nummer} erstellt (wird nicht versendet)${ctx.testWarnungen?.length ? ". Hinweis: " + ctx.testWarnungen.join(" ") : ""}`, neuerBeleg: null };
   if (art === "rechnung") ctx.rechnung = leicht;
   return { text: `${doc.nummer} erstellt (${fmt === "pdf" ? "PDF" : fmt.startsWith("xrechnung") ? "XRechnung" : "ZUGFeRD"})`, neuerBeleg: art === "rechnung" ? doc : null };
 }
 
 async function schritt(st, regel, s, ctx, ereignis, deps) {
+  // Testrechnungen verlassen nie den Hub: kein Versand, keine Weitergabe an Shopify oder Webhooks.
+  if (ctx.beleg?.doc?.test && ["mail.kunde", "mail.adresse", "shopify.anhaengen", "webhook"].includes(s.typ)) return { uebersprungen: true, text: "Testrechnung, wird nicht versendet" };
   switch (s.typ) {
     case "beleg.erstellen": return belegSchritt(st, s, ctx, ereignis, deps);
     case "mail.kunde": {
@@ -684,6 +712,28 @@ export async function handleAutomatik(req, res, parts, h) {
     const p = { ...(st.paket || {}), kunden: b.kunden || st.paket?.kunden || [] };
     const faelle = liste.map((best) => kontext({ ...st, paket: p }, best, { jetzt: new Date() }));
     h.send(res, 200, { musterdaten, ergebnisse: probelauf({ ...b.regel, aktiv: true }, faelle, { vorlagen: [...(b.vorlagen || []), ...STANDARD_VORLAGEN] }) });
+    return true;
+  }
+  // GET /automatik/bestellungen?nach=&suche= – Bestellliste für die Ansicht „Bestellungen“
+  // GET /automatik/bestellungen/:id – eine Bestellung mit allen Details
+  // Liest nur aus Shopify, braucht keine eingeschaltete Automatik. Belege der Automatik werden
+  // mitgeliefert, damit die App sie auch vor der Übernahme zeigen kann.
+  if (sub === "bestellungen" && req.method === "GET") {
+    const zugang = h.shopifyZugang?.(t);
+    if (!zugang) { h.send(res, 400, { error: "shopify_fehlt" }); return true; }
+    const st = await lade(h, id);
+    const belegeZu = (oid) => { const e = st?.belege?.[oid]; return e ? { rechnung: e.rechnung ? { id: e.rechnung.id, nummer: e.rechnung.nummer, datum: e.rechnung.datum } : null, test: e.test || null, gutschriften: e.gutschriften || [], storno: e.storno || null } : null; };
+    try {
+      if (parts[5]) {
+        const b = await (h.holeBestellung || holeBestellung)(zugang, decodeURIComponent(parts[5]), h.fetch);
+        if (!b) { h.send(res, 404, { error: "not_found" }); return true; }
+        h.send(res, 200, { bestellung: b, belege: belegeZu(b.id), protokoll: (st?.protokoll || []).filter((p) => p.objekt === `Bestellung ${b.nummer}`).slice(-30).reverse() });
+        return true;
+      }
+      const q = new URL(req.url, "http://x").searchParams;
+      const r = await (h.holeListe || holeListe)(zugang, { nach: q.get("nach"), suche: q.get("suche") || "", n: q.get("n") || 50 }, h.fetch);
+      h.send(res, 200, { ...r, belege: Object.fromEntries(r.bestellungen.map((b) => [b.id, belegeZu(b.id)]).filter(([, v]) => v)) });
+    } catch (e) { h.send(res, 502, { error: "shopify", text: `Shopify-Bestellungen konnten nicht geladen werden: ${e.message}` }); }
     return true;
   }
   // POST /automatik/manuell { regelId, bestellnummern: [] }

@@ -32,6 +32,10 @@ export const manuell = (s, regelId, bestellnummern, f) => call(s, "/manuell", { 
 export const holeEingang = (s, f) => call(s, "/eingang", {}, f);
 export const quittieren = (s, ids, f) => call(s, "/eingang/quittung", { method: "POST", body: { ids } }, f);
 export const offeneSenden = (s, posten, f) => call(s, "/offene", { method: "PUT", body: { posten } }, f);
+// Bestellungen aus Shopify (über den Hub, der den Shopify-Zugang hält).
+export const bestellungenLaden = (s, { nach = "", suche = "" } = {}, f) =>
+  call(s, `/bestellungen?${new URLSearchParams({ ...(nach ? { nach } : {}), ...(suche ? { suche } : {}) })}`, {}, f);
+export const bestellungLaden = (s, id, f) => call(s, `/bestellungen/${encodeURIComponent(id)}`, {}, f);
 export const manuellRechnungen = (s, regelId, rechnungsnummern, f) => call(s, "/manuell", { method: "POST", body: { regelId, rechnungsnummern } }, f);
 
 /**

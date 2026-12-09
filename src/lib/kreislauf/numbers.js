@@ -48,6 +48,17 @@ export const DEFAULT_SERIES = [
   { id: "rechnung", art: "rechnung", muster: "RE-{YYYY}-{Counter:5}", reset: "jaehrlich" },
   { id: "gutschrift", art: "gutschrift", muster: "GS-{YYYY}-{Counter:4}", reset: "jaehrlich" },
 ];
+// Testrechnungen: eigener Kreis, damit echte Rechnungsnummern lückenlos bleiben. Testbelege
+// werden nie versendet, nicht gemahnt, nicht abgeglichen und nicht an DATEV übergeben.
+export const TEST_SERIE = { id: "test", art: "rechnung", test: true, name: "Testrechnungen", muster: "TEST-{YYYY}-{Counter:5}", reset: "jaehrlich" };
+/** Nummernkreise inklusive Test-Kreis (falls noch nicht angelegt). */
+export const mitTestSerie = (series) => {
+  const cur = series?.length ? series : DEFAULT_SERIES;
+  return cur.some((s) => s.id === "test") ? cur : [...cur, TEST_SERIE];
+};
+/** Der Test-Kreis aus den eigenen Nummernkreisen (oder der Standard). */
+export const testSerie = (series) => (series || []).find((s) => s.id === "test" && !s.deleted) || TEST_SERIE;
+
 // Storno, Abschlag, Teil- und Schlussrechnung laufen im Rechnungskreis mit (eine fortlaufende
 // Folge für alle Rechnungsbelege).
 export const serieForArt = (art) =>

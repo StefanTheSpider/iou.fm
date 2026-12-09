@@ -117,12 +117,54 @@ export function bestellungAusShopify(node, { shop = "" } = {}) {
     lieferadresse: liefer,
     positionen,
     versand,
+    zahlungen: (node.transactions || []).map((t) => ({ art: String(t.kind || "").toLowerCase(), status: String(t.status || "").toLowerCase(), zahlart: zahlartText([t.gateway].filter(Boolean)), am: t.processedAt || null, betragCent: cent(t.amountSet) })),
     erstattungen: (node.refunds || []).map((r) => ({
       id: gid(r.id), am: r.createdAt, notiz: r.note || "", summeCent: cent(r.totalRefundedSet),
       positionen: edges(r.refundLineItems).map((x) => ({ positionId: gid(x.lineItem?.id), menge: x.quantity, nettoCent: cent(x.subtotalSet), steuerCent: cent(x.totalTaxSet) })),
     })),
   };
 }
+
+// --- Bestellliste (leichte Abfrage für die Übersicht „Bestellungen“) ---------------
+// Bewusst ohne alle Positionen: 50 Bestellungen mit je 250 Positionen sprengen die
+// Abfrage-Kosten von Shopify. Details holt die App einzeln (ORDER_INVOICE_FIELDS).
+export const ORDER_LIST_FIELDS = `
+  id name email createdAt processedAt cancelledAt
+  displayFinancialStatus displayFulfillmentStatus currencyCode paymentGatewayNames tags
+  totalPriceSet { ${MONEY} } totalOutstandingSet { ${MONEY} } totalRefundedSet { ${MONEY} }
+  subtotalLineItemsQuantity
+  billingAddress { company firstName lastName city countryCodeV2 }
+  shippingAddress { company firstName lastName city countryCodeV2 }
+  customer { displayName email }
+  lineItems(first: 3) { edges { node { title quantity } } }
+`;
+
+/** Kurzfassung einer Bestellung für die Liste. */
+export function bestellungKurz(node, { shop = "" } = {}) {
+  const a = node.billingAddress || node.shippingAddress || {};
+  const name = [a.firstName, a.lastName].filter(Boolean).join(" ");
+  return {
+    id: gid(node.id), shop,
+    nummer: String(node.name || "").replace(/^#/, ""),
+    erstelltAm: node.processedAt || node.createdAt || null,
+    storniertAm: node.cancelledAt || null,
+    zahlstatus: String(node.displayFinancialStatus || "").toLowerCase(),
+    versandstatus: String(node.displayFulfillmentStatus || "").toLowerCase(),
+    zahlarten: node.paymentGatewayNames || [],
+    waehrung: node.currencyCode || node.totalPriceSet?.shopMoney?.currencyCode || "EUR",
+    summeCent: cent(node.totalPriceSet), offenCent: cent(node.totalOutstandingSet), erstattetCent: cent(node.totalRefundedSet),
+    kunde: a.company || name || node.customer?.displayName || "",
+    email: node.email || node.customer?.email || "",
+    ort: [a.city, a.countryCodeV2 && a.countryCodeV2 !== "DE" ? a.countryCodeV2 : ""].filter(Boolean).join(", "),
+    artikel: Number(node.subtotalLineItemsQuantity) || 0,
+    vorschau: edges(node.lineItems).map((li) => `${li.quantity}× ${li.title}`),
+    tags: Array.isArray(node.tags) ? node.tags : String(node.tags || "").split(",").map((t) => t.trim()).filter(Boolean),
+  };
+}
+
+// Zahlstatus und Versandstatus auf Deutsch (für Liste, Details und Filter).
+export const ZAHLSTATUS_TEXT = { paid: "bezahlt", pending: "offen", authorized: "autorisiert", partially_paid: "teilweise bezahlt", refunded: "erstattet", partially_refunded: "teilweise erstattet", voided: "storniert", expired: "abgelaufen" };
+export const VERSANDSTATUS_TEXT = { fulfilled: "versendet", unfulfilled: "nicht versendet", partially_fulfilled: "teilweise versendet", in_progress: "in Arbeit", on_hold: "angehalten", scheduled: "geplant", restocked: "zurück im Lager" };
 
 // --- Kunde -------------------------------------------------------------------
 const norm = (s) => String(s || "").trim().toLowerCase();

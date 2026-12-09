@@ -80,9 +80,12 @@ const tenantFromHeader = (t) => {
   const name = String(t.company || "iou.fm").replace(/[<>"\r\n]/g, "").slice(0, 60) || "iou.fm";
   return `${name} <${tenantSenderAddress(t)}>`;
 };
-async function sendAccountantFor(t, ym, { auto = false } = {}) {
+async function sendAccountantFor(t, ym, { auto = false, test = false } = {}) {
   const a = t.accountant || {};
-  if (!a.enabled || !a.email) {
+  // Test-Versand: derselbe Report, aber NUR an die eigene CC-Adresse (nicht an den Steuerberater).
+  // Er zählt nicht als Versand und braucht keinen eingeschalteten Monatsversand.
+  if (test && !String(a.cc || "").trim()) return { skipped: true, reason: "no_cc" };
+  if (!test && (!a.enabled || !a.email)) {
     console.warn(`[buchhalter] SKIP tenant=${t.tenantId} monat=${ym} grund=not_configured (enabled=${!!a.enabled}, email=${a.email ? "gesetzt" : "LEER"})`);
     return { skipped: true, reason: "not_configured" };
   }
@@ -110,9 +113,10 @@ async function sendAccountantFor(t, ym, { auto = false } = {}) {
   const fromHeader = tenantFromHeader(t);
   try {
     await sendAttachmentsViaResend({
-      apiKey: RESEND_API_KEY, from: fromHeader, to: a.email, cc: a.cc || null,
-      subject: `Stornos & Erstattungen ${ym}${versandCsv ? " + Versand-Archiv" : ""} – ${t.company || "iou.fm"}`,
-      text: `Anbei die Stornierungen und Rückerstattungen für ${ym}.` +
+      apiKey: RESEND_API_KEY, from: fromHeader, to: test ? a.cc : a.email, cc: test ? null : a.cc || null,
+      subject: `${test ? "[TEST] " : ""}Stornos & Erstattungen ${ym}${versandCsv ? " + Versand-Archiv" : ""} – ${t.company || "iou.fm"}`,
+      text: (test ? `*** TEST-E-MAIL aus iou.fm – nur an dich gesendet. Im Ernstfall geht dieser Report an: ${a.email || "(noch kein Steuerberater eingetragen)"} ***\n\n` : "") +
+        `Anbei die Stornierungen und Rückerstattungen für ${ym}.` +
         (versandCsv ? `\nZusätzlich das Versand-Archiv (ausgeführte Bestellungen) für ${ym}.` : "") +
         `\n\nAutomatisch erstellt von iou.fm.`,
       attachments,
@@ -121,6 +125,10 @@ async function sendAccountantFor(t, ym, { auto = false } = {}) {
     // Häufigste echte Ursache: Absender-Domain in Resend nicht verifiziert (403).
     console.error(`[buchhalter] RESEND-FEHLER tenant=${t.tenantId} monat=${ym} from="${fromHeader}" to=${a.email} cc=${a.cc || "-"} SEND_DOMAIN=${SEND_DOMAIN}: ${e.message}`);
     throw e;
+  }
+  if (test) {
+    console.log(`[buchhalter] TEST GESENDET tenant=${t.tenantId} monat=${ym} to=${a.cc}`);
+    return { ok: true, test: true, month: ym, to: a.cc };
   }
   t.accountant.lastSentMonth = ym;
   t.accountant.lastSentAt = new Date().toISOString();
@@ -1506,7 +1514,11 @@ const server = http.createServer(async (req, res) => {
       if (parts[4] === "send-now" && req.method === "POST") {
         const b = await body(req); const ym = (b && b.month) || thisMonthKey();
         if (!RESEND_API_KEY) return send(res, 400, { error: "no_resend_key" });
-        try { return send(res, 200, await sendAccountantFor(t, ym)); }
+        try {
+          const r = await sendAccountantFor(t, ym, { test: !!(b && b.test) });
+          if (r.skipped && r.reason === "no_cc") return send(res, 400, { error: "no_cc", detail: "Für die Test-E-Mail zuerst deine eigene Adresse (CC) eintragen und speichern." });
+          return send(res, 200, r);
+        }
         catch (e) { return send(res, 502, { error: "send_failed", detail: e.message }); }
       }
       if (req.method === "GET") {

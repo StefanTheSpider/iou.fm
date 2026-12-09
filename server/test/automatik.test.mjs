@@ -165,6 +165,33 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   ok((stB.markierungen[bb2.id] || []).includes("zweite") && !stB.belege[bb2.id], "Kunden-Statistik: erste Bestellung → Regel 1 greift nicht, Regel 2 läuft");
 }
 
+// --- Testrechnungen: eigener Kreis, nie versendet, blockieren die echte Rechnung nicht -----
+{
+  const { regelAusRezept: rz } = await import("../../src/lib/kreislauf/regeln.js");
+  const serienT = [];
+  const stT = { v: 1, aktiv: true, paket: { firma, vorlagen: [], kunden: [], mailKonto: konto, numberSeries: [],
+    regeln: [
+      { ...rz("shopify-testrechnung"), id: "t1", aktiv: true, schritte: [{ typ: "beleg.erstellen", art: "rechnung", test: true }, { typ: "mail.kunde", vorlageId: "v-rechnung" }, { typ: "shopify.anhaengen" }] },
+      { ...rz("kopie-buchhaltung"), id: "t2", aktiv: true, schritte: [{ typ: "mail.adresse", vorlageId: "v-buchhaltung", an: "belege@datev.example" }] },
+    ] }, protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {} };
+  const mT = [], metaT = [];
+  let zT = 0;
+  const dT = { ...deps, naechsteNummer: async (serie) => { serienT.push(serie); return ++zT; }, sendeMail: async (k, n) => { mT.push(n); return { weg: "smtp" }; }, shopifySchreiben: async (id, w) => { metaT.push([id, w]); } };
+  const bt = { ...beispielBestellung(), id: "7001", nummer: "7001" };
+  for (const ev of neueEreignisse(stT, bt)) await verarbeite(stT, ev, bt, dT);
+  const e = stT.belege[bt.id];
+  ok(e?.test?.nummer === "TEST-2026-00001" && serienT[0] === "test", "neue Bestellung → Testrechnung TEST-2026-00001 aus dem Zähler „test“: " + e?.test?.nummer);
+  ok(!e?.rechnung, "Testrechnung belegt nicht den Platz der echten Rechnung");
+  ok(mT.length === 0 && metaT.length === 0, "Testrechnung: keine E-Mail an Kunden, nichts an Shopify, keine „Rechnung erstellt“-Folgeregel");
+  ok(stT.protokoll.some((p) => p.ergebnis === "uebersprungen" && /Testrechnung, wird nicht versendet/.test(p.text)), "Protokoll zeigt den übersprungenen Versand");
+  const eb = stT.eingang.find((x) => x.art === "beleg");
+  ok(eb?.doc?.test === true && eb.doc.titel === "Testrechnung" && eb.pdf, "Testbeleg mit PDF liegt zum Übernehmen bereit, als Testrechnung markiert");
+  // Danach echte Rechnung für dieselbe Bestellung: klappt weiterhin im echten Kreis.
+  stT.paket.regeln = [{ ...rz("shopify-rechnung-sofort"), id: "echt", aktiv: true }];
+  await verarbeite(stT, { typ: "manuell" }, bt, dT, { nurRegelId: "echt" });
+  ok(stT.belege[bt.id]?.rechnung?.nummer === "RE-2026-00002" && mT.length === 1, "echte Rechnung danach im Kreis RE, Mail an Kunden: " + stT.belege[bt.id]?.rechnung?.nummer);
+}
+
 // --- HTTP: Freigabe, Status, Test-E-Mail, Webhook ---------------------------------
 const PORT = 4626, BASE = `http://127.0.0.1:${PORT}`;
 process.env.PORT = String(PORT);

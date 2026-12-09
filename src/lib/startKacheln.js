@@ -11,7 +11,7 @@ function offenCent(d) {
 }
 
 export function startZahlen(data = {}, heute = new Date().toISOString().slice(0, 10)) {
-  const docs = (data.documents || []).filter((d) => !d.deleted);
+  const docs = (data.documents || []).filter((d) => !d.deleted && !d.test);
   const rechnungen = docs.filter((d) => d.art === "rechnung" && ARTEN[d.art]?.istRechnung && OFFEN_STATUS.includes(d.status));
   const ueber = rechnungen.filter((d) => { const f = d.faelligAm || faelligAm(d); return f && f < heute; });
   const nochNicht = rechnungen.filter((d) => !ueber.includes(d));

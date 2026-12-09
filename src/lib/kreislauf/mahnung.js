@@ -64,7 +64,7 @@ export function mahnUebersicht(documents = [], matches = [], company = {}, heute
   const offen = new Map(postenAusBelegen(documents, matches).map((p) => [p.docId || p.id, p]));
   const out = [];
   for (const doc of documents) {
-    if (doc.art !== "rechnung" || !doc.lockedAt || ["storniert", "bezahlt"].includes(doc.status)) continue;
+    if (doc.art !== "rechnung" || !doc.lockedAt || doc.test || ["storniert", "bezahlt"].includes(doc.status)) continue;
     const p = offen.get(doc.id);
     if (!p) continue;                       // laut Zahlungsabgleich bezahlt
     const offenCent = p.offenCent;

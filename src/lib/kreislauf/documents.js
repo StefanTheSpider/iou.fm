@@ -207,3 +207,6 @@ export function stornieren(doc, { datum, now = Date.now() } = {}) {
     texte: { vor: `Storno zur Rechnung ${doc.nummer} vom ${doc.datum}.`, nach: "" },
   };
 }
+
+/** Testrechnung (eigener Nummernkreis, wird nie versendet, zählt nirgends mit). */
+export const istTestbeleg = (d) => !!d?.test;

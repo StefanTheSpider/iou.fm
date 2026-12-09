@@ -15,6 +15,7 @@ import { counterScope, formatNumber, serieForArt } from "./lib/kreislauf/numbers
 import Archiv from "./components/Archiv.jsx";
 import Belege from "./components/Belege.jsx";
 import Versand from "./components/Versand.jsx";
+import Bestellungen from "./components/Bestellungen.jsx";
 import Setup from "./components/Setup.jsx";
 import Footer from "./components/Footer.jsx";
 import Toaster from "./components/Toaster.jsx";
@@ -402,6 +403,7 @@ export default function App() {
     get: () => getAccountant(sessionRef.current),
     save: (cfg) => saveAccountant(sessionRef.current, cfg),
     sendNow: (month) => sendAccountantNow(sessionRef.current, month),
+    sendTest: (month) => sendAccountantNow(sessionRef.current, month, { test: true }),
   }), []);
 
   // Belege per E-Mail (Inbox-Adresse, Weiterleitung, Archiv).
@@ -414,6 +416,8 @@ export default function App() {
     files: (beId) => getBelegFiles(sessionRef.current, beId),
     openFile: (beId, name) => openBelegFile(sessionRef.current, beId, name),
     fileBytes: (beId, name) => fetchBelegFileBytes(sessionRef.current, beId, name),
+    // Test-E-Mails (z. B. Test-Belegversand) nur an die eigene Adresse, über den Hub.
+    testMail: (p) => sendeMail(sessionRef.current, p),
   }), []);
 
   // Belegversand: Ist ein eigenes Postfach verbunden (Desktop-App), gehen Belege von DORT an
@@ -708,6 +712,7 @@ export default function App() {
             {aktTab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
             {aktTab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
             {aktTab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
+            {aktTab === "bestellungen" && <Bestellungen session={demoMode ? null : session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} kreislaufOn={kreislaufOn} onOeffnen={entwurfOeffnen} />}
             {aktTab === "versand" && <Versand load={demoMode ? null : () => getFulfillments(sessionRef.current)} />}
             {aktTab === "stammdaten" && isAdmin && (
               <Stammdaten data={data} updateData={effUpdateData} sync={sync} shopify={shopify} accountant={accountant}

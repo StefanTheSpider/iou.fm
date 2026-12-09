@@ -6,6 +6,7 @@ import { renderTemplate, validateTemplate } from "../lib/kreislauf/placeholders.
 import { mahnUebersicht, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnwesenConfig, mahnDateiname, STANDARD_MAHNWESEN } from "../lib/kreislauf/mahnung.js";
 import { isTauri, renderPdf, bilderFuerLayout, layoutFuerBeleg } from "../lib/kreislauf/pdf.js";
 import { pdfDateiname } from "../lib/kreislauf/pdfModel.js";
+import { eigeneAdresse, KEINE_EIGENE_ADRESSE, testBetreff, testText } from "../lib/kreislauf/testMail.js";
 
 // Mahnwesen: offene Rechnungen mit Mahnstand, Mahnung erstellen (PDF wird archiviert),
 // per E-Mail senden oder als PDF für den Postversand herunterladen.
@@ -56,20 +57,43 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
     try { download(await mahnPdf(doc, m), mahnDateiname(doc, m)); } catch (err) { toastError("PDF konnte nicht erstellt werden: " + (err?.message || err)); } finally { setBusy(""); }
   }
 
-  async function senden(doc, m) {
-    const an = doc.kunde?.eRechnungEmail || doc.kunde?.email;
-    if (!an) return toastError("Beim Kunden ist keine E-Mail-Adresse hinterlegt.");
+  // Betreff, Text und Anhänge einer Mahnung, wie sie an den Kunden gehen.
+  function mahnMail(doc, m) {
     const cfg = mahnwesenConfig(data.company || {});
     const st = cfg.stufen[m.stufe] || {};
     const ctx = mahnTextKontext(doc, m, heute);
     const betreff = renderTemplate(st.betreff || `${m.name} zu Rechnung {DocumentNumber}`, ctx);
     const text = renderTemplate(st.text || "", ctx) + `\n\nGesamtforderung: ${formatEur(m.summeCent)}, zahlbar bis ${de(m.frist)}.\n\nMit freundlichen Grüßen\n${data.company?.name || ""}`;
+    return { betreff, text };
+  }
+  async function mahnAnhaenge(doc, m) {
+    const anhaenge = [{ filename: mahnDateiname(doc, m), bytes: await mahnPdf(doc, m) }];
+    const rRef = doc.blobs?.pdfZugferd || doc.blobs?.pdf;
+    if (rRef && blobs) anhaenge.push({ filename: pdfDateiname(doc), bytes: await blobs.get(rRef) });
+    return anhaenge;
+  }
+
+  // Test: dieselbe Mahnung nur an die eigene Adresse. Der Versandstatus bleibt unverändert.
+  async function testSenden(doc, m) {
+    const an = eigeneAdresse(data);
+    if (!an) return toastError(KEINE_EIGENE_ADRESSE);
+    const { betreff, text } = mahnMail(doc, m);
+    setBusy(doc.id);
+    try {
+      await sendeMail({ to: an, replyTo: data.company?.email, subject: testBetreff(betreff), text: testText(text, doc.kunde?.eRechnungEmail || doc.kunde?.email || ""), attachments: await mahnAnhaenge(doc, m), art: "test" });
+      toast(`Test-E-Mail an ${an} gesendet`);
+    } catch (err) { toastError(err.message); } finally { setBusy(""); }
+  }
+
+  async function senden(doc, m) {
+    if (doc.test === true) return toastError("Das ist eine Testrechnung. Sie wird nie an Kunden gesendet, nur „Test an mich“ ist möglich.");
+    const an = doc.kunde?.eRechnungEmail || doc.kunde?.email;
+    if (!an) return toastError("Beim Kunden ist keine E-Mail-Adresse hinterlegt.");
+    const { betreff, text } = mahnMail(doc, m);
     if (!window.confirm(`${m.name} an ${an} senden?\n\nBetreff: ${betreff}`)) return;
     setBusy(doc.id);
     try {
-      const anhaenge = [{ filename: mahnDateiname(doc, m), bytes: await mahnPdf(doc, m) }];
-      const rRef = doc.blobs?.pdfZugferd || doc.blobs?.pdf;
-      if (rRef && blobs) anhaenge.push({ filename: pdfDateiname(doc), bytes: await blobs.get(rRef) });
+      const anhaenge = await mahnAnhaenge(doc, m);
       const r = await sendeMail({ to: an, replyTo: data.company?.email, subject: betreff, text, attachments: anhaenge, art: "mahnung" });
       const neu = (doc.mahnungen || []).map((x) => (x.id === m.id ? { ...x, versand: { am: r.at, an, art: "email", id: r.id }, updatedAt: Date.now() } : x));
       saveDoc(aendern(doc, { mahnungen: neu }));
@@ -115,6 +139,7 @@ export default function Mahnwesen({ data, updateData, canEdit, blobs, sendeMail,
                         {canEdit && e.mahnbar && <button className="btn small" disabled={busy === e.doc.id} onClick={() => erstellen(e)}>{e.naechste.name} erstellen</button>}
                         {m && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => pdfLaden(e.doc, m)}>PDF</button>}
                         {m && !m.versand && sendeMail && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => senden(e.doc, m)}>Per E-Mail senden</button>}
+                        {m && sendeMail && isTauri() && <button className="btn ghost small" disabled={busy === e.doc.id} onClick={() => testSenden(e.doc, m)} title="Schickt dir diese Mahnung mit allen Anhängen. Nur an deine eigene Adresse, der Kunde bekommt nichts.">Test an mich</button>}
                         {m && !m.versand && <button className="btn ghost small" onClick={() => alsGesendet(e.doc, m)}>Per Post verschickt</button>}
                       </td>
                     </tr>

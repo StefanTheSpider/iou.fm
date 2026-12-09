@@ -4,13 +4,14 @@ import { toast, toastError } from "../lib/toast.js";
 import { ARTEN, berechne, pruefePflichtangaben, festschreiben, aendern, umwandeln, stornieren, faelligAm } from "../lib/kreislauf/documents.js";
 import { STEUERFAELLE } from "../lib/kreislauf/tax.js";
 import { EINHEITEN } from "../lib/kreislauf/units.js";
-import { DEFAULT_SERIES, validateMuster, formatNumber } from "../lib/kreislauf/numbers.js";
+import { DEFAULT_SERIES, validateMuster, formatNumber, mitTestSerie } from "../lib/kreislauf/numbers.js";
 import { placeholdersFor, validateTemplate, renderTemplate, GRUPPEN } from "../lib/kreislauf/placeholders.js";
 import { buildEInvoice, pruefeEInvoice, FORMATE } from "../lib/einvoice/index.js";
 import { parseCamtEntries } from "../lib/ebics/camt.js";
 import { matchAll, postenAusBelegen, postenAusEingang, statusNachZahlung, AUTO } from "../lib/matching.js";
 import { belegPdf, bilderFuerLayout, layoutFuerBeleg, isTauri } from "../lib/kreislauf/pdf.js";
 import { pdfDateiname, belegTexte, layoutTexte } from "../lib/kreislauf/pdfModel.js";
+import { eigeneAdresse, KEINE_EIGENE_ADRESSE, testBetreff, testText, vorlageFuerBeleg } from "../lib/kreislauf/testMail.js";
 import Designer from "./Designer.jsx";
 import Mahnwesen from "./Mahnwesen.jsx";
 import DatevOnline from "./DatevOnline.jsx";
@@ -58,7 +59,7 @@ export function einrichtungsSchritte(data) {
 export default function Kreislauf({ data, updateData, canPay, userName, onNextNumber, blobs, pruefeKosit, sendeMail, session, sub = "belege", gehe = () => {}, auftrag = null, onAuftragErledigt = () => {} }) {
   return (
     <div>
-      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} gehe={gehe} auftrag={auftrag} onAuftragErledigt={onAuftragErledigt} />}
+      {sub === "belege" && <Belege data={data} updateData={updateData} userName={userName} onNextNumber={onNextNumber} blobs={blobs} pruefeKosit={pruefeKosit} sendeMail={sendeMail} gehe={gehe} auftrag={auftrag} onAuftragErledigt={onAuftragErledigt} />}
       {sub === "automatik" && <Automatik data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
       {sub === "mahnwesen" && <Mahnwesen data={data} updateData={updateData} canEdit={canPay} blobs={blobs} sendeMail={sendeMail} userName={userName} />}
       {sub === "datev" && <DatevOnline data={data} updateData={updateData} canEdit={canPay} session={session} blobs={blobs} />}
@@ -75,14 +76,14 @@ export default function Kreislauf({ data, updateData, canPay, userName, onNextNu
 function Firma({ data, updateData, canPay }) {
   const f = data.company || {};
   const accounts = data.accounts || [];
-  const series = data.numberSeries?.length ? data.numberSeries : DEFAULT_SERIES;
+  const series = mitTestSerie(data.numberSeries);
   const set = (patch) => updateData((d) => ({ ...d, company: { ...(d.company || {}), ...patch, updatedAt: Date.now() } }));
   const setBank = (accId) => {
     const a = accounts.find((x) => x.id === accId);
     set({ bankAccountId: accId, bank: a ? { name: a.bank || "", iban: a.iban, bic: a.bic || "", inhaber: a.name || f.name || "" } : {} });
   };
   const setSerie = (id, patch) => updateData((d) => {
-    const cur = d.numberSeries?.length ? d.numberSeries : DEFAULT_SERIES;
+    const cur = mitTestSerie(d.numberSeries);
     return { ...d, numberSeries: cur.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: Date.now() } : s)) };
   });
   const F = (k, label, props = {}) => (
@@ -119,7 +120,7 @@ function Firma({ data, updateData, canPay }) {
           return (
             <div key={s.id} className="row" style={{ alignItems: "flex-end" }}>
               {s.zusatz && <label className="field" style={{ maxWidth: 200 }}><span>Name</span><input value={s.name || ""} placeholder="z. B. Reisen" onChange={(e) => setSerie(s.id, { name: e.target.value })} disabled={!canPay} /></label>}
-              <label className="field"><span>{s.zusatz ? "Weiterer Rechnungskreis" : ARTEN[s.art]?.label || s.art}{s.id === "rechnung" ? " (auch Storno)" : ""}</span>
+              <label className="field"><span>{s.test ? "Testrechnungen (werden nie versendet)" : s.zusatz ? "Weiterer Rechnungskreis" : ARTEN[s.art]?.label || s.art}{s.id === "rechnung" ? " (auch Storno)" : ""}</span>
                 <input value={s.muster} onChange={(e) => setSerie(s.id, { muster: e.target.value })} disabled={!canPay} /></label>
               <label className="field"><span>Neu beginnen</span>
                 <select value={s.reset || ""} onChange={(e) => setSerie(s.id, { reset: e.target.value })} disabled={!canPay}>
@@ -250,7 +251,7 @@ function neuerBeleg(art, data) {
     firma: data.company || {}, createdAt: Date.now(), updatedAt: Date.now() };
 }
 
-function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, gehe, auftrag, onAuftragErledigt }) {
+function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, sendeMail, gehe, auftrag, onAuftragErledigt }) {
   const docs = data.documents || [];
   const [editId, setEditId] = useState(null);
   const [filter, setFilter] = useState("alle");
@@ -278,16 +279,16 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
     onAuftragErledigt?.();
   }, [auftrag]); // eslint-disable-line react-hooks/exhaustive-deps
   const editing = docs.find((d) => d.id === editId);
-  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} onDelete={() => { const id = editing.id; offenRef.current = null; setEditId(null); loeschen([id]); }} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} gehe={gehe} />;
+  if (editing) return <Editor doc={editing} data={data} saveDoc={saveDoc} onClose={() => setEditId(null)} onDelete={() => { const id = editing.id; offenRef.current = null; setEditId(null); loeschen([id]); }} userName={userName} onNextNumber={onNextNumber} openDoc={setEditId} blobs={blobs} pruefeKosit={pruefeKosit} sendeMail={sendeMail} gehe={gehe} />;
   const create = (art) => { const d = neuerBeleg(art, data); saveDoc(d); setEditId(d.id); };
-  const shown = docs.filter((d) => !d.deleted).filter((d) => filter === "alle" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
+  const shown = docs.filter((d) => !d.deleted).filter((d) => (filter === "test" ? d.test : !d.test)).filter((d) => filter === "alle" || filter === "test" || (filter === "offen" ? ["festgeschrieben", "versendet", "teilbezahlt"].includes(d.status) && ARTEN[d.art]?.istRechnung : d.art === filter))
     .sort((a, b) => String(b.datum).localeCompare(String(a.datum)) || (b.createdAt || 0) - (a.createdAt || 0));
   return (
     <div className="card">
       <div className="toolbar" style={{ marginTop: 0, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>Rechnungen &amp; Angebote</h2>
         <select value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 200 }}>
-          <option value="alle">Alle</option><option value="angebot">Angebote</option><option value="rechnung">Rechnungen</option><option value="offen">Offene Posten</option><option value="storno">Stornos</option></select>
+          <option value="alle">Alle</option><option value="angebot">Angebote</option><option value="rechnung">Rechnungen</option><option value="offen">Offene Posten</option><option value="storno">Stornos</option>{docs.some((d) => d.test && !d.deleted) && <option value="test">Testrechnungen</option>}</select>
         <div className="spacer" />
         <button className="btn ghost small" onClick={() => create("angebot")}>+ Angebot</button>
         <button className="btn ghost small" onClick={() => create("rechnung")}>+ Rechnung</button>
@@ -327,6 +328,7 @@ function Belege({ data, updateData, userName, onNextNumber, blobs, pruefeKosit, 
               ? <input type="checkbox" aria-label="Entwurf markieren" checked={auswahl.includes(d.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setAuswahl((a) => e.target.checked ? [...a, d.id] : a.filter((x) => x !== d.id))} />
               : <span className="beleg-platz" />}
             <span className="pill">{ARTEN[d.art]?.label}</span>
+            {d.test && <span className="pill warn" title="Testrechnung: wird nie versendet, nicht gemahnt, nicht an DATEV gegeben">Test</span>}
             <strong>{d.nummer || "Entwurf"}</strong>
             <span>{kundeName(d.kunde || {})}</span><span className="note">{de(d.datum)}</span>
             <div className="spacer" />
@@ -372,7 +374,7 @@ function PlatzhalterFeld({ label, value, onChange, disabled, ctx }) {
   );
 }
 
-function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, blobs, pruefeKosit, gehe }) {
+function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, blobs, pruefeKosit, sendeMail, gehe }) {
   const [loeschFrage, setLoeschFrage] = useState(false);
   const [kosit, setKosit] = useState(null);
   const [d, setD] = useState(doc);
@@ -417,26 +419,43 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
   }
   // PDF: festgeschriebene Belege werden einmal erzeugt und verschlüsselt archiviert (blobs.pdf
   // bzw. blobs.pdfZugferd); jeder weitere Download liefert genau diese Datei (GoBD).
+  async function pdfBytes(mitXml) {
+    const key = mitXml ? "pdfZugferd" : "pdf";
+    if (locked && d.blobs?.[key] && blobs) return blobs.get(d.blobs[key]);
+    const layout = layoutFuerBeleg(work, data.layouts);
+    const bilder = await bilderFuerLayout(layout, blobs?.get);
+    const xml = mitXml ? buildEInvoice(d, "zugferd-en16931").xml : undefined;
+    const quelle = locked ? d : { ...work, titel: `Entwurf – ${ARTEN[work.art]?.label || "Beleg"}` };
+    const bytes = await belegPdf(quelle, { layout, bilder, xml, heute: today() });
+    if (locked && blobs) {
+      const ref = await blobs.put(bytes, { mime: "application/pdf", name: pdfDateiname(d) });
+      const n = aendern(d, { blobs: { ...(d.blobs || {}), [key]: ref } });
+      saveDoc(n); setD(n);
+    }
+    return bytes;
+  }
   async function pdfErzeugen(mitXml) {
     setBusy(true);
+    try { download(await pdfBytes(mitXml), (mitXml ? "ZUGFeRD " : "") + pdfDateiname(d), "application/pdf"); }
+    catch (e) { toastError("PDF konnte nicht erstellt werden: " + (e?.message || e)); } finally { setBusy(false); }
+  }
+  // Test-E-Mail: genau die E-Mail, die der Kunde bekäme (Vorlage + PDF), aber nur an die eigene
+  // Adresse. Ändert keinen Status und verbraucht keine Nummer.
+  async function testMailSenden() {
+    const an = eigeneAdresse(data);
+    if (!an) return toastError(KEINE_EIGENE_ADRESSE);
+    for (const t of [work.texte?.vor, work.texte?.nach]) { const v = validateTemplate(t || ""); if (!v.ok) return toastError("Platzhalter-Fehler: " + v.errors[0].message); }
+    setBusy(true);
     try {
-      const key = mitXml ? "pdfZugferd" : "pdf";
-      let bytes;
-      if (locked && d.blobs?.[key] && blobs) bytes = await blobs.get(d.blobs[key]);
-      else {
-        const layout = layoutFuerBeleg(work, data.layouts);
-        const bilder = await bilderFuerLayout(layout, blobs?.get);
-        const xml = mitXml ? buildEInvoice(d, "zugferd-en16931").xml : undefined;
-        const quelle = locked ? d : { ...work, titel: `Entwurf – ${ARTEN[work.art]?.label || "Beleg"}` };
-        bytes = await belegPdf(quelle, { layout, bilder, xml, heute: today() });
-        if (locked && blobs) {
-          const ref = await blobs.put(bytes, { mime: "application/pdf", name: pdfDateiname(d) });
-          const n = aendern(d, { blobs: { ...(d.blobs || {}), [key]: ref } });
-          saveDoc(n); setD(n);
-        }
-      }
-      download(bytes, (mitXml ? "ZUGFeRD " : "") + pdfDateiname(d), "application/pdf");
-    } catch (e) { toastError("PDF konnte nicht erstellt werden: " + (e?.message || e)); } finally { setBusy(false); }
+      const mitXml = !!zCheck?.ok;
+      const bytes = await pdfBytes(mitXml);
+      const v = vorlageFuerBeleg(data, d.art);
+      const mctx = { ...ctx, doc: locked ? d : { ...work, nummer: work.nummer || "ENTWURF" } };
+      const kunde = d.kunde?.eRechnungEmail || d.kunde?.email || "";
+      await sendeMail({ to: an, replyTo: data.company?.email, subject: testBetreff(renderTemplate(v.betreff, mctx)), text: testText(renderTemplate(v.text, mctx), kunde),
+        attachments: [{ filename: (mitXml ? "ZUGFeRD " : "") + pdfDateiname(d), bytes }], art: "test" });
+      toast(`Test-E-Mail an ${an} gesendet`);
+    } catch (e) { toastError(e?.message || String(e)); } finally { setBusy(false); }
   }
   async function offiziellPruefen() {
     setBusy(true); setKosit(null);
@@ -465,11 +484,13 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
         {isTauri() && (zCheck?.ok
           ? <button className="btn small" disabled={busy} onClick={() => pdfErzeugen(true)} title="PDF mit eingebetteter E-Rechnung (ZUGFeRD / Factur-X)">E-Rechnung (PDF)</button>
           : <button className="btn ghost small" disabled={busy} onClick={() => pdfErzeugen(false)} title={zCheck && !zCheck.ok ? "Keine E-Rechnung möglich, siehe Hinweise unten" : undefined}>{locked ? "PDF" : "PDF-Entwurf"}</button>)}
+        {isTauri() && sendeMail && <button className="btn ghost small" disabled={busy} onClick={testMailSenden} title="Schickt dir die E-Mail mit PDF, so wie der Kunde sie bekäme. Nur an deine eigene Adresse.">Test-E-Mail an mich</button>}
         {locked && d.art === "angebot" && d.status !== "angenommen" && <button className="btn ghost small" onClick={() => statusSetzen("angenommen")}>Angenommen</button>}
         {locked && d.art === "angebot" && d.status === "festgeschrieben" && <button className="btn ghost small" onClick={() => statusSetzen("abgelehnt")}>Abgelehnt</button>}
         {locked && d.art === "angebot" && <button className="btn small" onClick={() => convert("rechnung")}>In Rechnung umwandeln</button>}
-        {locked && d.art === "rechnung" && d.status !== "storniert" && <button className="btn danger small" onClick={storno}>Stornieren</button>}
+        {locked && d.art === "rechnung" && !d.test && d.status !== "storniert" && <button className="btn danger small" onClick={storno}>Stornieren</button>}
       </div>
+      {d.test && <p className="note" style={{ color: "var(--amber)" }}>Testrechnung aus dem eigenen Nummernkreis TEST. Sie wird nie an den Kunden versendet, nicht gemahnt, nicht im Zahlungsabgleich gezählt und nicht an DATEV gegeben.</p>}
       <div className="row">
         <label className="field"><span>Kunde *</span>
           <select value={d.kundeId || ""} onChange={(e) => pickKunde(e.target.value)} disabled={locked}>

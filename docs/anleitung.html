@@ -68,6 +68,7 @@
     <a href="#regeln">5c · Automatik-Regeln verstehen</a>
     <a href="#platzhalter">5d · Platzhalter richtig einsetzen</a>
     <a href="#shop">6 · Online-Shop verbinden</a>
+    <a href="#bestellungen">6b · Bestellungen &amp; Testrechnungen</a>
     <a href="#rueck">7 · Rückbuchungen im Blick</a>
     <a href="#buchhalter">8 · Export für den Steuerberater</a>
     <a href="#bank">9 · Direkt an die Bank (EBICS)</a>
@@ -192,7 +193,9 @@
   <li><strong>E-Rechnung (PDF)</strong> lädt die Rechnung als ZUGFeRD-PDF herunter: ein normales PDF zum Lesen, in dem die E-Rechnung als XML steckt. Das ist jetzt der Standard für jede Rechnung. Nur wenn für den Kunden „nur PDF (keine E-Rechnung)“ eingestellt ist oder noch Pflichtangaben fehlen, heißt der Knopf <strong>PDF</strong> und lädt ein einfaches PDF. Die Datei wird beim ersten Mal erzeugt und verschlüsselt archiviert; danach bekommst du immer genau dieselbe Datei. Vor dem Festschreiben heißt der Knopf <strong>PDF-Entwurf</strong> (mit „Entwurf" im Titel).</li>
   <li><strong>Offiziell prüfen (KoSIT)</strong> schickt die E-Rechnung an den amtlichen Prüfdienst der KoSIT. Du siehst „annehmbar“ oder die genauen Fehler und Hinweise. Die Rechnung wird dabei nicht gespeichert.</li>
   <li><strong>ZUGFeRD-PDF herunterladen</strong> (Format „ZUGFeRD 2 / Factur-X" wählen) erzeugt ein PDF/A-3, in dem die E-Rechnung als XML steckt. Der Kunde kann es lesen und seine Software kann es automatisch verarbeiten.</li>
+  <li><strong>Test-E-Mail an mich</strong> (installierte App) schickt dir die Rechnung oder das Angebot als PDF, mit Betreff und Text aus deiner E-Mail-Vorlage, so wie der Kunde sie bekäme. Sie geht nur an deine eigene Adresse und ändert nichts am Beleg. Auch für Entwürfe möglich.</li>
   </ol>
+  <p class="note"><strong>Test-E-Mail an dich selbst:</strong> Überall, wo iou.fm E-Mails verschickt, kannst du dir die E-Mail vorher selbst schicken. Sie geht nur an deine eigene Adresse (die E-Mail unter „Firma, Steuer &amp; Nummern“), hat <strong>[TEST]</strong> im Betreff und oben einen Hinweis, wer sie im Ernstfall bekäme. Es ändert sich dabei nichts: kein Versandstatus, keine Nummer.</p>
   <h3>Aussehen festlegen (Bereich „Gestaltung")</h3>
   <ol>
   <li><strong>+ Neues Layout</strong> und eine von sechs Vorlagen wählen: Klassisch, Modern, Handwerk, Elegant, Minimal oder Kompakt.</li>
@@ -254,7 +257,7 @@
   <ol>
   <li>Zuerst den Kontoauszug im <strong>Zahlungsabgleich</strong> einlesen. So siehst du nur Rechnungen, die wirklich noch offen sind (Teilzahlungen werden abgezogen).</li>
   <li>Im Bereich <strong>Mahnwesen</strong> steht jede offene Rechnung mit Fälligkeit, offenem Betrag und Mahnstand. Ist die nächste Stufe fällig, erscheint der Knopf <strong>Zahlungserinnerung erstellen</strong> bzw. <strong>1. Mahnung erstellen</strong>. Die App legt das Mahnschreiben als PDF an und archiviert es.</li>
-  <li><strong>Per E-Mail senden</strong> schickt das Mahnschreiben (und, falls vorhanden, die Rechnung als PDF) an die E-Mail-Adresse des Kunden. Antworten landen in deinem Firmen-Postfach. Verschickst du per Brief, lade das <strong>PDF</strong> herunter und klicke danach <strong>Per Post verschickt</strong>.</li>
+  <li><strong>Per E-Mail senden</strong> schickt das Mahnschreiben (und, falls vorhanden, die Rechnung als PDF) an die E-Mail-Adresse des Kunden. Antworten landen in deinem Firmen-Postfach. Mit <strong>Test an mich</strong> schickst du dir dieselbe Mahnung samt Anhängen vorher selbst, der Kunde bekommt nichts. Verschickst du per Brief, lade das <strong>PDF</strong> herunter und klicke danach <strong>Per Post verschickt</strong>.</li>
   <li>Die nächste Stufe gibt es erst, wenn die Frist der vorigen abgelaufen ist.</li>
   <li>Unter <strong>Mahnstufen einstellen</strong> legst du Bezeichnung, Tage nach Fälligkeit, neue Frist, Gebühr, Betreff und Text je Stufe fest. Optional rechnet die App Verzugszinsen (dafür den aktuellen Basiszinssatz der Bundesbank eintragen) und die Verzugspauschale von 40 € bei Firmenkunden.</li>
   </ol>
@@ -543,6 +546,27 @@
   </ol>
   <p class="note">Es werden nur <strong>Lese-Rechte</strong> benötigt. Die Zugangsdaten bleiben verschlüsselt auf deinem Gerät.</p>
 
+  <h2 id="bestellungen">6b · Alle Bestellungen ansehen und Rechnungen nachdrucken</h2>
+  <p><strong>Ich möchte sehen, ob eine Bestellung bezahlt ist → so geht's:</strong></p>
+  <ol>
+    <li>Links unter <strong>Shop → Bestellungen</strong> öffnen. Du siehst jede Shopify-Bestellung, die neueste oben: Datum, Kunde, Betrag, <strong>Zahlstatus</strong> (bezahlt, offen, erstattet, storniert …), <strong>Versand</strong> und die <strong>Rechnungsnummer</strong>.</li>
+    <li>Oben suchst du nach Bestellnummer, Name oder E-Mail. Das Auswahlfeld zeigt nur bezahlte, offene, erstattete, stornierte oder noch nicht versendete Bestellungen.</li>
+    <li>Unten auf <strong>„Weitere Bestellungen laden"</strong> klicken, um ältere zu sehen.</li>
+  </ol>
+  <p><strong>Ich möchte alle Details einer Bestellung sehen →</strong> auf die Zeile klicken. Du siehst Rechnungs- und Lieferadresse, alle Positionen mit Steuersatz, die Zahlungen (wann, womit, wie viel), Erstattungen, Sendungsnummer und was die Automatik mit der Bestellung gemacht hat.</p>
+  <p><strong>Ich möchte die Rechnung noch einmal drucken →</strong> in der Bestellung unter „Rechnungen zu dieser Bestellung" auf <strong>„PDF drucken"</strong> klicken. Die PDF landet im Ordner „Downloads". Bei festgeschriebenen Rechnungen ist es immer genau dieselbe Datei wie beim ersten Mal.</p>
+  <p><strong>Zu einer Bestellung gibt es noch keine Rechnung →</strong> auf <strong>„Rechnungsentwurf erstellen"</strong> klicken. Der Entwurf öffnet sich, du prüfst ihn und schreibst ihn fest. Er wird nicht von selbst versendet.</p>
+  <h3>Testbetrieb: für jede Bestellung eine Testrechnung</h3>
+  <p><strong>Ich möchte erst testen, bevor echte Rechnungen rausgehen → so geht's:</strong></p>
+  <ol>
+    <li><strong>Einstellungen → Automatik (Regeln)</strong> öffnen und das Rezept <strong>„Testbetrieb: Testrechnung für jede Bestellung"</strong> einschalten.</li>
+    <li>Ab jetzt bekommt jede neue Bestellung eine Rechnung im eigenen Nummernkreis <strong>TEST</strong> (z. B. <code>TEST-2026-00001</code>). Bestellungen von vor dem Einschalten bleiben unberührt.</li>
+    <li>Testrechnungen werden <strong>nie</strong> an Kunden versendet, nicht gemahnt, nicht im Zahlungsabgleich gezählt und nicht an DATEV gegeben. Deine echten Rechnungsnummern bleiben lückenlos.</li>
+    <li>Du findest sie in der Bestellung und unter <strong>Rechnungen &amp; Angebote</strong> im Filter <strong>„Testrechnungen"</strong>. Dort kannst du sie als PDF ansehen und drucken.</li>
+    <li>Das Muster des Test-Nummernkreises änderst du unter <strong>Einstellungen → Firma, Steuer &amp; Nummern</strong>.</li>
+  </ol>
+  <p class="note">Wenn alles passt, schaltest du die Testregel aus und die echte Regel (z. B. „Rechnung sofort mailen") ein. Eine Bestellung kann eine Testrechnung <strong>und</strong> später eine echte Rechnung haben.</p>
+
   <h2 id="rueck">7 · Rückbuchungen & Stornos im Blick</h2>
   <p>Im Bereich <strong>Rückbuchungen</strong> siehst du offene Chargebacks aus deinem Shop mit Status und Frist, damit du rechtzeitig widersprechen kannst – inklusive Kennzahlen (offen / gewonnen / verloren / Gewinnquote) und Jahres-Verlauf. Im <strong>Stornos</strong> findest du den abgeglichenen Überblick. Beides wird nachts automatisch aktualisiert; „Jetzt abgleichen" stößt es sofort an. In <strong>Stornos</strong> und <strong>Erstattungen</strong> kannst du über das <strong>Suchfeld</strong> nach <strong>Bestellnummer oder Name</strong> suchen.</p>
 
@@ -556,7 +580,7 @@
     <li><strong>DATEV-Adresse eintragen:</strong> Die DATEV-Zieladresse für <em>Rechnungseingang</em> (endet auf <code>@uploadmail.datev.de</code>) ins Feld „DATEV-Upload-Adresse" kopieren und <strong>speichern</strong>.</li>
     <li>Fertig. Ab jetzt gehen Belege von <strong>deiner</strong> Adresse an Steuerberater <strong>und</strong> DATEV: beim Senden aus dem Rechnungen-Tab, aus dem Archiv und nach dem SEPA-Lauf. Ist „Eingehende Belege" angehakt, schickt die App neu eingegangene Belege automatisch an DATEV, solange sie geöffnet ist.</li>
   </ol>
-  <p class="note"><strong>Test:</strong> Mit „Test-Mail an mich" prüfst du, ob das Postfach sendet. „Trennen" löst die Verbindung wieder.</p>
+  <p class="note"><strong>Test:</strong> Mit „Test-Mail an mich" prüfst du, ob das Postfach sendet. Mit „Test-Belegversand an mich" (unter „Automatisch an die Empfänger senden") schickst du dir eine Beleg-E-Mail mit einem Testbeleg als PDF, genau so, wie sie an Steuerberater und DATEV ginge. Das klappt auch ohne eigenes Postfach. „Trennen" löst die Verbindung wieder.</p>
   <p><strong>Beleg ansehen:</strong> Unter „Belege &amp; Buchhaltung" auf <strong>„Archiv anzeigen"</strong> und beim Eintrag auf <strong>„Ansehen"</strong> klicken. Wichtig zum Verständnis:</p>
   <ul>
     <li><strong>📄 PDF = der lesbare Beleg</strong> – zum Anschauen/Buchen (entweder der mitgeschickte Anhang oder der von iou.fm aus dem Mail-Text erzeugte „PDF-Beleg").</li>
@@ -573,7 +597,7 @@
 
   <h2 id="buchhalter">8 · Export für den Steuerberater</h2>
   <p>Im <strong>Archiv</strong> liegt die Historie aller erstellten SEPA-Dateien (filterbar). Von dort exportierst du einen <strong>DATEV-Buchungsstapel</strong> oder eine <strong>CSV</strong> (Umlaut-sicher). Zusätzlich kann iou.fm am Monatsende automatisch eine Stornos-/Erstattungs-CSV per E-Mail an deinen Steuerberater schicken – einzurichten in den Stammdaten (E-Mail + CC, „Testmail jetzt senden"). Die CSV weist zu jedem Vorgang auch die <strong>Zahlungsmethode</strong> aus (z. B. PayPal, Kreditkarte, Klarna), die <strong>Erstattungsart</strong> (Voll / Teilbetrag / Fester Betrag) und den <strong>internen Kommentar</strong> – also den Grund, den du bei der Erstattung eingetragen hast. So sieht der Steuerberater sofort, ob es ein Teil- oder Vollbetrag war und warum zurückgezahlt wurde.</p>
-  <p>Der automatische Versand läuft <strong>immer am Monatsende um 23:59</strong> – unabhängig davon, ob die App gerade geöffnet ist. Gab es im Monat mindestens eine ausgeführte Bestellung, hängt die Mail zusätzlich das <strong>Versand-Archiv</strong> des Monats als zweite CSV an. Einen einzelnen Monat kannst du in den Stammdaten (Belege &amp; Buchhaltung → Monat wählen → „Monat jetzt senden") auch manuell nachschicken.</p>
+  <p>Der automatische Versand läuft <strong>immer am Monatsende um 23:59</strong> – unabhängig davon, ob die App gerade geöffnet ist. Gab es im Monat mindestens eine ausgeführte Bestellung, hängt die Mail zusätzlich das <strong>Versand-Archiv</strong> des Monats als zweite CSV an. Einen einzelnen Monat kannst du in den Stammdaten (Belege &amp; Buchhaltung → Monat wählen → „Monat jetzt senden") auch manuell nachschicken. Mit <strong>„Test an mich"</strong> daneben bekommst du denselben Report nur an deine CC-Adresse, der Steuerberater bekommt nichts und der Monat gilt nicht als versendet.</p>
   <p><strong>Eigener Bereich „Versand-Archiv":</strong> In der Seitenleiste unter „Shop" findest du <strong>Versand-Archiv</strong> (auf dem Handy unter „Mehr"). Dort stehen alle in Shopify <strong>ausgeführten (versendeten)</strong> Bestellungen – je mit <strong>Kunde, Bestellnummer, Betrag, Zahlungsmethode, Veranstaltung, Veranstaltungsdatum und Ausführungsdatum</strong> (wann die Bestellung versendet/ausgeführt wurde). Er füllt sich automatisch beim Abgleich. Du kannst nach <strong>Zeitraum (Monat), Zahlungsmethode und Kategorie</strong> filtern, nach <strong>Ausführungsdatum, Veranstaltungsdatum oder Betrag</strong> sortieren und im Suchfeld suchen – unten siehst du <strong>Anzahl und Summe</strong> der gefilterten Bestellungen. Über <strong>„Als CSV exportieren"</strong> lädst du genau die gefilterte Liste (Umlaut-sicher) in „Downloads".</p>
 
   <h2 id="bank">9 · Direkt aus der App an die Bank senden (EBICS)</h2>

@@ -108,7 +108,7 @@ const BELEGTYP = { rechnung: "Rechnungsausgang", storno: "Rechnungsausgang", gut
 /** Belege, die noch zu DATEV müssen (festgeschrieben, PDF archiviert, nicht mit gleichem Inhalt hochgeladen). */
 export function datevWarteschlange(documents = [], { ab = "" } = {}) {
   return documents
-    .filter((d) => d.lockedAt && ARTEN[d.art]?.istRechnung && BELEGTYP[d.art])
+    .filter((d) => d.lockedAt && !d.test && ARTEN[d.art]?.istRechnung && BELEGTYP[d.art])
     .filter((d) => !ab || String(d.datum) >= ab)
     .map((d) => {
       const ref = d.blobs?.pdfZugferd || d.blobs?.pdf || null;
