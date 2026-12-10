@@ -43,12 +43,17 @@ const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 const api = (p) => HUB_URL.replace(/\/+$/, "") + p;
 
+// Ohne Grenze hängt jeder Aufruf bei ausgefallenem Hub 15 s (Railway: 3 × 5 s Verbindungsversuch).
+const kurz = () => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined);
 async function postJson(path, body, accessKey) {
-  return fetch(api(path), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(accessKey ? { Authorization: `Bearer ${accessKey}` } : {}) },
-    body: JSON.stringify(body),
-  });
+  try {
+    return await fetch(api(path), {
+      signal: kurz(),
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(accessKey ? { Authorization: `Bearer ${accessKey}` } : {}) },
+      body: JSON.stringify(body),
+    });
+  } catch { throw new Error("Server gerade nicht erreichbar – bitte gleich noch einmal versuchen."); }
 }
 
 // --- Krypto ------------------------------------------------------------------
@@ -181,7 +186,7 @@ async function loadCache(session) {
 
 // --- Hub-Dokument ------------------------------------------------------------
 async function getDoc(tenantId, accessKey) {
-  const r = await fetch(api(`/api/tenants/${tenantId}/doc`), { headers: { Authorization: `Bearer ${accessKey}` } });
+  const r = await fetch(api(`/api/tenants/${tenantId}/doc`), { signal: kurz(), headers: { Authorization: `Bearer ${accessKey}` } });
   if (!r.ok) throw new Error("Daten konnten nicht geladen werden.");
   return r.json();
 }

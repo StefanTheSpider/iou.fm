@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { rechnungenCsv, bestellungenCsv, zahlungseingaengeCsv, erstattungenCsv, ueberweisungenCsv, eingangsrechnungenCsv, belegeCsv, datevErloeseCsv, zeitraumFuer, eur, deDatum, landAusTitel, liesmich } from "../src/lib/steuerexport/export.js";
 import { zipBauen, crc32 } from "../src/lib/steuerexport/zip.js";
+import { bestellungKurz } from "../src/lib/kreislauf/shopifyBeleg.js";
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
@@ -43,11 +44,13 @@ ok(rz[3].includes(";ST-1;Stornorechnung;") && rz[3].includes(";-23,80;"), "Storn
 ok(rz[rz.length - 1].startsWith("Summe;") && rz[rz.length - 1].includes(";136,80;"), "Rechnungen: Brutto-Summe 172,50 − 11,90 − 23,80 = 136,80");
 
 // Bestellungen
-const best = [{ id: "900", nummer: "1001", erstelltAm: "2026-03-01T09:00:00Z", kunde: "Anna", summeCent: 17250, erstattetCent: 0, offenCent: 0, zahlarten: ["PayPal"], zahlstatus: "paid", versandstatus: "fulfilled", vorschau: ["2× Act_Wien_(AT) – Stehplatz"] },
+const best = [{ id: "900", nummer: "1001", erstelltAm: "2026-03-01T09:00:00Z", kunde: "Anna", summeCent: 17250, erstattetCent: 0, offenCent: 0, zahlarten: ["PayPal"], zahlstatus: "paid", versandstatus: "fulfilled", vorschau: ["2× Act_Wien_(AT) – Stehplatz"], kategorie: "Österreich" },
   { id: "901", nummer: "1002", erstelltAm: "2026-02-28T09:00:00Z", summeCent: 100 }];
 const b = bestellungenCsv(best, docs, z);
 const bz = zeilen(b.inhalt);
-ok(b.anzahl === 1 && bz[1] === "01.03.2026;1001;Anna;;Österreich;2× Act_Wien_(AT) – Stehplatz;172,50;0,00;0,00;EUR;PayPal;bezahlt;versendet;;RE-1", "Bestellungen: Zeile mit Land, Status deutsch und Rechnungsnummer");
+ok(b.anzahl === 1 && bz[1] === "01.03.2026;1001;Anna;;Österreich;Österreich;2× Act_Wien_(AT) – Stehplatz;172,50;0,00;0,00;EUR;PayPal;bezahlt;versendet;;RE-1", "Bestellungen: Zeile mit Kategorie, Land, Status deutsch und Rechnungsnummer");
+const bk = zeilen(bestellungenCsv([{ id: "902", nummer: "1005", erstelltAm: "2026-03-02T09:00:00Z", kategorie: "Konzerte DE", land: "IT", summeCent: 100, vorschau: ["1× Act_Mailand_(IT)"] }], [], z).inhalt);
+ok(bk[0].includes(";Kategorie;Land;") && bk[1].includes(";Konzerte DE;Italien;"), "Bestellungen: Kategorie-Spalte (Konzert/Sport/Reise) und Land vom Hub");
 
 // Zahlungseingänge
 const zi = zeilen(zahlungseingaengeCsv(tx, matches, z).inhalt);
@@ -83,6 +86,15 @@ ok(dv.anzahl === 4, "DATEV: eine Buchung je Beleg und Steuersatz (2 + 1 + 1)");
 ok(dz[2] === '119,00;S;EUR;;;;10000;8400;;0203;"RE-1";;;"Rechnung Muster GmbH"', "DATEV: Rechnung 19 % auf 8400, Soll");
 ok(dz[3].startsWith("53,50;S;EUR;;;;10000;8300;"), "DATEV: Rechnung 7 % auf 8300");
 ok(dz[4].startsWith("11,90;H;") && dz[5].startsWith("23,80;H;"), "DATEV: Gutschrift und Storno im Haben");
+
+// Kategorie und Land in der Bestellliste (gleiche Logik wie die Monats-Mail)
+const TAGS = { sportDe: ["Sport"], konzertDe: ["Konzert"], reisen: ["Reise"], at: [] };
+const knoten = (title, tags = [], productType = "") => ({ id: "gid://shopify/Order/1", name: "#1", tags, lineItems: { edges: [{ node: { title, quantity: 1, product: { productType, tags: [] } } }] } });
+const k1 = bestellungKurz(knoten("Maffay_Leipzig_Fr. 30.04.2027_Tour_(DE) - Sitzplatz", ["Konzert"]), { tagCfg: TAGS });
+ok(k1.kategorie === "Konzerte DE" && k1.land === "DE", "Liste: Konzert-Tag -> Konzerte DE, Land DE");
+ok(bestellungKurz(knoten("Act_Wien_(AT) – Stehplatz", ["Sport"]), { tagCfg: TAGS }).kategorie === "Österreich", "Liste: (AT) -> Österreich");
+ok(bestellungKurz(knoten("Rundreise Toskana_(IT)", [], "Reisen"), { tagCfg: TAGS }).kategorie === "Reisen", "Liste: Produkttyp Reisen -> Reisen");
+ok(bestellungKurz(knoten("Act_Mailand_(IT)", ["Sport"]), { tagCfg: TAGS }).land === "IT", "Liste: Land IT aus Titel");
 
 // ZIP
 ok(crc32(new TextEncoder().encode("123456789")) === 0xCBF43926, "CRC32 Prüfwert");

@@ -26,10 +26,11 @@ export function useOpenBankingAuto({ enabled, data, updateData, session }) {
       ref.current.busy = true;
       try {
         const r = await abrufen(s, ob, d.bankStatements || []);
-        updateData((x) => abrufUebernehmen(x, r));
+        // Hintergrund-Abruf sofort speichern (sonst „Änderung speichern“ ohne Nutzeraktion und der Abruf gilt beim nächsten Start wieder als fällig).
+        updateData((x) => abrufUebernehmen(x, r), true);
         if (r.neu.length) toast(`${r.neu.length} neue Bankumsätze abgerufen.`);
       } catch (e) {
-        updateData((x) => ({ ...x, openBanking: { ...(x.openBanking || {}), letzterAbruf: new Date().toISOString(), letzterFehler: String(e.message).slice(0, 200), updatedAt: Date.now() } }));
+        updateData((x) => ({ ...x, openBanking: { ...(x.openBanking || {}), letzterAbruf: new Date().toISOString(), letzterFehler: String(e.message).slice(0, 200), updatedAt: Date.now() } }), true);
       } finally { ref.current.busy = false; }
     };
     const t = setTimeout(tick, 20000);

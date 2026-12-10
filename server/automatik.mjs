@@ -25,6 +25,7 @@ import { belegZuPdfDaten, pdfDateiname, layoutTexte, belegTexte } from "../src/l
 import { buildEInvoice } from "../src/lib/einvoice/index.js";
 import { sendeSmtp, pruefeSmtp } from "./smtp.mjs";
 import { renderPdfCli, pdfVerfuegbar } from "./pdfcli.mjs";
+import { categorize, normalizeOrder } from "./shopify.mjs";
 
 const API_VERSION = "2024-10";
 const MAX_PROTOKOLL = 2000;
@@ -75,10 +76,14 @@ async function gql(zugang, query, variables, fetchImpl = fetch) {
   if (j.errors?.length) throw new Error(`Shopify: ${j.errors[0].message}`);
   return j.data;
 }
-export async function holeBestellung(zugang, orderId, fetchImpl) {
+export async function holeBestellung(zugang, orderId, fetchImpl, { tagCfg } = {}) {
   const gid = String(orderId).startsWith("gid://") ? orderId : `gid://shopify/Order/${orderId}`;
   const d = await gql(zugang, `query($id: ID!) { order(id: $id) { ${ORDER_INVOICE_FIELDS} } }`, { id: gid }, fetchImpl);
-  return d?.order ? bestellungAusShopify(d.order, { shop: zugang.domain }) : null;
+  if (!d?.order) return null;
+  const b = bestellungAusShopify(d.order, { shop: zugang.domain });
+  // Dieselbe Kategorie wie im Shopify-Abgleich und in der Steuerberater-Datei (Spalte „Kategorie“).
+  if (tagCfg) b.kategorie = categorize(normalizeOrder(d.order), tagCfg);
+  return b;
 }
 /** Alle Bestellungen zur Suche `q`, seitenweise (je 50) bis `maxSeiten`. */
 async function holeAlle(zugang, q, sortKey, fetchImpl, maxSeiten = 20) {
@@ -102,7 +107,7 @@ export async function holeNachNummern(zugang, nummern, fetchImpl) {
   return (d?.orders?.edges || []).map((e) => bestellungAusShopify(e.node, { shop: zugang.domain }));
 }
 /** Seite der Bestellliste (neueste zuerst). `suche` = Shopify-Suchsyntax oder freier Text. */
-export async function holeListe(zugang, { nach = null, suche = "", filter = "", n = 50 } = {}, fetchImpl) {
+export async function holeListe(zugang, { nach = null, suche = "", filter = "", n = 50, tagCfg = {} } = {}, fetchImpl) {
   // Shopifys Freitextsuche findet zu viel (z. B. „#47473“ auch in fremden Bestellungen): Nummer und
   // E-Mail gezielt suchen, Freitext-Treffer nachfiltern.
   const s = shopifySuche(String(suche || "").slice(0, 200));
@@ -110,7 +115,7 @@ export async function holeListe(zugang, { nach = null, suche = "", filter = "", 
   const d = await gql(zugang, `query($n: Int!, $nach: String, $q: String) { orders(first: $n, after: $nach, reverse: true, sortKey: CREATED_AT, query: $q) { pageInfo { hasNextPage endCursor } edges { node { ${ORDER_LIST_FIELDS} } } } }`,
     { n: Math.min(Math.max(Number(n) || 50, 1), 100), nach: nach || null, q }, fetchImpl);
   return {
-    bestellungen: (d?.orders?.edges || []).map((e) => bestellungKurz(e.node, { shop: zugang.domain })).filter((k) => !s.frei || passtZurSuche(k, suche)),
+    bestellungen: (d?.orders?.edges || []).map((e) => bestellungKurz(e.node, { shop: zugang.domain, tagCfg })).filter((k) => !s.frei || passtZurSuche(k, suche)),
     weiter: d?.orders?.pageInfo?.hasNextPage ? d.orders.pageInfo.endCursor : null,
   };
 }
@@ -784,13 +789,13 @@ export async function handleAutomatik(req, res, parts, h) {
     const belegeZu = (oid) => { const e = st?.belege?.[oid]; return e ? { rechnung: e.rechnung ? { id: e.rechnung.id, nummer: e.rechnung.nummer, datum: e.rechnung.datum } : null, test: e.test || null, gutschriften: e.gutschriften || [], storno: e.storno || null } : null; };
     try {
       if (parts[5]) {
-        const b = await (h.holeBestellung || holeBestellung)(zugang, decodeURIComponent(parts[5]), h.fetch);
+        const b = await (h.holeBestellung || holeBestellung)(zugang, decodeURIComponent(parts[5]), h.fetch, { tagCfg: t.integration?.tags || {} });
         if (!b) { h.send(res, 404, { error: "not_found" }); return true; }
         h.send(res, 200, { bestellung: b, belege: belegeZu(b.id), protokoll: (st?.protokoll || []).filter((p) => p.objekt === `Bestellung ${b.nummer}`).slice(-30).reverse() });
         return true;
       }
       const q = new URL(req.url, "http://x").searchParams;
-      const r = await (h.holeListe || holeListe)(zugang, { nach: q.get("nach"), suche: q.get("suche") || "", filter: q.get("filter") || "", n: q.get("n") || 50 }, h.fetch);
+      const r = await (h.holeListe || holeListe)(zugang, { nach: q.get("nach"), suche: q.get("suche") || "", filter: q.get("filter") || "", n: q.get("n") || 50, tagCfg: t.integration?.tags || {} }, h.fetch);
       h.send(res, 200, { ...r, belege: Object.fromEntries(r.bestellungen.map((b) => [b.id, belegeZu(b.id)]).filter(([, v]) => v)) });
     } catch (e) { h.send(res, 502, { error: "shopify", text: `Shopify-Bestellungen konnten nicht geladen werden: ${e.message}` }); }
     return true;

@@ -7,7 +7,7 @@ import { formatEur } from "../lib/money.js";
 import { toast, toastError } from "../lib/toast.js";
 import { ARTEN, aendern, festschreiben } from "../lib/kreislauf/documents.js";
 import { ZAHLSTATUS_TEXT, VERSANDSTATUS_TEXT, zahlartText, kundeAusBestellung, rechnungAusBestellung } from "../lib/kreislauf/shopifyBeleg.js";
-import { bestellungenLaden, bestellungLaden, testbetriebAn, alleVorlagen } from "../lib/kreislauf/automatik.js";
+import { bestellungenLaden, bestellungLaden, testbetriebAn, alleVorlagen, ZEITRAEUME, zeitraumFilter } from "../lib/kreislauf/automatik.js";
 import { bestellungErklaeren } from "../lib/kreislauf/regeln.js";
 import { layoutTexte, belegTexte } from "../lib/kreislauf/pdfModel.js";
 import { vergibNummer } from "../lib/kreislauf/counters.js";
@@ -47,21 +47,26 @@ export default function Bestellungen({ session, data, updateData, blobs, kreisla
   const [err, setErr] = useState("");
   const [suche, setSuche] = useState("");
   const [filter, setFilter] = useState("");
+  const [zeitraum, setZeitraum] = useState("");
+  const [von, setVon] = useState("");
+  const [bis, setBis] = useState("");
   const [offen, setOffen] = useState(null); // ID der geöffneten Bestellung
 
   const laden = useCallback(async ({ mehr = false } = {}) => {
     if (!session) return;
     setBusy(true); setErr("");
     try {
-      const r = await bestellungenLaden(session, { nach: mehr ? weiter : "", suche: suche.trim(), filter });
+      // Status mit „OR“ klammern, sonst bindet der Zeitraum nur an den letzten Teil.
+      const q = [filter.includes(" OR ") ? `(${filter})` : filter, zeitraumFilter(zeitraum, { von, bis })].filter(Boolean).join(" ");
+      const r = await bestellungenLaden(session, { nach: mehr ? weiter : "", suche: suche.trim(), filter: q });
       setListe((l) => (mehr ? [...l, ...r.bestellungen] : r.bestellungen));
       setHubBelege((b) => ({ ...(mehr ? b : {}), ...(r.belege || {}) }));
       setWeiter(r.weiter || null);
     } catch (e) { setErr(e.message || "Bestellungen konnten nicht geladen werden."); }
     finally { setBusy(false); }
-  }, [session, filter, suche, weiter]);
+  }, [session, filter, zeitraum, von, bis, suche, weiter]);
 
-  useEffect(() => { laden(); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, [filter, zeitraum, von, bis]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const docs = data.documents || [];
   const belegInfo = useMemo(() => {
@@ -89,6 +94,13 @@ export default function Bestellungen({ session, data, updateData, blobs, kreisla
           <select value={filter} onChange={(e) => setFilter(e.target.value)} style={{ maxWidth: 200 }} aria-label="Zahlstatus">
             {FILTER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
+          <select value={zeitraum} onChange={(e) => setZeitraum(e.target.value)} style={{ maxWidth: 200 }} aria-label="Zeitraum">
+            {ZEITRAEUME.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          {zeitraum === "eigen" && <>
+            <input type="date" value={von} max={bis || undefined} onChange={(e) => setVon(e.target.value)} aria-label="Von" />
+            <input type="date" value={bis} min={von || undefined} onChange={(e) => setBis(e.target.value)} aria-label="Bis" />
+          </>}
           <button className="btn" type="submit" disabled={busy}>{busy ? "Lädt …" : "Suchen"}</button>
         </form>
         {err && <p className="error-text" style={{ margin: "8px 0 0" }}>{err}{/Shopify ist nicht verbunden/.test(err) ? " Verbinde Shopify unter Einstellungen → Stammdaten." : ""}</p>}
@@ -221,6 +233,9 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
         <h1 style={{ marginBottom: 4 }}>Bestellung #{b.nummer}</h1>
         <div className="toolbar" style={{ marginTop: 0, gap: 8, flexWrap: "wrap" }}>
           <ZahlPill status={b.zahlstatus} storniert={!!b.storniertAm} /><VersandPill status={b.versandstatus} />
+          {b.kategorie && b.kategorie !== "Unzugeordnet"
+            ? <span className="pill" title="Kategorie wie in der Steuerberater-Datei">{b.kategorie}</span>
+            : <span className="note" style={{ margin: 0 }} title="Kein passender Kategorie-Tag (Einstellungen → Stammdaten → Kategorie-Tags für die Buchhaltung)">Kategorie unbekannt</span>}
           <span className="note" style={{ margin: 0 }}>vom {deZeit(b.erstelltAm)} · {zahlartText(b.zahlarten) || "Zahlart unbekannt"}{b.tags?.length ? ` · Tags: ${b.tags.join(", ")}` : ""}</span>
         </div>
 

@@ -29,7 +29,8 @@ export default function AutomatikHintergrund({ session, data, updateData, blobs 
   // Gespeicherte Texte einmal auf die heutige Platzhalter-Schreibweise umstellen (danach nichts mehr zu tun).
   useEffect(() => {
     if (!data || !platzhalterUmstellen(data)) return;
-    updateData((d) => platzhalterUmstellen(d) || d);
+    // Sofort speichern: der Nutzer hat nichts geändert, also darf kein „Änderung speichern“ erscheinen.
+    updateData((d) => platzhalterUmstellen(d) || d, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, !!data]);
   useEffect(() => {

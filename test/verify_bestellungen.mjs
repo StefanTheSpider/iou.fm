@@ -9,6 +9,8 @@ import { mahnUebersicht } from "../src/lib/kreislauf/mahnung.js";
 import { datevWarteschlange } from "../src/lib/kreislauf/datevOnline.js";
 import { startZahlen } from "../src/lib/startKacheln.js";
 import { bereiche, istErlaubt } from "../src/lib/navigation.js";
+import { zeitraumFilter, bestellungenLaden, SERVER_WEG } from "../src/lib/kreislauf/automatik.js";
+import fs from "node:fs";
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
@@ -93,6 +95,48 @@ ok(zahlartenAus({ paymentGatewayNames: ["paypal"] }).join() === "paypal", "ohne 
 ok(bestellungKurz({ id: "gid://shopify/Order/1", name: "#1", ...tx47473 }).zahlarten.join() === "Überweisung", "Liste zeigt die bereinigte Zahlart");
 const bv = bestellungAusShopify({ id: "gid://shopify/Order/2", name: "#2", lineItems: { edges: [] }, ...tx47473 });
 ok(bv.zahlarten.join() === "Überweisung", "Details/Regeln (Bedingung Zahlart, Billbee Vorkasse) nutzen die bereinigte Zahlart");
+
+// Zeitfilter der Bestellliste (Shopify created_at, Tage nach Ortszeit).
+const h = new Date(2026, 11, 10, 14, 0);
+ok(zeitraumFilter("", {}, h) === "", "Zeitraum: gesamt = kein Filter");
+ok(zeitraumFilter("heute", {}, h) === "created_at:>='2026-12-10'", "Zeitraum: heute");
+ok(zeitraumFilter("7", {}, h) === "created_at:>='2026-12-04'", "Zeitraum: letzte 7 Tage inkl. heute");
+ok(zeitraumFilter("30", {}, h) === "created_at:>='2026-11-11'", "Zeitraum: letzte 30 Tage");
+ok(zeitraumFilter("monat", {}, h) === "created_at:>='2026-12-01'", "Zeitraum: dieser Monat");
+ok(zeitraumFilter("vormonat", {}, new Date(2026, 0, 15)) === "created_at:>='2025-12-01' created_at:<'2026-01-01'", "Zeitraum: letzter Monat über den Jahreswechsel");
+ok(zeitraumFilter("eigen", { von: "2026-02-01", bis: "2026-02-28" }, h) === "created_at:>='2026-02-01' created_at:<'2026-03-01'", "Zeitraum: eigener von–bis, Bis-Tag eingeschlossen");
+ok(zeitraumFilter("eigen", { von: "", bis: "x' OR 1" }, h) === "", "Zeitraum: ungültige Eingaben fließen nicht in die Shopify-Suche");
+
+// Server weg: verständliche Meldung statt „Load failed“.
+const sess = { tenantId: "t", accessKey: "k" };
+const fehler = async (f) => { try { await bestellungenLaden(sess, {}, f); return ""; } catch (e) { return e.message; } };
+ok(await fehler(async () => { throw new TypeError("Load failed"); }) === SERVER_WEG, "Netzfehler → „Server gerade nicht erreichbar“");
+ok(await fehler(async () => new Response("<html>", { status: 502 })) === SERVER_WEG, "Railway-502 ohne Text → „Server gerade nicht erreichbar“");
+ok(/Shopify-Bestellungen/.test(await fehler(async () => new Response(JSON.stringify({ error: "shopify", text: "Shopify-Bestellungen konnten nicht geladen werden: x" }), { status: 502 }))), "eigene Server-Meldung bleibt erhalten");
+
+// Hintergrund-Änderungen (ohne Zutun des Nutzers) speichern sofort – sonst „Änderung speichern“, obwohl nichts geändert wurde.
+for (const [f, muster] of [["src/components/AutomatikHintergrund.jsx", /updateData\(\(d\) => platzhalterUmstellen\(d\) \|\| d, true\)/], ["src/components/OpenBanking.jsx", /updateData\(\(x\) => abrufUebernehmen\(x, r\), true\)/]]) {
+  ok(muster.test(fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8")), `${f}: Hintergrund-Änderung wird sofort gespeichert`);
+}
+const ob = fs.readFileSync(new URL("../src/components/OpenBanking.jsx", import.meta.url), "utf8");
+ok(/letzterFehler[^\n]*\}\), true\);/.test(ob), "Open Banking: Abruf-Fehler wird ebenfalls sofort gespeichert");
+
+// Kategorie auf der Bestell-Detailseite = dieselbe Funktion wie Shopify-Abgleich / Steuerberater-Datei.
+const { holeBestellung } = await import("../server/automatik.mjs");
+const { categorize, normalizeOrder } = await import("../server/shopify.mjs");
+const { ORDER_INVOICE_FIELDS } = await import("../src/lib/kreislauf/shopifyBeleg.js");
+ok(/product \{ productType tags \}/.test(ORDER_INVOICE_FIELDS), "Detailabfrage holt Produkttyp und Produkt-Tags (Grundlage der Kategorie)");
+const tagCfg = { reisen: ["reise"], sportDe: ["sport"], konzertDe: ["konzert"], at: ["at"] };
+const knoten = (tags, productType = "", title = "Event Hamburg") => ({ id: "gid://shopify/Order/9", name: "#9", tags: [], createdAt: "2026-12-01T10:00:00Z", totalPriceSet: { shopMoney: { amount: "10.00", currencyCode: "EUR" } }, lineItems: { edges: [{ node: { id: "l1", title, quantity: 1, product: { productType, tags } } }] } });
+const mitKnoten = (k) => async () => new Response(JSON.stringify({ data: { order: k } }), { status: 200 });
+const zug = { domain: "x.myshopify.com", token: "t" };
+for (const [k, erwartet] of [[knoten(["konzert"]), "Konzerte DE"], [knoten(["sport"]), "Sport DE"], [knoten([], "Reise"), "Reisen"], [knoten([], "", "Konzert Wien"), "Österreich"], [knoten([]), "Unzugeordnet"]]) {
+  const b = await holeBestellung(zug, "9", mitKnoten(k), { tagCfg });
+  ok(b.kategorie === erwartet && b.kategorie === categorize(normalizeOrder(k), tagCfg), `Detailseite zeigt Kategorie „${erwartet}“ – gleich wie Steuerberater-Spalte`);
+}
+ok((await holeBestellung(zug, "9", mitKnoten(knoten(["konzert"])))).kategorie === undefined, "ohne Tag-Einstellung keine erfundene Kategorie");
+const bj = fs.readFileSync(new URL("../src/components/Bestellungen.jsx", import.meta.url), "utf8");
+ok(bj.includes("Kategorie unbekannt") && bj.includes("b.kategorie !== \"Unzugeordnet\""), "Detailseite: ohne Zuordnung dezent „Kategorie unbekannt“");
 
 console.log(`\n${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

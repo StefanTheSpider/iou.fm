@@ -13,6 +13,7 @@
 // (EN 16931) mit Nettopreisen und Steuer je Steuersatz. Damit die Rechnung auf den Cent genau
 // zum Shopify-Betrag passt, wird das Netto je Steuersatz so bestimmt, dass
 // Netto + gerundete Steuer = Shopify-Brutto ergibt, und dann auf die Zeilen verteilt.
+import { categorize, orderCountry } from "./kategorie.js";
 import { positionMitExtras } from "../extras/index.js";
 import { berechne } from "./documents.js";
 import { steuerfallFuerSatz, roundCent } from "./tax.js";
@@ -33,6 +34,7 @@ export const ORDER_INVOICE_FIELDS = `
   customer { id email firstName lastName displayName numberOfOrders amountSpent { amount } }
   lineItems(first: 250) { edges { node {
     id title variantTitle sku vendor quantity requiresShipping taxable customAttributes { key value }
+    product { productType tags }
     originalUnitPriceSet { ${MONEY} } originalTotalSet { ${MONEY} }
     discountAllocations { allocatedAmountSet { ${MONEY} } }
     taxLines { rate priceSet { ${MONEY} } }
@@ -154,7 +156,7 @@ export const ORDER_LIST_FIELDS = `
   billingAddress { company firstName lastName city countryCodeV2 }
   shippingAddress { company firstName lastName city countryCodeV2 }
   customer { displayName email }
-  lineItems(first: 3) { edges { node { title quantity } } }
+  lineItems(first: 3) { edges { node { title quantity product { productType tags } } } }
   transactions(first: 20) { status gateway }
 `;
 
@@ -182,10 +184,15 @@ export function passtZurSuche(k, text = "") {
 }
 
 /** Kurzfassung einer Bestellung für die Liste. */
-export function bestellungKurz(node, { shop = "" } = {}) {
+export function bestellungKurz(node, { shop = "", tagCfg = {} } = {}) {
   const a = node.billingAddress || node.shippingAddress || {};
   const name = [a.firstName, a.lastName].filter(Boolean).join(" ");
+  const li = edges(node.lineItems)[0] || {};
+  const tagListe = Array.isArray(node.tags) ? node.tags : String(node.tags || "").split(",").map((t) => t.trim()).filter(Boolean);
+  const fuerKategorie = { title: li.title || "", productType: li.product?.productType || "", productTags: li.product?.tags || [], orderTags: tagListe };
   return {
+    kategorie: categorize(fuerKategorie, tagCfg),           // Konzerte DE / Sport DE / Österreich / Reisen / Unzugeordnet
+    land: orderCountry(fuerKategorie, tagCfg),              // Ländercode aus dem Artikeltitel, z. B. "DE", "AT", "IT"
     id: gid(node.id), shop,
     nummer: String(node.name || "").replace(/^#/, ""),
     erstelltAm: node.processedAt || node.createdAt || null,

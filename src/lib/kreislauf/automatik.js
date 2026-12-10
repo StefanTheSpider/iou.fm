@@ -7,13 +7,18 @@ import { mahnUebersicht } from "./mahnung.js";
 import { aendern as belegAendern } from "./documents.js";
 
 const api = (s, p) => HUB_URL.replace(/\/+$/, "") + `/api/tenants/${s.tenantId}/automatik${p}`;
+export const SERVER_WEG = "Server gerade nicht erreichbar – bitte gleich noch einmal versuchen.";
 async function call(session, pfad, { method = "GET", body } = {}, fetchImpl = fetch) {
-  const r = await fetchImpl(api(session, pfad), {
-    method, headers: { Authorization: `Bearer ${session.accessKey}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let r;
+  // Netzfehler kommen sonst als „Load failed“ (Safari/Tauri) bzw. „Failed to fetch“ an.
+  try {
+    r = await fetchImpl(api(session, pfad), {
+      method, headers: { Authorization: `Bearer ${session.accessKey}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch { throw new Error(SERVER_WEG); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.text || FEHLER[j.error] || `Server-Fehler (${r.status}).`);
+  if (!r.ok) throw new Error(j.text || FEHLER[j.error] || ([502, 503, 504].includes(r.status) ? SERVER_WEG : `Server-Fehler (${r.status}).`));
   return j;
 }
 const FEHLER = {
@@ -35,6 +40,25 @@ export const offeneSenden = (s, posten, f) => call(s, "/offene", { method: "PUT"
 // Bestellungen aus Shopify (über den Hub, der den Shopify-Zugang hält).
 export const bestellungenLaden = (s, { nach = "", suche = "", filter = "" } = {}, f) =>
   call(s, `/bestellungen?${new URLSearchParams({ ...(nach ? { nach } : {}), ...(suche ? { suche } : {}), ...(filter ? { filter } : {}) })}`, {}, f);
+
+/** Zeitraum der Bestellliste als Shopify-Suchfilter (created_at), Tage nach Ortszeit. */
+export const ZEITRAEUME = [["", "Gesamter Zeitraum"], ["heute", "Heute"], ["7", "Letzte 7 Tage"], ["30", "Letzte 30 Tage"], ["monat", "Dieser Monat"], ["vormonat", "Letzter Monat"], ["eigen", "Eigener Zeitraum …"]];
+const isoTag = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const tagPlus = (iso, n) => { const [y, m, t] = iso.split("-").map(Number); return isoTag(new Date(y, m - 1, t + n)); };
+export function zeitraumFilter(zeitraum, { von = "", bis = "" } = {}, heute = new Date()) {
+  const h = isoTag(heute), j = heute.getFullYear(), m = heute.getMonth();
+  const ab = (x) => `created_at:>='${x}'`, vor = (x) => `created_at:<'${x}'`;
+  const gueltig = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x);
+  switch (zeitraum) {
+    case "heute": return ab(h);
+    case "7": return ab(tagPlus(h, -6));
+    case "30": return ab(tagPlus(h, -29));
+    case "monat": return ab(isoTag(new Date(j, m, 1)));
+    case "vormonat": return `${ab(isoTag(new Date(j, m - 1, 1)))} ${vor(isoTag(new Date(j, m, 1)))}`;
+    case "eigen": return [gueltig(von) ? ab(von) : "", gueltig(bis) ? vor(tagPlus(bis, 1)) : ""].filter(Boolean).join(" ");
+    default: return "";
+  }
+}
 export const bestellungLaden = (s, id, f) => call(s, `/bestellungen/${encodeURIComponent(id)}`, {}, f);
 export const manuellRechnungen = (s, regelId, rechnungsnummern, f) => call(s, "/manuell", { method: "POST", body: { regelId, rechnungsnummern } }, f);
 

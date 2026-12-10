@@ -122,16 +122,17 @@ export function bestellungenCsv(bestellungen = [], documents = [], zeitraum = {}
   for (const d of documents) if (echterBeleg(d) && d.art === "rechnung" && d.bestellung?.id) reNr.set(String(d.bestellung.id), d.nummer);
   const liste = bestellungen.filter((b) => imZeitraum(b.erstelltAm, zeitraum))
     .sort((a, b) => String(a.erstelltAm).localeCompare(String(b.erstelltAm)));
-  const kopf = ["Datum", "Bestellnummer", "Kunde", "Firma", "Land (Artikel)", "Artikel", "Brutto", "Erstattet", "Offen", "Währung", "Zahlart", "Zahlstatus", "Versandstatus", "Storniert am", "Rechnungsnummer"];
+  const kopf = ["Datum", "Bestellnummer", "Kunde", "Firma", "Kategorie", "Land", "Artikel", "Brutto", "Erstattet", "Offen", "Währung", "Zahlart", "Zahlstatus", "Versandstatus", "Storniert am", "Rechnungsnummer"];
   let s = { brutto: 0, erst: 0, offen: 0 };
   const zeilen = liste.map((b) => {
     s.brutto += b.summeCent || 0; s.erst += b.erstattetCent || 0; s.offen += b.offenCent || 0;
-    const land = (b.vorschau || []).map(landAusTitel).find(Boolean) || "";
-    return [deDatum(b.erstelltAm), b.nummer, b.kunde || b.name || "", b.firma || "", landName(land), (b.vorschau || []).join(" | "),
+    // Kategorie und Land liefert der Hub (gleiche Logik wie die Monats-Mail); fehlt das Land, aus dem Titel.
+    const land = b.land || (b.vorschau || []).map(landAusTitel).find(Boolean) || "DE";
+    return [deDatum(b.erstelltAm), b.nummer, b.kunde || b.name || "", b.firma || "", b.kategorie || "", landName(land), (b.vorschau || []).join(" | "),
       eur(b.summeCent), eur(b.erstattetCent), eur(b.offenCent), b.waehrung || "EUR", (b.zahlarten || []).join(", "),
       ZAHL[b.zahlstatus] || b.zahlstatus || "", VERSAND[b.versandstatus] || b.versandstatus || "", deDatum(b.storniertAm), reNr.get(String(b.id)) || ""];
   });
-  if (zeilen.length) zeilen.push([], ["Summe", "", "", "", "", "", eur(s.brutto), eur(s.erst), eur(s.offen), "", "", "", "", "", ""]);
+  if (zeilen.length) zeilen.push([], ["Summe", "", "", "", "", "", "", eur(s.brutto), eur(s.erst), eur(s.offen), "", "", "", "", "", ""]);
   return { name: "Bestellungen.csv", inhalt: csvDatei(kopf, zeilen), anzahl: liste.length };
 }
 

@@ -22,6 +22,8 @@ COPY src/lib/kreislauf /app/src/lib/kreislauf
 COPY src/lib/einvoice /app/src/lib/einvoice
 # Mahnwesen rechnet offene Beträge mit dem Zahlungsabgleich (abhängigkeitsfrei).
 COPY src/lib/matching.js /app/src/lib/matching.js
+# Kunden-Extras (z. B. Artikeltitel aufschlüsseln), abhängigkeitsfrei. Fehlte → Server startete nicht.
+COPY src/lib/extras /app/src/lib/extras
 COPY --from=pdf /build/kreislauf-pdf/target/release/kreislauf-pdf-cli /usr/local/bin/kreislauf-pdf-cli
 ENV KREISLAUF_PDF_BIN=/usr/local/bin/kreislauf-pdf-cli
 ENV NODE_ENV=production
