@@ -550,6 +550,8 @@ Nur Lese-Rechte nötig; Zugangsdaten bleiben verschlüsselt auf dem Gerät.
 3. Unten auf **„Weitere Bestellungen laden"** klicken, um ältere zu sehen.
 4. Ein Klick auf eine Bestellung öffnet alle Details. Ganz oben bei Zahlstatus und Versand steht die **Kategorie** der Bestellung (z. B. Konzerte DE, Sport DE, Reisen, Österreich), genau wie in der Spalte „Kategorie“ der Steuerberater-Datei. Steht dort „Kategorie unbekannt“, passt kein Tag: Lege ihn unter **Einstellungen → Stammdaten → Kategorie-Tags für die Buchhaltung** fest.
 
+**Ich möchte die Bestellungen als CSV-Datei (Excel) → so geht's:** Oben Suche, Zahlstatus und Zeitraum so einstellen, wie du sie brauchst, und auf **„CSV exportieren"** klicken. Die Datei enthält **alle** Bestellungen dieser Auswahl (nicht nur die gerade geladenen) mit Datum, Bestellnummer, Kunde, **Kategorie** (z. B. Konzerte DE, Sport DE, Österreich, Reisen), **Land**, Artikel, Betrag, Erstattet, Offen, Zahlart, Zahl- und Versandstatus und Rechnungsnummer. Sie landet im Ordner „Downloads" und öffnet sich direkt richtig in Excel.
+
 **Ich möchte alle Details einer Bestellung sehen → so geht's:** Auf die Zeile klicken. Du siehst Rechnungs- und Lieferadresse, alle Positionen mit Steuersatz, die Zahlungen (wann, womit, wie viel), Erstattungen, Sendungsnummer und was die Automatik mit der Bestellung gemacht hat.
 
 **Ich möchte die Rechnung noch einmal drucken → so geht's:** In der Bestellung unter „Rechnungen zu dieser Bestellung" auf **„PDF drucken"** klicken. Die PDF landet im Ordner „Downloads". Bei festgeschriebenen Rechnungen ist es immer genau dieselbe Datei wie beim ersten Mal.

@@ -87,6 +87,9 @@ ok(dz[2] === '119,00;S;EUR;;;;10000;8400;;0203;"RE-1";;;"Rechnung Muster GmbH"',
 ok(dz[3].startsWith("53,50;S;EUR;;;;10000;8300;"), "DATEV: Rechnung 7 % auf 8300");
 ok(dz[4].startsWith("11,90;H;") && dz[5].startsWith("23,80;H;"), "DATEV: Gutschrift und Storno im Haben");
 
+const bh = zeilen(bestellungenCsv([{ id: "903", nummer: "1006", erstelltAm: "2025-01-02T09:00:00Z", summeCent: 100 }], [], {}, { 903: { rechnung: { nummer: "RE-77" } } }).inhalt);
+ok(bh.length === 4 && bh[1].endsWith(";RE-77"), "Bestellungen-Knopf: ohne Zeitraum alle, Rechnungsnummer vom Hub");
+
 // Kategorie und Land in der Bestellliste (gleiche Logik wie die Monats-Mail)
 const TAGS = { sportDe: ["Sport"], konzertDe: ["Konzert"], reisen: ["Reise"], at: [] };
 const knoten = (title, tags = [], productType = "") => ({ id: "gid://shopify/Order/1", name: "#1", tags, lineItems: { edges: [{ node: { title, quantity: 1, product: { productType, tags: [] } } }] } });

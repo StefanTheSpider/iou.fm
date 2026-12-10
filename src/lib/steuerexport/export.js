@@ -117,10 +117,13 @@ export function rechnungenCsv(documents, matches, bankStatements, zeitraum) {
 // bestellungen = Kurzfassungen aus dem Shop (bestellungKurz), documents = eigene Belege.
 export const ZAHL = { paid: "bezahlt", pending: "offen", authorized: "autorisiert", partially_paid: "teilweise bezahlt", refunded: "erstattet", partially_refunded: "teilweise erstattet", voided: "storniert", expired: "abgelaufen" };
 export const VERSAND = { fulfilled: "versendet", unfulfilled: "nicht versendet", partially_fulfilled: "teilweise versendet", in_progress: "in Arbeit", on_hold: "angehalten", scheduled: "geplant", restocked: "zurück im Lager" };
-export function bestellungenCsv(bestellungen = [], documents = [], zeitraum = {}) {
+// hubBelege (optional): Rechnungen, die die Automatik auf dem Hub erstellt hat, { [id]: { rechnung: { nummer } } }.
+// zeitraum leer = alle übergebenen Bestellungen (z. B. schon nach Zeitraum gefiltert geladen).
+export function bestellungenCsv(bestellungen = [], documents = [], zeitraum = {}, hubBelege = {}) {
   const reNr = new Map();
+  for (const [id, e] of Object.entries(hubBelege || {})) if (e?.rechnung?.nummer) reNr.set(String(id), e.rechnung.nummer);
   for (const d of documents) if (echterBeleg(d) && d.art === "rechnung" && d.bestellung?.id) reNr.set(String(d.bestellung.id), d.nummer);
-  const liste = bestellungen.filter((b) => imZeitraum(b.erstelltAm, zeitraum))
+  const liste = bestellungen.filter((b) => (!zeitraum?.von && !zeitraum?.bis) || imZeitraum(b.erstelltAm, zeitraum))
     .sort((a, b) => String(a.erstelltAm).localeCompare(String(b.erstelltAm)));
   const kopf = ["Datum", "Bestellnummer", "Kunde", "Firma", "Kategorie", "Land", "Artikel", "Brutto", "Erstattet", "Offen", "Währung", "Zahlart", "Zahlstatus", "Versandstatus", "Storniert am", "Rechnungsnummer"];
   let s = { brutto: 0, erst: 0, offen: 0 };

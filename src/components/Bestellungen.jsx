@@ -13,6 +13,8 @@ import { layoutTexte, belegTexte } from "../lib/kreislauf/pdfModel.js";
 import { vergibNummer } from "../lib/kreislauf/counters.js";
 import { firmendatenVorschlag } from "../lib/kreislauf/firmendaten.js";
 import { belegPdfHolen } from "../lib/kreislauf/belegDatei.js";
+import { bestellungenCsv } from "../lib/steuerexport/export.js";
+import { downloadText } from "../lib/datevExport.js";
 
 const de = (iso) => (iso ? new Date(iso).toLocaleDateString("de-DE") : "—");
 const deZeit = (iso) => (iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "—");
@@ -68,6 +70,33 @@ export default function Bestellungen({ session, data, updateData, blobs, kreisla
 
   useEffect(() => { laden(); }, [filter, zeitraum, von, bis]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // CSV-Export der Bestellungen: genau die aktuelle Auswahl (Suche, Zahlstatus, Zeitraum), alle Seiten,
+  // mit Kategorie und Land – für den Steuerberater oder Excel.
+  const [exportBusy, setExportBusy] = useState("");
+  async function csvExport() {
+    if (!session || exportBusy) return;
+    setExportBusy("CSV wird erstellt …");
+    try {
+      const q = [filter.includes(" OR ") ? `(${filter})` : filter, zeitraumFilter(zeitraum, { von, bis })].filter(Boolean).join(" ");
+      const alle = [], belege = {};
+      let nach = "";
+      for (let seite = 0; seite < 400; seite++) {
+        const r = await bestellungenLaden(session, { nach, suche: suche.trim(), filter: q });
+        alle.push(...(r.bestellungen || []));
+        Object.assign(belege, r.belege || {});
+        setExportBusy(`CSV wird erstellt … ${alle.length} Bestellungen`);
+        if (!r.weiter) break;
+        nach = r.weiter;
+      }
+      if (!alle.length) { toast("Keine Bestellungen für diese Auswahl."); return; }
+      const csv = bestellungenCsv(alle, data.documents || [], {}, belege);
+      const label = (ZEITRAEUME.find(([v]) => v === zeitraum) || [])[1] || "";
+      const tag = zeitraum === "eigen" ? (von || bis ? `_${von || "Anfang"}_bis_${bis || "heute"}` : "") : zeitraum ? `_${label.replace(/[^0-9A-Za-zÄÖÜäöüß]+/g, "-").replace(/-+$/, "")}` : "";
+      downloadText(csv.inhalt, `Bestellungen${tag}_${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (e) { toastError("CSV-Export fehlgeschlagen: " + (e.message || e)); }
+    finally { setExportBusy(""); }
+  }
+
   const docs = data.documents || [];
   const belegInfo = useMemo(() => {
     const m = new Map();
@@ -102,7 +131,9 @@ export default function Bestellungen({ session, data, updateData, blobs, kreisla
             <input type="date" value={bis} min={von || undefined} onChange={(e) => setBis(e.target.value)} aria-label="Bis" />
           </>}
           <button className="btn" type="submit" disabled={busy}>{busy ? "Lädt …" : "Suchen"}</button>
+          <button className="btn ghost" type="button" onClick={csvExport} disabled={!!exportBusy || busy} title="Alle Bestellungen dieser Auswahl als CSV (mit Kategorie und Land)">{exportBusy ? "Export läuft …" : "CSV exportieren"}</button>
         </form>
+        {exportBusy && <p className="note" style={{ margin: "8px 0 0" }}>{exportBusy}</p>}
         {err && <p className="error-text" style={{ margin: "8px 0 0" }}>{err}{/Shopify ist nicht verbunden/.test(err) ? " Verbinde Shopify unter Einstellungen → Stammdaten." : ""}</p>}
         {!err && liste.length > 0 && <p className="note" style={{ margin: "8px 0 0" }}>{liste.length} Bestellungen geladen · Summe ohne Stornos <strong>{formatEur(summe)}</strong></p>}
       </div>
