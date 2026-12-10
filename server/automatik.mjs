@@ -20,6 +20,7 @@ import { belegGesperrt, festschreiben, stornieren, faelligAm } from "../src/lib/
 import { mahnwesenConfig, mahnungErstellen, mahnungZuPdfDaten, mahnTextKontext, mahnDateiname } from "../src/lib/kreislauf/mahnung.js";
 import { counterScope, formatNumber, serieForArt, DEFAULT_SERIES, testSerie } from "../src/lib/kreislauf/numbers.js";
 import { renderTemplate } from "../src/lib/kreislauf/placeholders.js";
+import { aktiveExtras } from "../src/lib/extras/index.js";
 import { belegZuPdfDaten, pdfDateiname, layoutTexte, belegTexte } from "../src/lib/kreislauf/pdfModel.js";
 import { buildEInvoice } from "../src/lib/einvoice/index.js";
 import { sendeSmtp, pruefeSmtp } from "./smtp.mjs";
@@ -79,11 +80,22 @@ export async function holeBestellung(zugang, orderId, fetchImpl) {
   const d = await gql(zugang, `query($id: ID!) { order(id: $id) { ${ORDER_INVOICE_FIELDS} } }`, { id: gid }, fetchImpl);
   return d?.order ? bestellungAusShopify(d.order, { shop: zugang.domain }) : null;
 }
-export async function holeGeaenderte(zugang, seitIso, fetchImpl) {
-  const q = `updated_at:>'${seitIso}'`;
-  const d = await gql(zugang, `query($q: String!) { orders(first: 50, query: $q, sortKey: UPDATED_AT) { edges { node { ${ORDER_INVOICE_FIELDS} } } } }`, { q }, fetchImpl);
-  return (d?.orders?.edges || []).map((e) => bestellungAusShopify(e.node, { shop: zugang.domain }));
+/** Alle Bestellungen zur Suche `q`, seitenweise (je 50) bis `maxSeiten`. */
+async function holeAlle(zugang, q, sortKey, fetchImpl, maxSeiten = 20) {
+  const alle = [];
+  let nach = null;
+  for (let i = 0; i < maxSeiten; i++) {
+    const d = await gql(zugang, `query($q: String!, $nach: String) { orders(first: 50, after: $nach, query: $q, sortKey: ${sortKey}) { pageInfo { hasNextPage endCursor } edges { node { ${ORDER_INVOICE_FIELDS} } } } }`, { q, nach }, fetchImpl);
+    alle.push(...(d?.orders?.edges || []).map((e) => bestellungAusShopify(e.node, { shop: zugang.domain })));
+    if (!d?.orders?.pageInfo?.hasNextPage) break;
+    nach = d.orders.pageInfo.endCursor;
+  }
+  return alle;
 }
+// Seitenweise: vorher kamen nur die ersten 50 – bei mehr Änderungen seit dem letzten Abruf fielen Bestellungen durch.
+export const holeGeaenderte = (zugang, seitIso, fetchImpl) => holeAlle(zugang, `updated_at:>'${seitIso}'`, "UPDATED_AT", fetchImpl);
+/** Alle seit `abIso` ANGELEGTEN Bestellungen (für das Nachholen im Testbetrieb). */
+export const holeAngelegte = (zugang, abIso, fetchImpl) => holeAlle(zugang, `created_at:>='${abIso}'`, "CREATED_AT", fetchImpl, 40);
 export async function holeNachNummern(zugang, nummern, fetchImpl) {
   const q = nummern.map((n) => `name:${String(n).replace(/[^0-9A-Za-z#-]/g, "")}`).join(" OR ");
   const d = await gql(zugang, `query($q: String!) { orders(first: 50, query: $q) { edges { node { ${ORDER_INVOICE_FIELDS} } } } }`, { q }, fetchImpl);
@@ -297,7 +309,7 @@ async function belegSchritt(st, s0, ctx, ereignis, deps) {
     // Testrechnung: eigener Platz je Bestellung, blockiert die echte Rechnung nicht.
     if (eintrag.test) return { text: `Testrechnung ${eintrag.test.nummer} gibt es schon`, uebersprungen: true };
     const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
-    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
+    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10), extras: deps.extras });
     // Abweichungen nicht als Entwurf parken, sondern als Hinweis am Testbeleg zeigen: genau dafür ist der Test da.
     doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
     ctx.testWarnungen = r.warnungen;
@@ -305,7 +317,7 @@ async function belegSchritt(st, s0, ctx, ereignis, deps) {
   } else if (art === "rechnung") {
     if (eintrag.rechnung) return { text: `Rechnung ${eintrag.rechnung.nummer} gibt es schon`, uebersprungen: true };
     const ziel = s.zahlungszielTage !== "" && s.zahlungszielTage != null ? Number(s.zahlungszielTage) : Number(ctx.kunde?.zahlungszielTage ?? p.zahlungszielTage) || 0;
-    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10) });
+    const r = rechnungAusBestellung(b, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: ziel, layoutId: s.layoutId || "", sprache: s.sprache || "", steuerfallFest: ["R25", "D25A"].includes(s.steuerfall) ? s.steuerfall : "", texte: (() => { const t = layoutTexte(layoutFuer(st, { art: "rechnung" }, s.layoutId), "rechnung", (s.sprache || b.sprache) === "en" ? "en" : "de"); return t.vor != null || t.nach != null ? t : null; })(), now: Date.now(), datum: (ctx.jetzt || new Date()).toISOString().slice(0, 10), extras: deps.extras });
     if (r.abweichungCent) {
       st.eingang.push({ id: crypto.randomUUID(), art: "entwurf", at: iso(), doc: r.doc, warnungen: r.warnungen });
       throw new Error(`Rechnung als Entwurf abgelegt, bitte prüfen: ${r.warnungen.join(" ")}`);
@@ -593,6 +605,7 @@ function deps(h, id, t) {
     renderPdf: (args) => (h.renderPdf || renderPdfCli)({ ...args, logo: args.logo, briefpapier: args.briefpapier, briefpapierFolge: args.briefpapierFolge }),
     sendeMail: (konto, n) => mailSenden(h, id, t, konto, n),
     fetch: h.fetch,
+    extras: aktiveExtras(t?.extras), // Kunden-Extras dieses Mandanten (z. B. Artikeltitel aufschlüsseln)
   };
 }
 
@@ -637,7 +650,7 @@ export async function handleAutomatik(req, res, parts, h) {
     h.send(res, 200, st ? {
       aktiv: st.aktiv, freigegebenAm: st.freigegebenAm, regeln: (st.paket?.regeln || []).length,
       testbetrieb: st.paket?.testbetrieb !== false, regelStand: Math.max(0, ...(st.paket?.regeln || []).map((r) => Number(r.updatedAt) || 0)),
-      regelFp: regelFingerabdruck(st.paket?.regeln || []), regelnAktiv: (st.paket?.regeln || []).filter((r) => r.aktiv).length, paketAm: st.paketAm || null,
+      regelFp: regelFingerabdruck(st.paket?.regeln || []), regelnAktiv: (st.paket?.regeln || []).filter((r) => r.aktiv).length, paketAm: st.paketAm || null, stammFp: st.paket?.stammFp ?? null,
       postfach: st.paket?.mailKonto ? { email: st.paket.mailKonto.email, host: st.paket.mailKonto.host } : null,
       protokoll: st.protokoll.slice(-300).reverse(), wartend: st.warteschlange.length, eingang: st.eingang.length,
       pdf: (h.pdfVerfuegbar || pdfVerfuegbar)(), webhooks: st.webhooks || null,
@@ -665,7 +678,9 @@ export async function handleAutomatik(req, res, parts, h) {
       const alt = st.paket?.mailKonto;
       if (p.mailKonto && !p.mailKonto.passwort && alt?.email === p.mailKonto.email) p.mailKonto.passwort = alt.passwort;
       st.paketAm = iso();
-      st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0, testbetrieb: p.testbetrieb !== false };
+      st.nachgeholt = null; // neuer Regel-Stand: fehlende Testrechnungen erneut nachholen
+
+      st.paket = { firma: p.firma || {}, layouts: p.layouts || [], bilder: p.bilder || {}, numberSeries: p.numberSeries || [], vorlagen: p.vorlagen || [], regeln: p.regeln, kunden: p.kunden || [], mailKonto: p.mailKonto || null, zahlungszielTage: p.zahlungszielTage ?? 0, testbetrieb: p.testbetrieb !== false, stammFp: p.stammFp || null };
       // Bereits von der App übernommene Kunden aus „neueKunden“ entfernen.
       st.neueKunden = st.neueKunden.filter((k) => !st.paket.kunden.some((x) => x.id === k.id));
       if (!st.aktiv) { st.aktiv = true; st.freigegebenAm = iso(); st.letzterAbruf = iso(); }
@@ -820,26 +835,27 @@ export async function handleAutomatik(req, res, parts, h) {
   return true;
 }
 
-/** Nachholen nur im Testbetrieb, nur einmal, und erst wenn eine aktive Regel bei neuen Bestellungen einen Beleg erstellt. */
+/** Nachholen nur im Testbetrieb, bis alles nachgeholt ist (nach jedem neuen Regel-Stand erneut), und erst wenn eine aktive Regel bei neuen Bestellungen einen Beleg erstellt. */
 export const nachholenNoetig = (st) => !!st?.aktiv && st.paket?.testbetrieb !== false && !st.nachgeholt
   && (st.paket?.regeln || []).some((r) => r.aktiv && r.ausloeser?.typ === "bestellung.neu" && (r.schritte || []).some((x) => x.typ === "beleg.erstellen"));
 
 /**
  * Bestellungen seit `ab`, die noch keinen Beleg haben, wie neu durchlaufen lassen (Testbetrieb: es entsteht
  * nur eine Testrechnung, nichts wird versendet). Liefert die nachgeholten Bestellnummern.
- * shortcut: nur die ersten 50 geänderten Bestellungen (holeGeaenderte), reicht für einen Nachmittag Testbetrieb.
+ * Höchstens `proLauf` Bestellungen je Takt; erst wenn keine mehr fehlt, gilt das Nachholen als erledigt.
+ * Liefert { erledigt: Nummern, offen: noch fehlende nach diesem Lauf, gesamt: Bestellungen seit `ab` }.
  */
-export async function nachholen(st, liste, deps, ab) {
+export async function nachholen(st, liste, deps, ab, proLauf = 100) {
+  const fehlt = liste.filter((b) => b?.id && !(ab && b.erstelltAm && new Date(b.erstelltAm) < new Date(ab)) && !st.belege[b.id]?.test && !st.belege[b.id]?.rechnung);
   const erledigt = [];
-  for (const b of liste) {
-    if (!b?.id || (ab && b.erstelltAm && new Date(b.erstelltAm) < new Date(ab))) continue;
-    if (st.belege[b.id]?.test || st.belege[b.id]?.rechnung) continue;
+  for (const b of fehlt.slice(0, proLauf)) {
     await verarbeite(st, { typ: "bestellung.neu" }, b, deps);
     if (["paid", "partially_refunded", "refunded"].includes(b.zahlstatus)) await verarbeite(st, { typ: "bestellung.bezahlt" }, b, deps);
     erledigt.push(b.nummer);
   }
-  st.nachgeholt = iso();
-  return erledigt;
+  const offen = fehlt.length - erledigt.length;
+  if (!offen) st.nachgeholt = iso();
+  return { erledigt, offen, gesamt: liste.length };
 }
 
 /** Offene Beispiel-Rechnung (fällig vor 10 Tagen) für den Probelauf ohne echte Daten. */
@@ -870,7 +886,7 @@ async function testMail(h, id, t, b) {
   const d = deps(h, id, t);
   const ctx = kontext(sim, best, { jetzt: new Date() });
   if (b.mitBeleg !== false) {
-    const r = rechnungAusBestellung(best, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: Number(p.zahlungszielTage) || 0 });
+    const r = rechnungAusBestellung(best, { firma: p.firma || {}, kunde: ctx.kunde, zahlungszielTage: Number(p.zahlungszielTage) || 0, extras: d.extras });
     // Testnummer: es wird KEINE echte Nummer gezogen und nichts archiviert.
     const doc = festschreiben({ ...r.doc, id: "test-" + crypto.randomUUID() }, { nummer: "TEST-0001" });
     const format = formatFuerKunde(ctx.kunde, b.format || "auto");
@@ -948,8 +964,8 @@ export async function automatikTakt(h, { mitAbruf = false } = {}) {
           // Einmal: Bestellungen seit Beginn des Testbetriebs nachholen, die noch keine (Test-)Rechnung haben.
           if (nachholenNoetig(st)) {
             const ab = st.paket.firma?.testbetriebSeit || st.freigegebenAm;
-            const n = await nachholen(st, await (h.holeGeaenderte || holeGeaenderte)(zugang, ab, h.fetch), d, ab);
-            console.log(`[automatik] tenant=${id} Nachgeholt: ${n.join(", ") || "nichts"} (seit ${ab})`);
+            const n = await nachholen(st, await (h.holeAngelegte || holeAngelegte)(zugang, ab, h.fetch), d, ab);
+            console.log(`[automatik] tenant=${id} Nachgeholt: ${n.erledigt.length} (${n.erledigt.join(", ") || "keine"}), noch offen: ${n.offen}, Bestellungen seit ${ab}: ${n.gesamt}`);
           }
         }
         await takt(st, d, { holeBestellung: zugang ? (oid) => (h.holeBestellung || holeBestellung)(zugang, oid, h.fetch) : null });

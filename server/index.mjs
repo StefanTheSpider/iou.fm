@@ -35,6 +35,7 @@ import { handleAutomatik, handleShopifyWebhook, automatikTakt } from "./automati
 import { dateiGesperrt } from "../src/lib/kreislauf/documents.js";
 import { handleDatev } from "./datev.mjs";
 import { handleFinapi } from "./finapi.mjs";
+import { handleExtras } from "./extras.mjs";
 import { emailToPdf } from "./emailpdf.mjs";
 const INBOUND_SECRET = process.env.INBOUND_SECRET || "";
 import { stripeConfigured, createCheckoutSession, createPortalSession, setSeatPacks, verifyWebhook, updateCustomer, listSubscriptionsForOwner } from "./stripe.mjs";
@@ -231,11 +232,13 @@ const userFile = (u) => path.join(USER_DIR, `${String(u).toLowerCase()}.json`);
 //   2) „Extra data after JSON" → gültigen Anfang abschneiden, sichern und sauber zurückschreiben
 //   3) letzte gültige Version aus <datei>.bak
 // Erst wenn alles scheitert -> null (mit deutlichem Log statt still).
+// Stand beim Lesen je Objekt (Rohtext): writeTenant übernimmt nur, was der Schreiber seitdem geändert hat.
+const gelesen = new WeakMap();
 async function readJson(file) {
   let raw;
   try { raw = await fs.readFile(file, "utf8"); }
   catch { return null; }                                 // Datei fehlt wirklich
-  try { return JSON.parse(raw); }
+  try { const obj = JSON.parse(raw); if (obj && typeof obj === "object") gelesen.set(obj, raw); return obj; }
   catch (e) {
     const m = /position (\d+)/.exec(e.message || "");     // Rettung 1: gültigen Prefix retten
     if (m) {
@@ -258,7 +261,8 @@ async function readJson(file) {
   }
 }
 async function writeJson(file, obj) {
-  const tmp = file + ".tmp";
+  // Eindeutiger tmp-Name: zwei gleichzeitige Schreiber dürfen sich die Datei nicht gegenseitig wegbenennen (ENOENT).
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   const json = JSON.stringify(obj);
   await fs.writeFile(tmp, json);
   await fs.rename(tmp, file);                             // atomar
@@ -267,7 +271,44 @@ async function writeJson(file, obj) {
 // Zentral gegen ungültige/böswillige IDs absichern (Pfad-Sicherheit) – schützt ALLE Routen,
 // auch die, die vor readTenant kein eigenes validId() hatten.
 const readTenant = (id) => (validId(id) ? readJson(tenantFile(id)) : Promise.resolve(null));
-const writeTenant = (t) => writeJson(tenantFile(t.tenantId), t);
+// Viele Routen lesen den Mandanten, holen dann (teils sekundenlang) Daten und schreiben ihn zurück. Damit dabei
+// nichts verloren geht (z. B. Erstattungen, die die App in der Zwischenzeit gemeldet hat, oder ein Sync-Stand),
+// wird je Datei nacheinander geschrieben und nur übernommen, was DIESER Schreiber seit dem Lesen geändert hat;
+// alles andere kommt aus dem aktuellen Stand auf der Platte. App-Erstattungen werden zusammengeführt.
+const fileLocks = new Map();
+const appRefundKey = (r) => `${r.orderNumber}|${r.date}|${r.amountCents}`;
+export function mergeTenant(cur, t, origRaw) {
+  if (!cur || !origRaw) return t;
+  const orig = JSON.parse(origRaw);
+  const out = { ...cur };
+  for (const k of new Set([...Object.keys(t), ...Object.keys(orig)])) {
+    if (JSON.stringify(t[k]) === JSON.stringify(orig[k])) continue; // von diesem Schreiber nicht geändert
+    if (k === "appRefunds") {
+      // Erstattungen werden nie gelöscht: Vereinigung; Einträge, die dieser Schreiber ergänzt hat, gewinnen.
+      const alt = new Map((orig.appRefunds || []).map((r) => [appRefundKey(r), JSON.stringify(r)]));
+      const m = new Map((cur.appRefunds || []).map((r) => [appRefundKey(r), r]));
+      for (const r of t.appRefunds || []) if (!m.has(appRefundKey(r)) || alt.get(appRefundKey(r)) !== JSON.stringify(r)) m.set(appRefundKey(r), r);
+      out.appRefunds = [...m.values()];
+    } else if (k in t) out[k] = t[k];
+    else delete out[k];
+  }
+  // Sync-Stand nie mit einem älteren überschreiben.
+  if (typeof cur.rev === "number" && !(out.rev >= cur.rev)) { out.rev = cur.rev; out.payload = cur.payload; out.updatedAt = cur.updatedAt; }
+  return out;
+}
+function writeTenant(t) {
+  const file = tenantFile(t.tenantId);
+  const prev = fileLocks.get(file) || Promise.resolve();
+  const next = prev.then(async () => {
+    const cur = await readJson(file);
+    const out = mergeTenant(cur, t, gelesen.get(t));
+    await writeJson(file, out);
+    if (out !== t) { for (const k of Object.keys(t)) if (!(k in out)) delete t[k]; Object.assign(t, out); }
+    gelesen.set(t, JSON.stringify(t)); // weitere Schreibvorgänge desselben Objekts vergleichen mit diesem Stand
+  });
+  fileLocks.set(file, next.catch(() => {}));
+  return next;
+}
 const readUser = (u) => readJson(userFile(u));
 const writeUser = (rec) => writeJson(userFile(rec.username), rec);
 
@@ -1343,6 +1384,7 @@ const server = http.createServer(async (req, res) => {
     // Kreislauf-Fundament: verschlüsselte Blobs + zentrale Nummernkreise (server/kreislauf.mjs).
     if (await handleDatev(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send })) return;
     if (await handleFinapi(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send })) return;
+    if (await handleExtras(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send, body, readJson, writeJson, DATA_DIR, TENANT_DIR, resend: { apiKey: RESEND_API_KEY, from: RESEND_FROM } })) return;
     if (await handleKreislauf(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send, sendRaw, body, withLock, readJson, writeJson, DATA_DIR,
       mail: { apiKey: RESEND_API_KEY, fromHeader: tenantFromHeader, ensureSender: async (t) => { t.senderToken = newInboxToken(); await writeTenant(t); } } })) return;
 

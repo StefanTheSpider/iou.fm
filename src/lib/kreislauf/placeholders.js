@@ -22,6 +22,9 @@ import { berechne, faelligAm, skontoBis, ARTEN } from "./documents.js";
 import { einheitLabel } from "./units.js";
 import { steuerfall } from "./tax.js";
 
+import { verwendungszweck } from "./verwendungszweck.js";
+export { verwendungszweck };
+
 const D = "dokument", E = "email", F = "dateiname", N = "nummer";
 const ALLE = [D, E, F];
 const TEXTE = [D, E];
@@ -158,7 +161,7 @@ export const REGISTRY = [
   P("EarlyPaymentDiscountAmount", "Zahlung", "betrag", "Betrag, den der Kunde bei Zahlung mit Skonto spart", "22,98 €", (c) => summen(c).skontoCent, TEXTE),
   P("EarlyPaymentDiscountUntil", "Zahlung", "datum", "Letzter Tag, an dem der Kunde mit Skonto zahlen darf", "06.12.2026", (c) => skontoBis(c.doc || {}), TEXTE),
   P("PaymentIban", "Zahlung", "text", "IBAN, auf die gezahlt werden soll", "DE02 1005 0000 0123 4567 89", (c) => bank(c).iban, TEXTE),
-  P("PaymentReference", "Zahlung", "text", "Verwendungszweck für die Überweisung (Belegnummer)", "RE-2026-00042", (c) => c.doc?.nummer, TEXTE),
+  P("PaymentReference", "Zahlung", "text", "Verwendungszweck für die Überweisung, wie unter Firma → Verwendungszweck eingestellt (Standard: Bestellnummer / Rechnungsnummer, ohne Bestellung nur die Rechnungsnummer)", "1001 / RE-2026-00042", (c) => verwendungszweck(c.doc || {}, c.sprache, c.doc?.firma || c.firma), TEXTE),
   P("PaymentLink", "Zahlung", "text", "Zahlungslink (falls eingerichtet)", "https://…", (c) => c.links?.zahlung, TEXTE),
 
   // Positionen (nur in {Items}…{/Items})

@@ -59,7 +59,7 @@ for (const l of tix.layouts) for (const tt of Object.values(l.texte)) for (const
 const ctx = beispielKontext();
 const doc = { ...ctx.doc, art: "rechnung", bestellung: { nummer: "1001", datum: "2026-11-30T10:00:00Z", shop: "tix" } };
 const g = belegTexte(doc, t.layouts[1], { ...ctx, doc });
-ok(g.vor.includes("Bitte 1001 /") && !g.vor.includes("{"), "Gerendert: Verwendungszweck mit Bestellnummer, keine offenen Klammern");
+ok(!g.vor.includes("Verwendungszweck angeben") && /Verwendungszweck 1001 \/ /.test(g.nach) && !(g.vor + g.nach).includes("{"), "Gerendert: Verwendungszweck mit Bestellnummer im Zahlungstext (Zeile oben steht jetzt im Kasten), keine offenen Klammern");
 ok(g.betreff === "", "Gerendert: keine erfundene Betreffzeile");
 ok(g.absender === "Tix & Travel GmbH Gertigstr. 4 22303 Hamburg", "Gerendert: Absenderzeile aus dem Layout");
 ok(g.info.some(([k, v]) => k === "Referenz" && v === "#1001") && g.info.some(([k]) => k === "Bestelldatum"), "Gerendert: Bestelldatum und Referenz im Infoblock");

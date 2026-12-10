@@ -28,6 +28,7 @@ ok(JSON.stringify(bereiche(admin)) === JSON.stringify(bereiche(admin)), "Reihenf
 const e = einstellungen(admin).map((x) => x.id);
 ok(["firma", "gestaltung", "automatik", "datev", "stammdaten"].every((id) => e.includes(id)), "Einstellungen bündeln Firma, Layout, Automatik, DATEV, Stammdaten");
 ok(!einstellungen(admin).some((x) => x.id === "support"), "Support nur für den Owner");
+ok(e.includes("extras") && !einstellungen({ ...admin, isAdmin: false }).some((x) => x.id === "extras"), "Extras-Kachel für Admins, nicht für Mitarbeiter");
 ok(einstellungen({ ...admin, isOwner: true }).some((x) => x.id === "support"), "Owner sieht Support");
 ok(einstellungen(user).length === 0 && !istErlaubt("einstellungen", user), "Mitarbeiter ohne Rechnungs-Modul: keine Einstellungen");
 ok(leistenEintrag("firma", admin) === "einstellungen" && leistenEintrag("ar", admin) === "ar", "Einstellungs-Seiten markieren „Einstellungen“ in der Leiste");

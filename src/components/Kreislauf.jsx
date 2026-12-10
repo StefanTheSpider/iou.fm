@@ -11,6 +11,7 @@ import { parseCamtEntries } from "../lib/ebics/camt.js";
 import { matchAll, postenAusBelegen, postenAusEingang, statusNachZahlung, AUTO } from "../lib/matching.js";
 import { belegPdf, bilderFuerLayout, layoutFuerBeleg, isTauri } from "../lib/kreislauf/pdf.js";
 import { pdfDateiname, belegTexte, layoutTexte } from "../lib/kreislauf/pdfModel.js";
+import { vzEinstellung, verwendungszweck as vzText, vzPruefen, VZ_PLATZHALTER } from "../lib/kreislauf/verwendungszweck.js";
 import { testBetreff, testText, vorlageFuerBeleg } from "../lib/kreislauf/testMail.js";
 import TestMailKnopf from "./TestMailKnopf.jsx";
 import Designer from "./Designer.jsx";
@@ -140,7 +141,46 @@ function Firma({ data, updateData, canPay }) {
         })}>+ Weiteren Rechnungs-Nummernkreis anlegen</button>}
         {series.some((x) => x.zusatz) && <p className="note">Weitere Nummernkreise wählst du in der Automatik im Schritt „Beleg erstellen“, z. B. eigene Nummern für Reisen und für Tickets. Die Muster müssen sich unterscheiden, damit jede Nummer eindeutig bleibt.</p>}
       </div>
+      <VerwendungszweckEinstellung f={f} set={set} canPay={canPay} />
     </>
+  );
+}
+
+// Verwendungszweck auf Rechnungen: Muster, Kasten unter dem Titel, GiroCode.
+function VerwendungszweckEinstellung({ f, set, canPay }) {
+  const e = vzEinstellung(f);
+  const setVz = (patch) => set({ verwendungszweck: { ...e, ...patch } });
+  const bsp = (doc) => vzText({ nummer: "RE-2026-00042", kunde: { nr: "K-1001", firma: "Muster GmbH" }, ...doc }, "de", { verwendungszweck: e });
+  const mit = bsp({ ihrZeichen: "1001" }), ohne = bsp({});
+  const warn = [...new Set([...vzPruefen(mit), ...vzPruefen(ohne)])];
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>Verwendungszweck</h2>
+      <p className="note">So steht der Verwendungszweck auf deinen Rechnungen, damit deine Kunden ihn einfach kopieren können. Die <strong>Referenz</strong> ist die Bestellnummer aus deinem angebundenen Shop. Ohne Shop trägst du sie in der Rechnung unter „Ihr Zeichen / Bestellnr.“ ein, oder lässt das Feld leer.</p>
+      <label className="field" style={{ maxWidth: 420 }}><span>Aufbau</span>
+        <select value={e.modus} onChange={(x) => setVz({ modus: x.target.value })} disabled={!canPay}>
+          <option value="auto">Automatisch: Referenz / Rechnungsnummer (ohne Referenz nur die Rechnungsnummer)</option>
+          <option value="nummer">Nur die Rechnungsnummer</option>
+          <option value="muster">Eigenes Muster</option>
+        </select></label>
+      {e.modus === "muster" && (
+        <label className="field" style={{ maxWidth: 420 }}><span>Muster</span>
+          <input value={e.muster} placeholder="{Referenz} / {Rechnungsnummer}" onChange={(x) => setVz({ muster: x.target.value })} disabled={!canPay} />
+          <small className="note">Platzhalter: {VZ_PLATZHALTER.map((p) => `{${p}}`).join(" ")}. Leere Teile fallen samt Trennzeichen weg.</small>
+        </label>
+      )}
+      <p className="note">Vorschau mit Referenz: <code>{mit}</code> · ohne Referenz: <code>{ohne}</code></p>
+      {warn.map((w) => <p key={w} className="note" style={{ color: "var(--amber)" }}>{w}</p>)}
+      <label style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 6 }}>
+        <input type="checkbox" checked={e.kasten !== false} onChange={(x) => setVz({ kasten: x.target.checked })} disabled={!canPay} />
+        <span>Kasten „Verwendungszweck – bitte genau so angeben“ unter dem Titel zeigen</span>
+      </label>
+      <label style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 6 }}>
+        <input type="checkbox" checked={e.girocode !== false} onChange={(x) => setVz({ girocode: x.target.checked })} disabled={!canPay} />
+        <span>QR-Code zum Bezahlen (GiroCode) aufdrucken – Kunden scannen ihn mit ihrer Banking-App, Betrag, IBAN und Verwendungszweck sind dann schon ausgefüllt</span>
+      </label>
+      <p className="note">Kasten und QR-Code erscheinen nur auf Rechnungen mit offenem Betrag, nicht auf bezahlten Rechnungen und Gutschriften. Den QR-Code gibt es erst mit Rechnungsnummer und nur mit gültiger IBAN in der Bankverbindung. Im Rechnungstext setzt du denselben Text mit dem Platzhalter <code>{"{PaymentReference}"}</code> ein.</p>
+    </div>
   );
 }
 
@@ -500,6 +540,7 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
       </div>
       <div className="row row-dicht">
         <label className="field"><span>Bezug / Bauvorhaben</span><input value={d.bezug || ""} onChange={(e) => set({ bezug: e.target.value })} disabled={locked} /></label>
+        {!d.bestellung?.nummer && <label className="field"><span>Ihr Zeichen / Bestellnr. (für den Verwendungszweck)</span><input value={d.ihrZeichen || ""} placeholder="z. B. Bestellnummer des Kunden" onChange={(e) => set({ ihrZeichen: e.target.value })} disabled={locked} /></label>}
         {(data.layouts || []).filter((l) => !l.deleted).length > 1 && <label className="field"><span>Layout</span><select value={d.layoutId || layoutFuerBeleg(d, data.layouts).id || ""} disabled={locked} onChange={(e) => {
           // Das Layout bringt seine Texte mit. Eigene Texte des Belegs werden ersetzt, wenn das Layout welche hat.
           const lay = (data.layouts || []).find((l) => l.id === e.target.value) || layoutFuerBeleg({ ...d, layoutId: "" }, data.layouts);

@@ -96,6 +96,22 @@ Nur sichtbar, wenn ein Admin unter **Einstellungen → Stammdaten → Module** �
 
 **Neue Rechnung schreiben:** Grünen Knopf **„+ Neue Rechnung"** klicken (oder Taste **N**). Ein Angebot legst du in **Rechnungen & Angebote** mit „+ Angebot" an, oder auf der Startseite über „+ Angebot".
 
+**Verwendungszweck auf der Rechnung:** Jede Rechnung mit offenem Betrag zeigt direkt unter dem Titel einen Kasten **„Verwendungszweck – bitte genau so angeben"**, den deine Kunden einfach kopieren können, und daneben einen **QR-Code zum Bezahlen (GiroCode)**. Scannt der Kunde ihn mit seiner Banking-App, sind Empfänger, IBAN, Betrag und Verwendungszweck schon ausgefüllt. Bezahlte Rechnungen und Gutschriften haben weder Kasten noch QR-Code.
+
+**Ich möchte festlegen, was im Verwendungszweck steht → so geht's:**
+
+1. **Einstellungen → Firma, Steuer & Nummern** öffnen, Kasten **„Verwendungszweck"**.
+2. Bei **Aufbau** wählen:
+   - **Automatisch** (Standard): „Referenz / Rechnungsnummer", z. B. `1001 / RE-2026-00042`. Gibt es keine Referenz, steht nur die Rechnungsnummer da.
+   - **Nur die Rechnungsnummer.**
+   - **Eigenes Muster** mit den Platzhaltern `{Rechnungsnummer}`, `{Referenz}`, `{Kundennummer}` und `{Kundenname}`, z. B. `{Kundennummer} / {Rechnungsnummer}`. Ist ein Teil leer, fällt er samt Trennzeichen weg.
+3. Die **Vorschau** zeigt sofort, wie es aussieht. Ist der Text länger als 140 Zeichen oder enthält er Zeichen wie `#` oder `&`, die manche Banken ersetzen, siehst du einen Hinweis.
+4. Mit den beiden Häkchen schaltest du den **Kasten** und den **QR-Code** ein oder aus.
+
+**Was ist die Referenz?** Hast du einen Shop angebunden, ist es die **Bestellnummer** aus dem Shop. Ohne Shop trägst du sie in der Rechnung im Feld **„Ihr Zeichen / Bestellnr."** ein, z. B. die Bestellnummer deines Kunden. Lässt du das Feld leer, steht nur die Rechnungsnummer im Verwendungszweck.
+
+Im Rechnungstext deines Layouts setzt du denselben Text mit dem Platzhalter `{PaymentReference}` ein. Der alte Satz „unter Angabe der Rechnungsnummer" wird automatisch zu „mit dem Verwendungszweck …", und eine eigene Zeile „Bitte … als Verwendungszweck angeben" fällt weg, weil das jetzt im Kasten steht. Ein Entwurf hat noch keine Rechnungsnummer: Dort steht nur die Referenz, und der QR-Code kommt erst mit dem Festschreiben dazu.
+
 **Entwurf löschen:** Solange eine Rechnung oder ein Angebot noch nicht festgeschrieben ist, kannst du sie löschen: im Editor über **„Entwurf löschen"** oder in der Liste über **„Löschen"** neben dem Entwurf. Mehrere Entwürfe markierst du mit dem Häkchen vorne und löschst sie mit **„Markierte löschen"**. Vor dem Löschen fragt die App kurz nach. Einen **leeren Entwurf** (ohne Kunde und ohne Positionen) musst du gar nicht löschen: Verlässt du ihn, verschwindet er von selbst. Festgeschriebene Rechnungen kann man nicht löschen, nur stornieren. So verlangen es die Regeln für ordnungsgemäße Buchführung (GoBD).
 
 **Einmal einrichten (Bereich „Firma, Steuer & Nummern")**
@@ -449,7 +465,7 @@ Hier stehen alle Platzhalter, nach Kategorie geordnet und darin alphabetisch. In
 | `{PaymentIban}` | IBAN, auf die gezahlt werden soll | DE02 1005 0000 0123 4567 89 |
 | `{PaymentLink}` | Zahlungslink (falls eingerichtet) | https://… |
 | `{PaymentMethod}` | Zahlart des Belegs, z. B. Überweisung, PayPal oder Vorkasse (mit deinem eigenen Namen für die Zahlart) | Überweisung |
-| `{PaymentReference}` | Verwendungszweck für die Überweisung (Belegnummer) | RE-2026-00042 |
+| `{PaymentReference}` | Verwendungszweck für die Überweisung, wie unter „Verwendungszweck" eingestellt (Standard: Referenz / Rechnungsnummer) | 1001 / RE-2026-00042 |
 | `{PaymentTermDays}` | Zahlungsziel als Zahl der Tage, z. B. 14 | 14 |
 
 #### Positionen
@@ -571,11 +587,11 @@ Das passiert von selbst: Sind deine Layouts und Mailvorlagen importiert, legt io
 - welche Regeln greifen und, aufgeklappt, warum die anderen nicht greifen,
 - was die Automatik zu dieser Bestellung schon getan hat.
 
-Klickst du dort auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"**, bekommt die Rechnung dasselbe Layout und dieselbe Sprache, die die Regeln festlegen (z. B. „Tickets – Vorkasse (7 Tage)" bei Überweisung).
+Klickst du dort auf **„Testrechnung erstellen"** bzw. **„Rechnungsentwurf erstellen"**, bekommt die Rechnung dasselbe Layout und dieselbe Sprache, die die Regeln festlegen (z. B. „Tickets – Vorkasse (7 Tage)" bei Überweisung). Eine Testrechnung bekommt dabei sofort ihre Nummer aus dem Testkreis (TESTRECHNUNG-…), genau wie bei der Automatik.
 
 **Firmendaten passen nicht zum Layout?** Steht in deinen importierten Layouts eine andere Adresse, Telefonnummer oder E-Mail als in deinen Firmendaten, zeigt die Bestellung einen gelben Kasten mit beiden Werten. Ein Klick auf **„Werte aus dem Layout übernehmen"** trägt sie in deine Firmendaten ein.
 
-**Bestellungen aus dem Testbetrieb nachholen:** Haben Bestellungen seit Beginn des Testbetriebs noch keine Testrechnung (z. B. weil die Regeln noch nicht liefen), holt die Automatik das einmal von selbst nach, sobald deine Regeln auf dem Server laufen. Es entstehen nur Testrechnungen, nichts wird versendet.
+**Bestellungen aus dem Testbetrieb nachholen:** Haben Bestellungen seit Beginn des Testbetriebs noch keine Testrechnung (z. B. weil die Regeln noch nicht liefen), holt die Automatik das von selbst nach, sobald deine Regeln auf dem Server laufen – für alle Bestellungen seit Beginn des Testbetriebs, bei vielen Bestellungen in mehreren Durchgängen (alle 5 Minuten bis zu 100). Nach jeder Änderung an deinen Regeln prüft sie das erneut; eine Bestellung bekommt nie zwei Testrechnungen. Es entstehen nur Testrechnungen, nichts wird versendet.
 
 ### Schutz: Test und Entwürfe gehen nie raus
 
@@ -619,7 +635,18 @@ Die SHA-256-Prüfsumme wird mit angezeigt.
 
 ## 8 · Export für den Steuerberater
 
-Im **Archiv** liegt die Historie aller SEPA-Dateien (filterbar) – Export als DATEV-Buchungsstapel oder CSV (Umlaut-sicher). Optional: automatischer Monatsversand der Stornos-/Erstattungs-CSV per E-Mail (Stammdaten). Diese CSV enthält zu jedem Vorgang auch die **Zahlungsmethode**, mit der der Kunde ursprünglich bezahlt hat (z. B. PayPal, Kreditkarte, Klarna), die **Erstattungsart** (Voll / Teilbetrag / Fester Betrag) und den **internen Kommentar** – also den Grund, den du bei der Erstattung eingetragen hast. So sieht der Steuerberater auf einen Blick, ob es ein Teil- oder Vollbetrag war und warum zurückgezahlt wurde.
+### Ich möchte alles für den Steuerberater herunterladen (ohne DATEV)
+
+So geht's (nur Admin):
+1. In der Seitenleiste unter **„Ablage"** auf **„Export für Steuerberater"** klicken (auf dem Handy unter „Mehr").
+2. **Zeitraum** wählen: Monat, Quartal, Jahr oder frei von/bis.
+3. Anhaken, was rein soll: **Rechnungen, Gutschriften und Stornos**, **Bestellungen** aus dem Shop, **Zahlungseingänge**, **Erstattungen und Stornos** aus dem Shop, **ausgezahlte Überweisungen**, **Eingangsrechnungen** und **Belege**. Hinter jedem Punkt steht, wie viele Einträge im Zeitraum liegen.
+4. Optional: **PDFs mitschicken** (Rechnungs-PDFs und Beleg-Dateien in eigenen Ordnern), **Lohnzahlungen mit aufnehmen** und **zusätzlich eine DATEV-Datei** für Kanzleien, die mit DATEV arbeiten.
+5. Auf **„ZIP herunterladen"** klicken. Die Datei landet im Ordner „Downloads". Schick sie deinem Steuerberater.
+
+In der ZIP liegt je Bereich eine CSV-Datei, die sich in Excel und jedem Buchhaltungsprogramm sauber öffnet (Semikolon, Beträge wie 1.234,56 als 1234,56, Datum TT.MM.JJJJ, Umlaute korrekt). Die Rechnungs-Datei zeigt Netto und MwSt. getrennt nach 19 %, 7 % und steuerfrei; Gutschriften und Stornos stehen mit Minus da. Die Datei **LIESMICH.txt** erklärt den Inhalt. Die Kontonummern in der DATEV-Datei (Standard SKR03) stimmst du am besten einmal mit deinem Steuerberater ab.
+
+Im **Archiv** liegt die Historie aller SEPA-Dateien (filterbar) – Export als DATEV-Buchungsstapel oder CSV (Umlaut-sicher). Optional: automatischer Monatsversand der Stornos-/Erstattungs-CSV per E-Mail (Stammdaten). Diese CSV enthält zu jedem Vorgang auch die **Zahlungsmethode**, mit der der Kunde ursprünglich bezahlt hat (z. B. PayPal, Kreditkarte, Klarna), die **Erstattungsart** (Voll / Teilbetrag / Fester Betrag) und den **internen Kommentar** – also den Grund, den du bei der Erstattung eingetragen hast. So sieht der Steuerberater auf einen Blick, ob es ein Teil- oder Vollbetrag war und warum zurückgezahlt wurde. **Land:** Beide CSVs haben eine Spalte **„Land"** mit dem ausgeschriebenen Land jeder Bestellung (z. B. Deutschland, Österreich, Italien, Niederlande). Reihenfolge und Summe bleiben wie gewohnt. Das Land erkennt die App am Ländercode im Artikeltitel, z. B. „(DE)", „(AT)" oder „(IT)". Steht kein Code im Titel, gilt die Bestellung als Deutschland (außer der Titel nennt eine österreichische Stadt).
 
 Der automatische Versand läuft **immer am Monatsende um 23:59** – unabhängig davon, ob die App gerade offen ist. Lag im Monat mindestens eine ausgeführte Bestellung vor, hängt die Mail zusätzlich das **Versand-Archiv** des Monats als zweite CSV an. Einen einzelnen Monat kannst du in den Stammdaten (Belege & Buchhaltung → Monat wählen → „Monat jetzt senden") auch manuell nachschicken. Mit **„Test-E-Mail"** daneben bekommst du denselben Report nur an eine Test-Adresse deiner Wahl, der Steuerberater bekommt nichts und der Monat gilt nicht als versendet.
 
@@ -664,6 +691,19 @@ Gut zu wissen: Die Bank sperrt den Zugang, wenn du nicht **innerhalb von 60 Tage
 
 - **Mitarbeiter:** Stammdaten → „Benutzer & Zugänge". Inklusiv-Mitarbeiter je Tarif: **Basis 2 · Pro 3 · Bank 5**.
 - **Tarif:** 7 Tage kostenlos testen, danach Tarif wählen (Basis/Pro/Bank), Zahlung per SEPA-Lastschrift. Mehr Plätze als **3er-Pakete** dazubuchbar. Verwalten/kündigen über „Abo verwalten".
+
+## 11b · Extras: Sonderwünsche für dein Unternehmen
+
+Du findest **Einstellungen → Extras** (nur für Admins).
+
+### Ich möchte ein Extra beauftragen
+1. Einstellungen → **Extras** öffnen.
+2. Unter „Extra beauftragen“ in ein paar Sätzen beschreiben, was du dir wünschst (z. B. eine besondere Darstellung auf deinen Rechnungen).
+3. Telefonnummer oder E-Mail eintragen und **„Rückruf anfragen“** drücken.
+4. Wir rufen zurück, besprechen die Details und machen dir ein Angebot. Extras werden individuell für dich entwickelt und laufen danach nur in deinem Konto.
+
+### Ich möchte ein Extra ein- oder ausschalten
+Ist für dein Konto schon ein Extra eingerichtet, steht es oben unter „Ihre Extras“ mit einer kurzen Erklärung und einem Beispiel. Mit dem Häkchen schaltest du es ein oder aus. Die Änderung gilt für alle neuen Rechnungen, auch für die der Automatik.
 
 ## 12 · Sicherheit
 

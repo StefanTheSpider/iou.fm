@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatEur } from "../lib/money.js";
 import { toast, toastError } from "../lib/toast.js";
-import { ARTEN, aendern } from "../lib/kreislauf/documents.js";
+import { ARTEN, aendern, festschreiben } from "../lib/kreislauf/documents.js";
 import { ZAHLSTATUS_TEXT, VERSANDSTATUS_TEXT, zahlartText, kundeAusBestellung, rechnungAusBestellung } from "../lib/kreislauf/shopifyBeleg.js";
 import { bestellungenLaden, bestellungLaden, testbetriebAn, alleVorlagen } from "../lib/kreislauf/automatik.js";
 import { bestellungErklaeren } from "../lib/kreislauf/regeln.js";
-import { layoutTexte } from "../lib/kreislauf/pdfModel.js";
+import { layoutTexte, belegTexte } from "../lib/kreislauf/pdfModel.js";
+import { vergibNummer } from "../lib/kreislauf/counters.js";
 import { firmendatenVorschlag } from "../lib/kreislauf/firmendaten.js";
 import { belegPdfHolen } from "../lib/kreislauf/belegDatei.js";
 
@@ -38,7 +39,7 @@ export const belegeZurBestellung = (documents = [], id) => documents
   .filter((d) => !d.deleted && d.bestellung?.id && String(d.bestellung.id) === String(id))
   .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-export default function Bestellungen({ session, data, updateData, blobs, kreislaufOn, onOeffnen }) {
+export default function Bestellungen({ session, data, updateData, blobs, kreislaufOn, onOeffnen, extras = [] }) {
   const [liste, setListe] = useState([]);
   const [hubBelege, setHubBelege] = useState({});
   const [weiter, setWeiter] = useState(null);
@@ -179,15 +180,25 @@ function BestellDetail({ id, session, data, updateData, blobs, kreislaufOn, onOe
 
   // Rechnungsentwurf aus der Bestellung (wird nicht versendet; festschreiben und versenden wie jede Rechnung).
   // Layout und Sprache wie von den Regeln festgelegt.
-  function entwurf() {
+  async function entwurf() {
     const b = x.bestellung;
     const { kunde, neu } = kundeAusBestellung(b, (data.customers || []).filter((k) => !k.deleted));
     const lay = (data.layouts || []).find((l) => l.id === erkl?.layoutId);
     const t = lay ? layoutTexte(lay, "rechnung", (erkl.sprache || b.sprache) === "en" ? "en" : "de") : null;
     const r = rechnungAusBestellung(b, { firma: data.company || {}, kunde, zahlungszielTage: Number(kunde.zahlungszielTage ?? data.company?.zahlungszielTage) || 0,
-      layoutId: erkl?.layoutId || "", sprache: erkl?.sprache || "", texte: t && (t.vor != null || t.nach != null) ? t : null });
+      layoutId: erkl?.layoutId || "", sprache: erkl?.sprache || "", texte: t && (t.vor != null || t.nach != null) ? t : null, extras });
     // Im Testbetrieb wird auch der Entwurf von Hand eine Testrechnung (gleiche ID wie die der Automatik, also keine Doppelten).
-    if (testbetriebAn(data.company)) r.doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
+    if (testbetriebAn(data.company)) {
+      r.doc = { ...r.doc, id: `shopify-test-${b.shop || "shop"}-${b.id}`, test: true, titel: r.doc.sprache === "en" ? "Test invoice" : "Testrechnung" };
+      // Wie bei der Automatik sofort mit TESTRECHNUNG-Nummer festschreiben (sonst fehlt die Nummer im Verwendungszweck).
+      if (session) {
+        try {
+          const nummer = await vergibNummer(session, r.doc, data.numberSeries);
+          const mitNr = { ...r.doc, nummer };
+          r.doc = festschreiben({ ...mitNr, texteGerendert: belegTexte(mitNr, lay || {}, { doc: mitNr, firma: mitNr.firma || data.company || {}, kunde: mitNr.kunde || {}, heute: mitNr.datum }) }, { nummer });
+        } catch (e) { toast(`Testrechnung als Entwurf angelegt (noch ohne Nummer): ${e.message}`, "warn"); }
+      }
+    }
     updateData((d) => ({
       ...d,
       customers: neu && !(d.customers || []).some((k) => k.id === kunde.id) ? [...(d.customers || []), kunde] : d.customers,

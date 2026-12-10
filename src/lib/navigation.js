@@ -62,11 +62,12 @@ export function bereiche(ctx = {}) {
     {
       id: "ablage", titel: "Ablage", items: [
         { id: "archiv", label: "Archiv", icon: "archive", text: "Alle ausgeführten Zahlungen" },
+        ctx.isAdmin && { id: "steuerexport", label: "Export für Steuerberater", icon: "save", text: "Alles als CSV für die Kanzlei" },
       ],
     },
   ];
   const kurz = { ar: "Rechnungen", zahlungen: "Zahlungen", artikel: "Artikel", rechnungen: "Eingang", rechnung: "Prüfung",
-    erstattung: ctx.payoutLabel === "Sammelüberweisung" ? "Sammel" : "Erstattung", anfragen: "Rückbuchung", versand: "Versand" };
+    erstattung: ctx.payoutLabel === "Sammelüberweisung" ? "Sammel" : "Erstattung", anfragen: "Rückbuchung", versand: "Versand", steuerexport: "Export" };
   return gruppen
     .map((g) => ({ ...g, items: g.items.filter(Boolean).map((it) => ({ ...it, kurz: kurz[it.id] || it.label, gruppe: g.id })) }))
     .filter((g) => g.items.length);
@@ -81,6 +82,7 @@ export function einstellungen(ctx = {}) {
     k && { id: "automatik", label: "Automatik (Regeln)", icon: "bolt", text: "Wenn-Dann-Regeln, E-Mail-Vorlagen" },
     k && { id: "datev", label: "DATEV", icon: "cloud", text: "Belege an die Steuerkanzlei" },
     ctx.isAdmin && { id: "stammdaten", label: "Stammdaten", icon: "gear", text: "Bankkonten, Benutzer, Shop, Abo" },
+    ctx.isAdmin && { id: "extras", label: "Extras", icon: "plus", text: "Sonderwünsche für Ihr Unternehmen" },
     ctx.isOwner && { id: "support", label: "Support", icon: "help", text: "Kundenkonten betreuen" },
   ].filter(Boolean);
 }

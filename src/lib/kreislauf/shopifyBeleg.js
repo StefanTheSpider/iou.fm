@@ -13,6 +13,7 @@
 // (EN 16931) mit Nettopreisen und Steuer je Steuersatz. Damit die Rechnung auf den Cent genau
 // zum Shopify-Betrag passt, wird das Netto je Steuersatz so bestimmt, dass
 // Netto + gerundete Steuer = Shopify-Brutto ergibt, und dann auf die Zeilen verteilt.
+import { positionMitExtras } from "../extras/index.js";
 import { berechne } from "./documents.js";
 import { steuerfallFuerSatz, roundCent } from "./tax.js";
 
@@ -269,7 +270,7 @@ function fallFuer(rate, kunde) {
  * @param opts.standardSatz Steuersatz, wenn Shopify keine Steuerzeilen liefert (z. B. Kleinunternehmer: "KU")
  * Liefert { doc, warnungen[], abweichungCent }.
  */
-export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszielTage = 0, layoutId = "", now = Date.now(), standardFall = "", sprache = "", steuerfallFest = "", texte = null } = {}) {
+export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszielTage = 0, layoutId = "", now = Date.now(), standardFall = "", sprache = "", steuerfallFest = "", texte = null, extras = [] } = {}) {
   const en = (sprache || b.sprache) === "en";
   const warnungen = [];
   const zeilen = [
@@ -298,14 +299,14 @@ export function rechnungAusBestellung(b, { firma = {}, kunde, datum, zahlungszie
     }
     zs.forEach((z, i) => {
       const n = nettoZeilen[i];
-      positionen.push({
+      positionen.push(positionMitExtras({
         id: `shopify-${b.id}-${z.id}`, typ: "artikel",
         bezeichnung: z.titel, langtext: z.rabattCent ? `inkl. Rabatt ${(z.rabattCent / 100).toFixed(2).replace(".", ",")} €` : "",
         artikelNr: z.sku || "", menge: z.menge, einheit: "H87",
         // Einzelpreis darf Bruchteile von Cent haben, damit Menge × Preis = Zeilennetto exakt ist.
         einzelpreisCent: z.menge ? n / z.menge : n, rabattProzent: "",
         steuerfall: fall, quelle: z.art,
-      });
+      }, extras)); // Kunden-Extras (nur wenn für den Mandanten freigeschaltet)
     });
   }
   const d = datum || new Date(now).toISOString().slice(0, 10);

@@ -91,6 +91,7 @@ export default function DatevOnline({ data, updateData, canEdit, session, blobs 
     <div className="card">
       <h2 style={{ marginTop: 0 }}>DATEV Unternehmen online</h2>
       <p className="note">Deine Rechnungen gehen als PDF direkt in die Belegverwaltung deiner Kanzlei. Der DATEV-Buchungsstapel im Archiv bleibt zusätzlich nutzbar.</p>
+      <p className="note"><strong>Kein DATEV?</strong> Unter „Ablage → Export für Steuerberater“ lädst du alles für einen Zeitraum als CSV-Dateien herunter, für jede Kanzlei und jedes Buchhaltungsprogramm.</p>
 
       {schritt(1, "Server-Anbindung", status?.configured, status == null ? <p className="note">wird geprüft …</p>
         : status.configured ? <p className="note">Bereit{status.sandbox ? " (Testumgebung/Sandbox)" : ""}.</p>

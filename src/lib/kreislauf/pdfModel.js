@@ -8,6 +8,7 @@
 // nur in der Fußzeile, weil die Vorlage die Fußzeile ausblendet, sobald ein Briefpapier hinterlegt ist.
 import { ARTEN, berechne, faelligAm, skontoBis, zaehltMit } from "./documents.js";
 import { renderTemplate, fmtDate, fmtBetrag } from "./placeholders.js";
+import { verwendungszweck, vzEinstellung, girocode } from "./verwendungszweck.js";
 import { einheitLabel } from "./units.js";
 import { steuerfall } from "./tax.js";
 
@@ -43,7 +44,7 @@ const LABELS = {
     lohn35a: (b) => `Darin enthaltene Arbeitskosten (§ 35a EStG): ${b} inkl. USt.`,
     aufbewahrung: "Der Leistungsempfänger ist verpflichtet, diese Rechnung zwei Jahre lang aufzubewahren (§ 14b Abs. 1 Satz 5 UStG).",
     skonto: (p, d) => `Bei Zahlung bis ${d} gewähren wir ${p} % Skonto.`, zahlbar: (d) => `Zahlbar bis ${d} ohne Abzug.`,
-    tel: "Tel.", gf: "Geschäftsführung", iban: "IBAN", bic: "BIC",
+    tel: "Tel.", gf: "Geschäftsführung", iban: "IBAN", bic: "BIC", verwendungszweck: "Verwendungszweck – bitte genau so angeben", girocode: "Mit Banking-App scannen",
   },
   en: {
     pos: "No.", bez: "Description", menge: "Qty", einheit: "Unit", einzel: "Unit price", rabatt: "Discount", steuer: "VAT", gesamt: "Amount",
@@ -57,9 +58,18 @@ const LABELS = {
     lohn35a: (b) => `Labour costs included (§ 35a EStG): ${b} incl. VAT.`,
     aufbewahrung: "The recipient is obliged to keep this invoice for two years (§ 14b (1) sentence 5 UStG).",
     skonto: (p, d) => `${p} % early payment discount if paid by ${d}.`, zahlbar: (d) => `Payable without deduction by ${d}.`,
-    tel: "Phone", gf: "Managing director", iban: "IBAN", bic: "BIC",
+    tel: "Phone", gf: "Managing director", iban: "IBAN", bic: "BIC", verwendungszweck: "Payment reference – please quote exactly", girocode: "Scan with your banking app",
   },
 };
+
+// Alte Layout-Sätze zum Verwendungszweck (z. B. aus importierten Layouts) auf den Verwendungszweck-Kasten umstellen:
+// die Zeile „Bitte … als Verwendungszweck angeben“ entfällt (steht im Kasten), „unter Angabe der Rechnungsnummer“
+// nennt jetzt den kompletten Verwendungszweck. Gilt nur für Rechnungen, die noch nicht festgeschrieben sind.
+export function verwendungszweckTexte(t = "") {
+  return String(t)
+    .replace(/^[ \t]*Bitte [^\n]*als Verwendungszweck angeben\.?[ \t]*(\n[ \t]*)*/gim, "")
+    .replace(/unter Angabe der Rechnungsnummer/g, "mit dem Verwendungszweck {PaymentReference}");
+}
 const TITEL_EN = { rechnung: "Invoice", storno: "Cancellation invoice", gutschrift: "Credit note", angebot: "Quotation", auftrag: "Order confirmation", mahnung: "Payment reminder" };
 
 const nb = (s) => String(s ?? "").trim();
@@ -159,7 +169,8 @@ export function belegTexte(doc, layout = {}, ctx = {}) {
   const lang = ctx.sprache || (doc.sprache === "en" ? "en" : "de");
   const lt = layoutTexte(layout, art, lang);
   const std = STANDARD_TEXTE[lang][art === "auftrag" ? "angebot" : art] || {};
-  const pick = (k) => (doc.texte && doc.texte[k] != null ? doc.texte[k] : lt[k] ?? std[k] ?? "");
+  const roh = (k) => (doc.texte && doc.texte[k] != null ? doc.texte[k] : lt[k] ?? std[k] ?? "");
+  const pick = (k) => (art === "rechnung" && (k === "vor" || k === "nach") ? verwendungszweckTexte(roh(k)) : roh(k));
   const zahlartIst = String(doc.bestellung?.zahlart || doc.zahlart || "").toLowerCase();
   const zahlart = lt.zahlartTexte.filter((z) => !voll(z.wenn) || zahlartIst.includes(String(z.wenn).toLowerCase())).map((z) => renderTemplate(z.text, ctx)).filter(voll);
   return {
@@ -292,6 +303,8 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
     empfaenger: adresseZeilen({ ...k, firma: k.firma, name: nameOf(k) }).join("\n"),
     info: info.filter(([, v]) => nb(v)),
     betreff: nb(T.betreff),
+    // Kasten unter dem Titel und GiroCode: nur bei Rechnungen mit offenem Betrag (bezahlte brauchen keinen Verwendungszweck).
+    ...zahlhilfe(doc, f, art, calc, lang, L),
     textVor,
     positionen: positionsZeilen(doc, calc, ctx, L, lang),
     summen,
@@ -299,6 +312,15 @@ export function belegZuPdfDaten(doc, { firma, layout = {}, sprache, heute, mahnu
     textNach,
     fuss,
   };
+}
+
+function zahlhilfe(doc, f, art, calc, lang, L) {
+  const offen = calc.offenCent ?? calc.bruttoCent;
+  if (art !== "rechnung" || !(offen > 0)) return { verwendungszweck: "" };
+  const e = vzEinstellung(f), vz = verwendungszweck(doc, lang, f);
+  // Entwurf ohne Nummer: kein QR-Code (der Verwendungszweck ist noch nicht endgültig).
+  const qr = e.girocode !== false && doc.nummer ? girocode({ name: f.bank?.inhaber || f.name, iban: f.bank?.iban, bic: f.bank?.bic, betragCent: offen, text: vz }) : "";
+  return { verwendungszweck: e.kasten !== false ? vz : "", ...(qr ? { girocode: qr, qrCode: L.girocode } : {}) };
 }
 
 // Dateiname des PDFs, z. B. "Rechnung RE-2026-00042.pdf"

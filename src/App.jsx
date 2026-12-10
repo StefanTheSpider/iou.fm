@@ -17,6 +17,8 @@ import Archiv from "./components/Archiv.jsx";
 import Belege from "./components/Belege.jsx";
 import Versand from "./components/Versand.jsx";
 import Bestellungen from "./components/Bestellungen.jsx";
+import Extras from "./components/Extras.jsx";
+import SteuerberaterExport from "./components/SteuerberaterExport.jsx";
 import Setup from "./components/Setup.jsx";
 import Footer from "./components/Footer.jsx";
 import Toaster from "./components/Toaster.jsx";
@@ -729,9 +731,11 @@ export default function App() {
               data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} onNextNumber={nextNumber} blobs={kreislaufBlobs} pruefeKosit={demoMode ? null : (xml) => validateWithKosit(sessionRef.current, xml)} sendeMail={demoMode ? null : (p) => sendeMail(sessionRef.current, p)} session={demoMode ? null : session} />}
             {aktTab === "anfragen" && <Anfragen feed={feed} onRefresh={refreshFeed} busy={feedBusy} />}
             {aktTab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
+            {aktTab === "steuerexport" && isAdmin && <SteuerberaterExport data={data} session={demoMode ? null : session} feed={feed} blobs={kreislaufBlobs} inbox={demoMode ? null : inbox} isAdmin={isAdmin} firmenname={session.company || ""} />}
             {aktTab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
             {aktTab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
-            {aktTab === "bestellungen" && <Bestellungen session={demoMode ? null : session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} kreislaufOn={kreislaufOn} onOeffnen={entwurfOeffnen} />}
+            {aktTab === "bestellungen" && <Bestellungen session={demoMode ? null : session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} kreislaufOn={kreislaufOn} onOeffnen={entwurfOeffnen} extras={(license?.extras || []).filter((e) => e.an).map((e) => e.id)} />}
+            {aktTab === "extras" && isAdmin && <Extras session={demoMode ? null : session} license={demoMode ? null : license} refreshLicense={refreshLicense} isOwner={isOwner && !demoMode} firma={data.company || {}} userName={session.currentUser.username} />}
             {aktTab === "versand" && <Versand load={demoMode ? null : () => getFulfillments(sessionRef.current)} />}
             {aktTab === "stammdaten" && isAdmin && (
               <Stammdaten data={data} updateData={effUpdateData} sync={sync} shopify={shopify} accountant={accountant}

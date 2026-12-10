@@ -13,6 +13,7 @@ serde_json = "1"
 base64 = "0.22"
 lopdf = "0.38"
 typst-kit = { version = "0.15", default-features = false, features = ["embedded-fonts", "scan-fonts"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 # Kommandozeile für den Sync-Hub (server/pdfcli.mjs): JSON auf stdin → PDF auf stdout.
 [[bin]]

@@ -79,6 +79,15 @@ fn schriften_fuer(b: &Beleg) -> Vec<Font> {
     fonts
 }
 
+/// QR-Code als SVG für data.girocode (EPC069-12 verlangt Fehlerkorrektur M).
+pub fn girocode_svg(data_json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(data_json).ok()?;
+    let inhalt = v.get("girocode")?.as_str()?;
+    if inhalt.is_empty() { return None; }
+    let code = qrcode::QrCode::with_error_correction_level(inhalt.as_bytes(), qrcode::EcLevel::M).ok()?;
+    Some(code.render::<qrcode::render::svg::Color>().quiet_zone(true).min_dimensions(200, 200).build())
+}
+
 fn compile(b: &Beleg) -> Result<PagedDocument, String> {
     let fonts = schriften_fuer(b);
     let mut src = b.template.clone().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| BELEG_TEMPLATE.to_string());
@@ -91,6 +100,10 @@ fn compile(b: &Beleg) -> Result<PagedDocument, String> {
     if let Some(x) = &b.xml { inputs.insert("xml".into(), x.clone().into_value()); }
     for (k, v) in [("logo", &b.logo), ("briefpapier", &b.briefpapier), ("briefpapierFolge", &b.briefpapier_folge), ("qr", &b.qr)] {
         if let Some(bytes) = v { inputs.insert(k.into(), Bytes::new(bytes.clone()).into_value()); }
+    }
+    // GiroCode: Inhalt kommt als Text in data.girocode, das Bild entsteht hier (gleich in App und Hub).
+    if b.qr.is_none() {
+        if let Some(svg) = girocode_svg(&b.data_json) { inputs.insert("qr".into(), Bytes::new(svg.into_bytes()).into_value()); }
     }
     let engine = TypstEngine::builder().main_file(src).fonts(fonts).build();
     let res = engine.compile_with_input(inputs);

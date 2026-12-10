@@ -4,6 +4,7 @@
 // Sanfter Rollout: Erst wenn BILLING_ENFORCE=1 gesetzt ist, sperrt die App nach
 // Ablauf wirklich. Bis dahin nur Hinweis – so sperrst du dich beim Testen nicht aus.
 
+import { extrasSicht } from "../src/lib/extras/index.js";
 export const TRIAL_DAYS = 7;
 
 // Sitzplätze (Mitarbeiter-Logins): Inklusiv-Plätze gestaffelt nach Tarif.
@@ -121,6 +122,7 @@ export function licenseView(t) {
     hasCustomer: !!t.stripeCustomerId,
     seatsAllowed: lic.seats || baseSeatsForPlan(lic.plan),
     isOwnerTenant: !!t.isOwnerTenant, // Vendor-Owner-Konto (per OWNER_ID freigeschaltet)
+    extras: extrasSicht(t.extras),    // Kunden-Extras, nur die für diesen Mandanten freigeschalteten
   };
 }
 

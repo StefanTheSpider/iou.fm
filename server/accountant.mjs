@@ -1,5 +1,6 @@
 // Monatlicher Buchhaltungs-Versand: baut aus dem Shopify-Feed eine CSV
 // (Stornos + Erstattungen, nach Kategorie) und mailt sie per Resend-API.
+import { countryFromTitle, countryName } from "./shopify.mjs";
 
 const eur = (cents) => (Number(cents || 0) / 100).toFixed(2).replace(".", ",");
 const deDate = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join(".") : "");
@@ -66,19 +67,32 @@ export function entriesForMonth(feed, ym, appRefunds = []) {
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 }
 
+// Land je Zeile (DE/AT/…): aus dem Feed-Eintrag (Ländercode im Artikeltitel), sonst aus einem
+// anderen Feed-Eintrag derselben Bestellung, sonst aus Kategorie/Veranstaltung, sonst Inland.
+export function landLookup(feed) {
+  const m = new Map();
+  for (const k of ["refunds", "cancellations", "fulfillments"]) {
+    for (const e of feed?.[k] || []) if (e?.country && e.orderNumber && !m.has(String(e.orderNumber))) m.set(String(e.orderNumber), e.country);
+  }
+  return (r) => r.country || m.get(String(r.orderNumber || "").replace(/^#/, "")) ||
+    (r.category === "Österreich" ? "AT" : countryFromTitle(r.event || ""));
+}
+// Reihenfolge: Deutschland, Österreich, danach alle anderen Länder alphabetisch.
 // CSV (deutsch: ; getrennt, Komma als Dezimal) für die Buchhaltung.
+// Spalte „Land“: das Land jeder Zeile aus dem Ländercode im Artikeltitel (alle Länder, nicht nur DE/AT).
 export function buildAccountantCsv(feed, ym, appRefunds = []) {
-  const head = ["Art", "Veranstaltung", "Datum", "Kunde", "Bestellnummer", "Kategorie", "Erstattungsart", "Zahlungsmethode", "Verwendungszweck", "Urspr. gezahlt (EUR)", "Erstattet/Storniert (EUR)", "Kommentar"];
+  const head = ["Art", "Veranstaltung", "Datum", "Kunde", "Bestellnummer", "Kategorie", "Land", "Erstattungsart", "Zahlungsmethode", "Verwendungszweck", "Urspr. gezahlt (EUR)", "Erstattet/Storniert (EUR)", "Kommentar"];
   const entries = entriesForMonth(feed, ym, appRefunds);
+  const land = landLookup(feed);
   const rows = entries.map((r) => [
-    r.art, r.event || "", deDate(r.date), r.customer || "", r.orderNumber || "", r.category || "",
+    r.art, r.event || "", deDate(r.date), r.customer || "", r.orderNumber || "", r.category || "", countryName(land(r)),
     erstattungsartLabel(r), r.paymentMethod || "", r.purpose || "", eur(r.paidCents), eur(r.amountCents), r.note || "",
   ]);
   const sum = entries.reduce((s, r) => s + (r.amountCents || 0), 0);
   rows.push([]);
-  rows.push(["Summe", "", "", "", "", "", "", "", "", "", eur(sum), ""]);
+  rows.push(["Summe", "", "", "", "", "", "", "", "", "", "", eur(sum), ""]);
   // UTF-8-BOM voranstellen, damit Excel ä/ö/ü korrekt anzeigt (sonst „Ã¤").
-  return "﻿" + [head, ...rows].map((row) => row.map(csvCell).join(";")).join("\r\n");
+  return "\uFEFF" + [head, ...rows].map((row) => row.map(csvCell).join(";")).join("\r\n");
 }
 
 // --- Versand-Archiv (ausgeführte Bestellungen) ------------------------------
@@ -87,16 +101,17 @@ export function fulfillmentsForMonth(feed, ym) {
     .filter((f) => String(f.date || "").slice(0, 7) === ym)
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 }
-// CSV der in einem Monat ausgeführten Bestellungen. Keine -> "" (dann nicht versenden).
+// CSV der in einem Monat ausgeführten Bestellungen (mit Spalte „Land“). Keine -> "" (dann nicht versenden).
 export function buildFulfillmentsCsv(feed, ym) {
   const entries = fulfillmentsForMonth(feed, ym);
   if (!entries.length) return "";
-  const head = ["Kunde", "Bestellnummer", "Betrag (EUR)", "Zahlungsmethode", "Veranstaltung", "Veranstaltungsdatum", "Ausführungsdatum", "Kategorie"];
+  const head = ["Kunde", "Bestellnummer", "Betrag (EUR)", "Zahlungsmethode", "Veranstaltung", "Veranstaltungsdatum", "Ausführungsdatum", "Kategorie", "Land"];
+  const land = landLookup(feed);
   const rows = entries.map((f) => [
     f.customer || "", f.orderNumber || "", eur(f.amountCents), f.paymentMethod || "",
-    f.event || "", deDate(f.eventDate), deDate(f.date), f.category || "",
+    f.event || "", deDate(f.eventDate), deDate(f.date), f.category || "", countryName(land(f)),
   ]);
-  return "﻿" + [head, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
+  return "\uFEFF" + [head, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
 }
 
 // Vormonat als "YYYY-MM" relativ zu einem Stichtag (Standard: heute).

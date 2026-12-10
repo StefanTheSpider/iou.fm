@@ -8,7 +8,7 @@ import path from "node:path";
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
 
-const { verarbeite, neueEreignisse, nachholen, nachholenNoetig } = await import("../automatik.mjs");
+const { verarbeite, neueEreignisse, nachholen, nachholenNoetig, holeAngelegte } = await import("../automatik.mjs");
 const { automatikVorbereiten, billbeeRegelnAnlegen } = await import("../../src/lib/kreislauf/billbeeRegeln.js");
 const { regelAusRezept, bestellungErklaeren } = await import("../../src/lib/kreislauf/regeln.js");
 const { paketBauen } = await import("../../src/lib/kreislauf/automatik.js");
@@ -89,7 +89,7 @@ ok(erkl.layoutId === ticketsVorkasse && /Eine Rechnung entsteht automatisch/.tes
   ok(!nachholenNoetig({ ...st, nachgeholt: undefined, paket: await paketBauen(kaputt) }), "Nachholen wartet, solange keine aktive Rechnungsregel da ist");
   ok(nachholenNoetig(st), "Nachholen nötig: Testbetrieb, Rechnungsregel aktiv, noch nicht nachgeholt");
   const nr = await nachholen(st, [b97, alt98, frueh], deps, "2026-12-09T14:16:00Z");
-  ok(nr.join() === "47498" && st.belege[alt98.id]?.test, "nachgeholt: nur #47498 (#47497 hat schon eine, #47000 ist älter): " + nr.join());
+  ok(nr.erledigt.join() === "47498" && nr.offen === 0 && st.belege[alt98.id]?.test, "nachgeholt: nur #47498 (#47497 hat schon eine, #47000 ist älter): " + nr.erledigt.join());
   ok(!nachholenNoetig(st) && mails.length === 0, "nur einmal, nichts versendet");
 }
 
@@ -182,6 +182,106 @@ ok(!funde.length, "kein „Billbee“ in sichtbaren Texten: " + funde.join(", ")
   const nach = automatikVorbereiten(del, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 5000 });
   ok(nach.automatikRegeln.filter((r) => r.billbeeId === 166944).every((r) => r.deleted), "von Hand gelöschte Standardregel bleibt gelöscht");
   ok(nach.automatikRegeln.filter((r) => r.id === "tt-regel-testrechnung").length === 1 && nach.automatikRegeln.find((r) => r.id === "tt-regel-testrechnung").aktiv, "Testrechnung-Regel im Testbetrieb wieder da, genau einmal");
+}
+
+// 13) Nachholen ALLER Bestellungen seit Testbetrieb-Beginn (vorher: nur die ersten 50 geänderten → 4 von über 50).
+{
+  // Shopify mit 130 Bestellungen seit Beginn, je Seite 50 – die Abfrage muss alle Seiten holen.
+  const alle = Array.from({ length: 130 }, (_, i) => ({ ...node(47400 + i, ["Überweisung"], [{ kind: "SALE", status: "PENDING", gateway: "Überweisung" }], "Konzert_Hamburg_So. 30.05.2027_Tour_(DE)", "Konzert"), createdAt: "2026-12-09T13:00:00Z" }));
+  const anfragen = [];
+  const fakeFetch = async (_u, o) => {
+    const { query, variables } = JSON.parse(o.body); anfragen.push({ query, variables });
+    const ab = variables.nach ? Number(variables.nach) : 0, seite = alle.slice(ab, ab + 50);
+    return { ok: true, json: async () => ({ data: { orders: { pageInfo: { hasNextPage: ab + 50 < alle.length, endCursor: String(ab + 50) }, edges: seite.map((n) => ({ node: n })) } } }) };
+  };
+  const liste = await holeAngelegte({ domain: "x.myshopify.com", token: "t" }, "2026-12-09T12:05:26Z", fakeFetch);
+  ok(liste.length === 130 && anfragen.length === 3, `Shopify-Abfrage holt alle Seiten (${liste.length} Bestellungen, ${anfragen.length} Seiten)`);
+  ok(/created_at:>='2026-12-09T12:05:26Z'/.test(anfragen[0].variables.q) && /CREATED_AT/.test(anfragen[0].query), "Nachholen fragt nach ANGELEGTEN Bestellungen (nicht geänderten)");
+  const { st, mails, deps } = await hub(paket, b97);
+  st.nachgeholt = undefined;
+  for (const b of liste.slice(0, 60)) neueEreignisse(st, b); // vom Server schon gesehen (ohne Regeln), aber ohne Rechnung
+  const r1 = await nachholen(st, liste, deps, "2026-12-09T12:05:26Z", 100);
+  ok(r1.erledigt.length === 100 && r1.offen === 29 && nachholenNoetig(st), `1. Lauf: 100 nachgeholt, 29 offen (#47497 hatte schon eine), läuft weiter (${r1.erledigt.length}/${r1.offen})`);
+  const r2 = await nachholen(st, liste, deps, "2026-12-09T12:05:26Z", 100);
+  ok(r2.erledigt.length === 29 && r2.offen === 0 && !nachholenNoetig(st), "2. Lauf: Rest nachgeholt, dann fertig");
+  ok(liste.every((b) => st.belege[b.id]?.test) && mails.length === 0, "alle 130 haben eine Testrechnung, nichts versendet");
+  const r3 = await nachholen(st, liste, deps, "2026-12-09T12:05:26Z", 100);
+  ok(r3.erledigt.length === 0, "erneuter Lauf: keine doppelten Testrechnungen");
+}
+
+// 14) Verwendungszweck auf allen Rechnungen: Kasten unter dem Titel + Zahlungstext, alte Layout-Sätze umgestellt.
+{
+  const { belegZuPdfDaten, verwendungszweckTexte } = await import("../../src/lib/kreislauf/pdfModel.js");
+  const { verwendungszweck } = await import("../../src/lib/kreislauf/placeholders.js");
+  const { rechnungAusBestellung } = await import("../../src/lib/kreislauf/shopifyBeleg.js");
+  ok(verwendungszweck({ nummer: "TESTRECHNUNG-2026-00012", bestellung: { nummer: "#47542" } }) === "47542 / TESTRECHNUNG-2026-00012", "mit Bestellung: „Bestellnummer / Rechnungsnummer“");
+  ok(verwendungszweck({ nummer: "RE-2026-00001" }) === "RE-2026-00001", "ohne Bestellung: nur die Rechnungsnummer, kein Schrägstrich");
+  ok(verwendungszweck({ bestellung: { nummer: "47542" } }) === "47542", "Entwurf ohne Nummer: nur Bestellnummer (nie „47542 / “)");
+  ok(verwendungszweck({}) === "wird bei Freigabe vergeben", "Entwurf ohne alles: Hinweis statt leerem Text");
+  const vk = layouts.find((l) => l.name === "Tickets – Vorkasse (7 Tage)"), bz = layouts.find((l) => l.name === "Tickets – bezahlt");
+  const firma = { name: "Tix & Travel GmbH", strasse: "Gertigstr. 4", plz: "22303", ort: "Hamburg", ustId: "DE1", bank: { iban: "DE95200400000343865202" } };
+  const doc = { ...rechnungAusBestellung(b98, { firma, zahlungszielTage: 7 }).doc, nummer: "TESTRECHNUNG-2026-00012", test: true };
+  const d = belegZuPdfDaten(doc, { firma, layout: vk, heute: doc.datum });
+  ok(d.verwendungszweck === "47498 / TESTRECHNUNG-2026-00012" && /Verwendungszweck – bitte genau so angeben/.test(d.labels.verwendungszweck), "PDF: Kasten mit „47498 / TESTRECHNUNG-2026-00012“");
+  ok(!/als Verwendungszweck angeben/.test(d.textVor), "alter Satz „Bitte … als Verwendungszweck angeben“ entfällt (steht im Kasten)");
+  ok(/Rechnungsbetrag von 200,00 € mit dem Verwendungszweck 47498 \/ TESTRECHNUNG-2026-00012 innerhalb von 7 Werktagen/.test(d.textNach) && !/unter Angabe der Rechnungsnummer/.test(d.textNach), "Zahlungstext nennt den Verwendungszweck: " + d.textNach.split("\n")[0]);
+  const ohne = { ...doc }; delete ohne.bestellung;
+  ok(belegZuPdfDaten(ohne, { firma, layout: vk, heute: doc.datum }).verwendungszweck === "TESTRECHNUNG-2026-00012", "ohne Bestellung: Kasten nur mit Rechnungsnummer");
+  const entw = belegZuPdfDaten({ ...doc, nummer: "" }, { firma, layout: vk, heute: doc.datum });
+  ok(entw.verwendungszweck === "47498" && !/\/ *innerhalb|\/ *$/m.test(entw.textNach), "Entwurf: kein „47498 / “ mit leerer Nummer");
+  const bezahlt = { ...doc, bereitsGezahltCent: 20000 };
+  ok(belegZuPdfDaten(bezahlt, { firma, layout: bz, heute: doc.datum }).verwendungszweck === "", "bezahlte Rechnung: kein Verwendungszweck-Kasten");
+  ok(belegZuPdfDaten({ ...doc, art: "gutschrift" }, { firma, layout: vk, heute: doc.datum }).verwendungszweck === "", "Gutschrift: kein Kasten");
+  ok(verwendungszweckTexte(verwendungszweckTexte("Bitte {OrderNumber} / {DocumentNumber} als Verwendungszweck angeben\n\nHallo")) === "Hallo", "Umstellung ist idempotent");
+  const fest = { ...doc, texteGerendert: { vor: "Bitte 1 / X als Verwendungszweck angeben", nach: "alt" } };
+  ok(belegZuPdfDaten(fest, { firma, layout: vk, heute: doc.datum }).textNach === "alt", "festgeschriebene Texte bleiben unverändert");
+}
+
+// 15) Verwendungszweck white-label: Einstellung, Muster, eigene Referenz, GiroCode (EPC069-12).
+{
+  const V = await import("../../src/lib/kreislauf/verwendungszweck.js");
+  const { belegZuPdfDaten } = await import("../../src/lib/kreislauf/pdfModel.js");
+  const { hochladenNoetig, stammFingerabdruck, paketBauen: pb } = await import("../../src/lib/kreislauf/automatik.js");
+  const { regelFingerabdruck } = await import("../../src/lib/kreislauf/regeln.js");
+  const { rechnungAusBestellung } = await import("../../src/lib/kreislauf/shopifyBeleg.js");
+  const fa = (vz) => ({ verwendungszweck: vz });
+  const d0 = { nummer: "RE-2026-00042", kunde: { nr: "K-7", firma: "Muster GmbH" } };
+  ok(V.verwendungszweck({ ...d0, bestellung: { nummer: "#1001" } }, "de", {}) === "1001 / RE-2026-00042", "Standard (Tix & Travel unverändert): Shop-Bestellnummer / Rechnungsnummer");
+  ok(V.verwendungszweck({ ...d0, ihrZeichen: "PO-55" }, "de", {}) === "PO-55 / RE-2026-00042", "ohne Shop: „Ihr Zeichen / Bestellnr.“ von Hand als Referenz");
+  ok(V.verwendungszweck(d0, "de", {}) === "RE-2026-00042", "ohne Shop und ohne Referenz: nur Rechnungsnummer");
+  ok(V.verwendungszweck({ ...d0, ihrZeichen: "PO-55" }, "de", fa({ modus: "nummer" })) === "RE-2026-00042", "Einstellung „Nur Rechnungsnummer“");
+  const m = fa({ modus: "muster", muster: "Kd {Kundennummer} - {Referenz} / {Rechnungsnummer}" });
+  ok(V.verwendungszweck({ ...d0, ihrZeichen: "PO-55" }, "de", m) === "Kd K-7 - PO-55 / RE-2026-00042", "eigenes Muster, alles gefüllt");
+  ok(V.verwendungszweck(d0, "de", m) === "Kd K-7 - RE-2026-00042", "eigenes Muster: leere Referenz fällt samt Trenner weg");
+  ok(V.musterAnwenden("{Referenz} / {Rechnungsnummer}", { Rechnungsnummer: "R1" }) === "R1" && V.musterAnwenden("{Referenz} / {Rechnungsnummer}", { Referenz: "5" }) === "5", "Muster: Trenner nur zwischen gefüllten Teilen");
+  ok(V.vzPruefen("x".repeat(141)).length === 1 && V.vzPruefen("Rechnung #5 & Co").length === 1 && V.vzPruefen("1001 / RE-2026-00042").length === 0, "Warnung bei > 140 Zeichen und Zeichen wie # &");
+  // GiroCode nach EPC069-12
+  const g = V.girocode({ name: "Tix + Travel GmbH", iban: "DE95 2004 0000 0343 8652 02", bic: "COBADEFFXXX", betragCent: 20000, text: "47542 / TESTRECHNUNG-2026-00012" });
+  const z = g.split("\n");
+  ok(z.length === 11 && z[0] === "BCD" && z[1] === "002" && z[2] === "1" && z[3] === "SCT", "GiroCode: Kopf BCD / 002 / 1 (UTF-8) / SCT");
+  ok(z[4] === "COBADEFFXXX" && z[5] === "Tix + Travel GmbH" && z[6] === "DE95200400000343865202", "GiroCode: BIC, Name, IBAN ohne Leerzeichen");
+  ok(z[7] === "EUR200.00" && /^EUR\d{1,9}\.\d{2}$/.test(z[7]), "GiroCode: Betrag im Format EUR200.00");
+  ok(z[8] === "" && z[9] === "" && z[10] === "47542 / TESTRECHNUNG-2026-00012", "GiroCode: Zweck- und Referenzzeile leer, Verwendungszweck in Zeile 11");
+  ok(new TextEncoder().encode(g).length <= 331 && z[5].length <= 70 && z[10].length <= 140, "GiroCode: Längen (gesamt ≤ 331 Byte, Name ≤ 70, Text ≤ 140)");
+  ok(V.girocode({ name: "X", iban: "DE95200400000343865203", betragCent: 100 }) === "" && V.girocode({ name: "X", iban: "DE95200400000343865202", betragCent: 0 }) === "", "kein GiroCode bei ungültiger IBAN oder ohne offenen Betrag");
+  ok(V.girocode({ name: "X", iban: "DE95200400000343865202", betragCent: 5 }).split("\n")[7] === "EUR0.05", "Cent-Beträge korrekt (EUR0.05)");
+  // Im PDF
+  const firma = { name: "Tix & Travel GmbH", strasse: "Gertigstr. 4", plz: "22303", ort: "Hamburg", ustId: "DE1", bank: { iban: "DE95200400000343865202", bic: "COBADEFFXXX", inhaber: "Tix + Travel GmbH" } };
+  const doc = { ...rechnungAusBestellung(b98, { firma, zahlungszielTage: 7 }).doc, nummer: "TESTRECHNUNG-2026-00012", test: true };
+  const p1 = belegZuPdfDaten(doc, { firma, layout: {}, heute: doc.datum });
+  ok(p1.girocode?.split("\n")[10] === "47498 / TESTRECHNUNG-2026-00012" && p1.qrCode === "Mit Banking-App scannen", "PDF: GiroCode mit demselben Verwendungszweck, beschriftet");
+  ok(!belegZuPdfDaten({ ...doc, nummer: "" }, { firma, layout: {}, heute: doc.datum }).girocode, "Entwurf ohne Nummer: kein GiroCode");
+  ok(!belegZuPdfDaten({ ...doc, bereitsGezahltCent: 20000 }, { firma, layout: {}, heute: doc.datum }).girocode, "bezahlt: kein GiroCode");
+  const aus = { ...firma, verwendungszweck: { kasten: false, girocode: false } };
+  const p2 = belegZuPdfDaten({ ...doc, firma: aus }, { firma: aus, layout: {}, heute: doc.datum });
+  ok(p2.verwendungszweck === "" && !p2.girocode, "Schalter aus: kein Kasten, kein GiroCode");
+  // Einstellungen erreichen den Server
+  const data = { company: { testbetrieb: true }, layouts, automatikRegeln: [] };
+  const pk = await pb(data);
+  const st = { aktiv: true, testbetrieb: true, regelFp: regelFingerabdruck([]), stammFp: pk.stammFp };
+  ok(!hochladenNoetig(st, data), "nichts geändert: kein Hochladen");
+  ok(hochladenNoetig(st, { ...data, company: { ...data.company, verwendungszweck: { modus: "nummer" } } }), "Verwendungszweck-Einstellung geändert → App lädt neu hoch");
+  ok(hochladenNoetig({ ...st, stammFp: null }, data), "Server ohne Stand: einmal hochladen");
 }
 
 console.log(`\nRegeln-T&T-Tests: ${pass} ok, ${fail} fehlgeschlagen`);

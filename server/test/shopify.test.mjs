@@ -1,5 +1,5 @@
 // Tests für die Shopify-Auswertung (rein, ohne Netz).
-import { normalizeOrder, categorize, extractEvents, extractDisputes, tallyDisputeOutcomes, collectFromOrders } from "../shopify.mjs";
+import { normalizeOrder, categorize, extractEvents, extractDisputes, tallyDisputeOutcomes, collectFromOrders, countryFromTitle } from "../shopify.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.error("  ✗ " + m); } };
@@ -27,6 +27,19 @@ ok(categorize(normalizeOrder(node({ name: "#6", title: "Act_Wien_2027_(AT)" })),
 ok(categorize(normalizeOrder(node({ name: "#7", title: "Act_Wien_2027" })), TAGS) === "Österreich", "Titel Wien -> Österreich");
 ok(categorize(normalizeOrder(node({ name: "#8", title: "Act_Berlin_(DE)", tags: ["Sport"] })), TAGS) === "Sport DE", "Titel (DE)+Sport-Tag -> Sport DE");
 ok(categorize(normalizeOrder(node({ name: "#9", title: "Act_Salzburg_2027", tags: ["Sport"] })), TAGS) === "Österreich", "AT-Stadt schlägt Sport-Tag -> Österreich");
+// Ländercode mitten im Titel (vor „– Kategorie") wird erkannt, Code schlägt Stadtnamen
+ok(countryFromTitle("KATSEYE_Wien_Di. 17.08.2027_Tour 2027_(AT) – Sitzplatz Kurve") === "AT", "Code (AT) vor Kategorie-Zusatz -> AT");
+ok(countryFromTitle("KATSEYE_Hamburg_Di. 17.08.2027_Tour 2027_(DE) – Sitzplatz Kurve") === "DE", "Code (DE) vor Kategorie-Zusatz -> DE");
+ok(countryFromTitle("Act_Graz_Fr. 01.05.2027_(at) – Stehplatz") === "AT", "Code klein geschrieben");
+ok(countryFromTitle("Wiener Philharmoniker_München_(DE)") === "DE", "Code (DE) schlägt Stichwort Wien");
+ok(countryFromTitle("Act_Zürich_(CH)") === "CH", "Code (CH) -> CH");
+ok(countryFromTitle("Act_Berlin_2027") === "DE", "ohne Code -> DE");
+ok(countryFromTitle("Act_Mailand_Sa. 12.06.2027_Tour_(IT) – Tribüne") === "IT", "Code (IT) -> IT");
+ok(countryFromTitle("Act_Amsterdam_(NL)") === "NL" && countryFromTitle("Act_London_(UK)") === "GB", "NL und UK -> GB");
+ok(countryFromTitle("Act_Prag_(CZE) – Innenraum") === "CZ", "3-Buchstaben-Code CZE -> CZ");
+ok(countryFromTitle("Act_Hamburg_(VIP)") === "DE", "(VIP) ist kein Land -> DE");
+const evAT = extractEvents(normalizeOrder(node({ name: "#9b", title: "Act_Linz_So. 03.10.2027_(AT) – Innenraum", cancelledAt: "2026-06-09T10:00:00Z", total: "10.00" })), TAGS, null);
+ok(evAT.cancellations[0].country === "AT" && evAT.cancellations[0].category === "Österreich", "Storno trägt Land AT");
 
 // Stornierung
 const cancel = extractEvents(normalizeOrder(node({ name: "#10", tags: ["Sport"], cancelledAt: "2026-06-09T10:00:00Z", total: "120.00" })), TAGS, null);

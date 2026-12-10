@@ -89,6 +89,22 @@
   if data.at("betreff", default: "") != "" { v(1mm); text(weight: "bold", data.betreff) }
 })
 
+// ---------- Verwendungszweck (nur Rechnungen mit offenem Betrag) ----------
+#let vz = data.at("verwendungszweck", default: "")
+#let hatQr = data.at("qrCode", default: none) != none and sys.inputs.at("qr", default: none) != none
+#if vz != "" {
+  let inhalt = {
+    text(size: 0.8 * groesse, fill: grau, lb("verwendungszweck", "Verwendungszweck – bitte genau so angeben"))
+    linebreak()
+    text(font: ("DejaVu Sans Mono", "Menlo", "Courier New"), size: 1.1 * groesse, weight: "bold", vz)
+  }
+  block(below: 5mm, width: 100%, inset: (x: 4mm, y: 2.5mm), radius: 1.5mm, fill: primary.lighten(90%), stroke: (left: 2pt + primary),
+    if hatQr {
+      grid(columns: (1fr, auto), column-gutter: 4mm, align(horizon, inhalt),
+        align(center, { image(sys.inputs.qr, width: 22mm); v(-1mm); text(size: 0.7 * groesse, fill: grau, data.qrCode) }))
+    } else { inhalt })
+}
+
 #let absatz(t) = if t != none and t != "" { block(below: 4mm, t.split("\n\n").map(p => par(p.split("\n").join(linebreak()))).join()) }
 #absatz(data.at("textVor", default: ""))
 
@@ -159,7 +175,7 @@
 #v(3mm)
 #absatz(data.at("textNach", default: ""))
 
-#if data.at("qrCode", default: none) != none {
+#if hatQr and vz == "" {
   // QR-Code (z. B. GiroCode) kommt als PNG-Bytes.
   block(above: 4mm, grid(columns: (auto, 1fr), gutter: 3mm, image(sys.inputs.qr, width: 24mm), align(horizon, text(size: 0.85em, fill: grau, data.qrCode))))
 }

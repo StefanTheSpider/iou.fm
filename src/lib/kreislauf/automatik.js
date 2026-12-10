@@ -90,6 +90,18 @@ export function alleVorlagen(data = {}) {
  * Was der Hub braucht – und nur das. `getBlob(ref)` liefert Klartext-Bytes (Logo/Briefpapier).
  * Kunden nur mit den Feldern, die eine Rechnung braucht.
  */
+/**
+ * Fingerabdruck von allem, was der Server zum Rechnungsbau nutzt außer den Regeln (Firma inkl. Einstellungen wie
+ * Verwendungszweck, Layouts, Vorlagen, Nummernkreise). Ändert sich etwas davon, lädt die App neu hoch.
+ */
+export function stammFingerabdruck(data = {}) {
+  const st = (l) => (l || []).filter((x) => x && !x.deleted).map((x) => `${x.id}:${Number(x.updatedAt) || 0}`).sort().join(",");
+  const s = JSON.stringify([data.company || {}, st(data.layouts), st(data.mailTemplates), data.numberSeries || []]);
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
 export async function paketBauen(data = {}, getBlob) {
   const layouts = (data.layouts || []).filter((l) => !l.deleted);
   const bilder = {};
@@ -102,7 +114,7 @@ export async function paketBauen(data = {}, getBlob) {
     firma: data.company || {}, layouts, bilder, numberSeries: data.numberSeries || [],
     vorlagen: alleVorlagen(data), regeln: (data.automatikRegeln || []).filter((r) => !r.deleted), kunden,
     mailKonto: data.mailKonto || null, zahlungszielTage: data.company?.zahlungszielTage ?? 0,
-    testbetrieb: testbetriebAn(data.company),
+    testbetrieb: testbetriebAn(data.company), stammFp: stammFingerabdruck(data),
   };
 }
 
@@ -114,6 +126,8 @@ export function hochladenNoetig(status, data = {}) {
   if (!status?.aktiv) return false;
   if (status.testbetrieb !== testbetriebAn(data.company)) return true;
   const lokal = data.automatikRegeln || [];
+  // Firma/Layouts/Vorlagen geändert (z. B. Verwendungszweck-Einstellung)? Nur prüfen, wenn der Server den Wert kennt.
+  if (status.stammFp !== undefined && status.stammFp !== stammFingerabdruck(data)) return true;
   if (status.regelFp) return regelFingerabdruck(lokal) !== status.regelFp;
   // Älterer Server ohne Fingerabdruck: nach Zeitstempel.
   return Math.max(0, ...lokal.map((r) => Number(r.updatedAt) || 0)) > (Number(status.regelStand) || 0);

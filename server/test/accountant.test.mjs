@@ -29,15 +29,33 @@ ok(may.length === 3, "Mai: 3 Zeilen (1001, 1003, 1005) – nicht 4");
 const csv = buildAccountantCsv(feed, "2026-05");
 ok(csv.charCodeAt(0) === 0xFEFF, "CSV: UTF-8-BOM für korrekte Umlaute in Excel");
 const head = csv.replace(/^﻿/, "").split("\r\n")[0];
-ok(head === "Art;Veranstaltung;Datum;Kunde;Bestellnummer;Kategorie;Erstattungsart;Zahlungsmethode;Verwendungszweck;Urspr. gezahlt (EUR);Erstattet/Storniert (EUR);Kommentar", "CSV: Kopfzeile mit Erstattungsart- + Kommentar-Spalte");
-ok(csv.includes("Storniert & erstattet;Lady Gaga;11.05.2026;Eva;1005;Konzerte DE;Voller Betrag;;Erstattung 1005 Lady Gaga;200,00;200,00;"), "CSV: 1005 eine Zeile, Erstattungsart (Voller Betrag), 200,00");
+ok(head === "Art;Veranstaltung;Datum;Kunde;Bestellnummer;Kategorie;Land;Erstattungsart;Zahlungsmethode;Verwendungszweck;Urspr. gezahlt (EUR);Erstattet/Storniert (EUR);Kommentar", "CSV: Kopfzeile mit Erstattungsart- + Kommentar-Spalte");
+ok(csv.includes("Storniert & erstattet;Lady Gaga;11.05.2026;Eva;1005;Konzerte DE;Deutschland;Voller Betrag;;Erstattung 1005 Lady Gaga;200,00;200,00;"), "CSV: 1005 eine Zeile, Erstattungsart (Voller Betrag), 200,00");
 ok(comb.find((r) => r.orderNumber === "1001").purpose === "Stornierung 1001 BTS München", "Verwendungszweck auch bei reinem Storno gefüllt");
-ok(/Summe;;;;;;;;;;403,00/.test(csv), "CSV: Summe 129 + 74 + 200 = 403,00 (keine Doppelzählung)");
+ok(/Summe;;;;;;;;;;;403,00/.test(csv), "CSV: Summe 129 + 74 + 200 = 403,00 (keine Doppelzählung)");
+ok(!/Summe Deutschland|Gesamtsumme/.test(csv), "CSV: keine Länderblöcke, Reihenfolge und Summe wie bisher");
+ok(/;1003;Österreich;Österreich;/.test(csv), "CSV: Land Österreich (aus Kategorie)");
+// Land aus dem Feed-Eintrag (Ländercode im Titel) schlägt die Kategorie
+const csvLand = buildAccountantCsv({ refunds: [
+  { date: "2026-05-02T09:00:00Z", orderNumber: "4001", category: "Reisen", country: "AT", amountCents: 1000, paidCents: 1000 },
+  { date: "2026-05-03T09:00:00Z", orderNumber: "4002", category: "Sport DE", country: "DE", amountCents: 2000, paidCents: 2000 },
+] }, "2026-05", [{ orderNumber: "4001", date: "2026-05-04", amountCents: 500, paidCents: 1000 }]);
+ok(/;4001;Reisen;Österreich;/.test(csvLand), "CSV: Reise mit (AT) im Titel -> Land Österreich");
+ok(/Erstattung \(App\/SEPA\);;04\.05\.2026;;4001;;Österreich;/.test(csvLand), "CSV: App-Erstattung erbt Land der Bestellung aus dem Feed");
+
+// Alle Länder ausgeschrieben, Reihenfolge bleibt nach Datum
+const csvAlle = buildAccountantCsv({ refunds: [
+  { date: "2026-05-01T09:00:00Z", orderNumber: "5001", country: "NL", amountCents: 100 },
+  { date: "2026-05-02T09:00:00Z", orderNumber: "5002", country: "IT", amountCents: 200 },
+  { date: "2026-05-03T09:00:00Z", orderNumber: "5003", country: "AT", amountCents: 300 },
+] }, "2026-05");
+ok(/;5002;;Italien;/.test(csvAlle) && /;5001;;Niederlande;/.test(csvAlle), "CSV: Land ausgeschrieben (Italien, Niederlande)");
+ok(csvAlle.indexOf(";5001;") < csvAlle.indexOf(";5002;") && csvAlle.indexOf(";5002;") < csvAlle.indexOf(";5003;"), "CSV: Reihenfolge nach Datum wie bisher");
 
 // App-/SEPA-Erstattung mit Verwendungszweck + urspr. Betrag + Erstattungsart + internem Kommentar
 const app = [{ orderNumber: "29985", customer: "Melissa", event: "BTS", amountCents: 14990, paidCents: 149900, purpose: "Erstattung 29985 BTS", date: "2026-05-15", category: "", note: "Konzert abgesagt", refundMode: "fixed" }];
 const csvApp = buildAccountantCsv(feed, "2026-05", app);
-ok(csvApp.includes("Erstattung (App/SEPA);BTS;15.05.2026;Melissa;29985;;Fester Betrag;;Erstattung 29985 BTS;1499,00;149,90;Konzert abgesagt"), "CSV: App-Erstattung mit Erstattungsart (Fester Betrag) + Kommentar");
+ok(csvApp.includes("Erstattung (App/SEPA);BTS;15.05.2026;Melissa;29985;;Deutschland;Fester Betrag;;Erstattung 29985 BTS;1499,00;149,90;Konzert abgesagt"), "CSV: App-Erstattung mit Erstattungsart (Fester Betrag) + Kommentar");
 
 // Zahlungsmethode fließt in die CSV.
 const csvPay = buildAccountantCsv({ refunds: [{ date: "2026-05-22T09:00:00Z", event: "E", customer: "C", orderNumber: "2001", category: "X", amountCents: 5000, paidCents: 8000, paymentMethod: "PayPal" }] }, "2026-05");
@@ -51,8 +69,8 @@ const vfeed = { fulfillments: [
 const vcsv = buildFulfillmentsCsv(vfeed, "2026-06");
 ok(vcsv.charCodeAt(0) === 0xFEFF, "Versand-CSV: UTF-8-BOM");
 const vhead = vcsv.replace(/^﻿/, "").split("\r\n")[0];
-ok(vhead === "Kunde;Bestellnummer;Betrag (EUR);Zahlungsmethode;Veranstaltung;Veranstaltungsdatum;Ausführungsdatum;Kategorie", "Versand-CSV: Kopfzeile");
-ok(vcsv.includes("Anna;3001;798,00;PayPal;Metallica Berlin;01.08.2026;05.06.2026;Konzerte DE"), "Versand-CSV: Juni-Zeile korrekt");
+ok(vhead === "Kunde;Bestellnummer;Betrag (EUR);Zahlungsmethode;Veranstaltung;Veranstaltungsdatum;Ausführungsdatum;Kategorie;Land", "Versand-CSV: Kopfzeile");
+ok(vcsv.includes("Anna;3001;798,00;PayPal;Metallica Berlin;01.08.2026;05.06.2026;Konzerte DE;Deutschland"), "Versand-CSV: Juni-Zeile korrekt");
 ok(!vcsv.includes("3002"), "Versand-CSV: Mai-Bestellung nicht im Juni");
 ok(buildFulfillmentsCsv({ fulfillments: [] }, "2026-06") === "", "Versand-CSV: leer wenn keine (nicht senden)");
 

@@ -45,3 +45,10 @@ fn kaputtes_json_gibt_fehler_statt_absturz() {
     b.data_json = "{kein json".into();
     assert!(render_pdf(&b).is_err());
 }
+
+#[test]
+fn girocode_als_svg() {
+    let svg = kreislauf_pdf::girocode_svg(r#"{"girocode":"BCD\n002\n1\nSCT\n\nX\nDE95200400000343865202\nEUR1.00\n\n\nR1"}"#).expect("SVG");
+    assert!(svg.contains("<svg"));
+    assert!(kreislauf_pdf::girocode_svg(r#"{"titel":"x"}"#).is_none());
+}
