@@ -27,6 +27,7 @@ import * as Sync from "./lib/sync.js";
 import { checkForUpdate } from "./lib/update.js";
 import { fetchMailInvoices } from "./lib/mailInvoices.js";
 import { toast, toastError } from "./lib/toast.js";
+import { merken, aufrufer, geaenderteBereiche, protokollText } from "./lib/aenderungsProtokoll.js";
 import { getFeed, getFulfillments, triggerSync, saveIntegration, getIntegration, shopifyOAuthStart, getAccountant, saveAccountant, sendAccountantNow, pushAppRefunds, sendInvoiceBelege, getInbox, saveInbox, getBelege, getBelegFiles, openBelegFile, fetchBelegFileBytes, uploadRechnungBelege, sendRechnungBelege, getRechnungBelegeFiles } from "./lib/feed.js";
 import { postfachAktiv, belegeVersenden, eingangAnDatev } from "./lib/postfach.js";
 import { invoke } from "@tauri-apps/api/core";
@@ -321,7 +322,7 @@ export default function App() {
 
   // Standard: Änderung wird nur im Speicher gehalten und als "ungespeichert"
   // markiert (Speichern-Button erscheint). Mit immediate=true sofort sichern.
-  const updateData = useCallback((mutator, immediate = false) => {
+  const updateData = useCallback((mutator, immediate = false, wer = "") => {
     const prev = sessionRef.current;
     if (!prev) return;
     const nextData = mutator(prev.data);
@@ -332,6 +333,8 @@ export default function App() {
       saveVault(next, nextData).then(() => { setDirty(false); setDirtyCount(0); setSaveErr(""); flashSaved(); pendingRef.current = true; pushQuiet(); })
         .catch((e) => { console.error("Speichern fehlgeschlagen", e); setSaveErr("Speichern fehlgeschlagen – deine letzte Änderung wurde NICHT gespeichert. Bitte erneut versuchen."); });
     } else {
+      // Diagnose: wer setzt „ungespeichert“ und was hat sich geändert (nur Bereichsnamen).
+      merken({ wer: wer || aufrufer(), bereiche: geaenderteBereiche(prev.data, nextData) });
       setDirty(true);
       setDirtyCount((n) => n + 1);
     }
@@ -664,7 +667,10 @@ export default function App() {
         <button className="lock-btn help-btn" onClick={openHelp} title="Bedienungsanleitung öffnen" aria-label="Bedienungsanleitung"><Icon name="help" size={17} /><span>Hilfe</span></button>
         <ProfilMenue name={session.currentUser.username} rolle={session.currentUser.role === "admin" ? "Admin" : "Mitarbeiter"}
           themeMode={effectiveTheme.mode} onTheme={() => setThemeMode(effectiveTheme.mode === "light" ? "dark" : "light")}
-          onHelp={openHelp} onLock={lock} />
+          onHelp={openHelp} onLock={lock} onDiagnose={async () => {
+            try { await navigator.clipboard.writeText(protokollText()); toast("Diagnose kopiert – bitte an den Support schicken."); }
+            catch { toastError("Kopieren nicht möglich."); }
+          }} />
       </header>
 
       {license?.status === "trialing" && license?.active && !inSupport && (

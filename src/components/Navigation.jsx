@@ -124,7 +124,7 @@ export function EinstellungenSeite({ ctx, onGo }) {
 }
 
 // Profil-Menü oben rechts: Hell/Dunkel, Anleitung, Abmelden.
-export function ProfilMenue({ name, rolle, themeMode, onTheme, onHelp, onLock }) {
+export function ProfilMenue({ name, rolle, themeMode, onTheme, onHelp, onLock, onDiagnose }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -143,6 +143,7 @@ export function ProfilMenue({ name, rolle, themeMode, onTheme, onHelp, onLock })
           <div className="profile-who"><b>{name}</b>{rolle && <span>{rolle}</span>}</div>
           <button role="menuitem" onClick={() => { onTheme(); setOpen(false); }}><Icon name={themeMode === "light" ? "moon" : "sun"} />{themeMode === "light" ? "Dunkle Ansicht" : "Helle Ansicht"}</button>
           <button role="menuitem" onClick={() => { onHelp(); setOpen(false); }}><Icon name="book" />Anleitung</button>
+          {onDiagnose && <button role="menuitem" onClick={() => { onDiagnose(); setOpen(false); }}><Icon name="help" />Diagnose kopieren</button>}
           <button role="menuitem" onClick={() => { setOpen(false); onLock(); }}><Icon name="lock" />Abmelden</button>
         </div>
       )}

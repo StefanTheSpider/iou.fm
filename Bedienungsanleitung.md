@@ -720,6 +720,7 @@ Ist für dein Konto schon ein Extra eingerichtet, steht es oben unter „Ihre Ex
 - **Bestimmte Bank nötig?** Nein – jede SEPA-fähige Bank. Direktversand braucht EBICS (Bank-Tarif).
 - **App startet am Mac nicht?** Erststart per Rechtsklick → „Öffnen".
 - **Updates?** Automatisch: Ist beim Anmelden eine neue Version da, installiert sie sich selbst (kurzer Lade-Hinweis), danach Neustart – einfach wieder per Touch ID anmelden. Schon eingeloggt? Dann erscheint oben der Button „Jetzt aktualisieren".
+- **„Änderungen speichern“, obwohl ich nichts geändert habe?** Was die App im Hintergrund erledigt (Testrechnungen der Automatik, Bankabruf, Rechnungen per E-Mail), speichert sie selbst. Der Knopf erscheint nur nach deinen eigenen Eingaben. Taucht er trotzdem auf: Profilmenü (Kreis oben rechts) → **Diagnose kopieren** und an den Support schicken. Darin steht nur, welcher Bereich sich geändert hat, keine Inhalte.
 - **Sieht der Steuerberater alles?** Nein, nur die gesendete CSV.
 - **Mehrere Personen gleichzeitig?** Ja – außer Gehälter (bleiben lokal). Änderungen werden automatisch mit der Cloud abgeglichen; du musst nichts anklicken. Falls eine Änderung wegen eines kurzen Netz-Aussetzers nicht durchging, erscheint oben rechts **„⟳ Nicht synchronisiert"** – die App versucht es automatisch erneut, du kannst aber auch draufklicken, um es sofort zu wiederholen. Erst wenn der Hinweis weg ist, sehen die anderen Geräte deinen Stand.
 - **Passwort vergessen?** Nicht wiederherstellbar – sicher aufbewahren.

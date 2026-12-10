@@ -94,7 +94,9 @@ export function eingangUebernehmen(session, { data, updateData, blobs }, fetchIm
     const { eingang } = await holeEingang(session, fetchImpl);
     if (!eingang?.length) return { anzahl: 0, mahnungen: 0 };
     const v = await eingangVorbereiten(eingang, blobs?.put, data);
-    updateData((d) => v.aendern(d));
+    // Sofort speichern: kommt vom Server, nicht vom Nutzer (sonst „Änderungen speichern“ ohne Zutun –
+    // und nach der Quittung gingen die Belege verloren, wenn die App ungespeichert geschlossen wird).
+    updateData((d) => v.aendern(d), true);
     if (v.ids.length) await quittieren(session, v.ids, fetchImpl);
     return { anzahl: v.anzahl, mahnungen: v.mahnungen };
   })().finally(() => { laeuft = null; });
