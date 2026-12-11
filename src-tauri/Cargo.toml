@@ -1,6 +1,6 @@
 [package]
 name = "iou-fm"
-version = "0.2.91"
+version = "0.2.99"
 description = "iou.fm – IBAN · Order · Überweisung"
 authors = ["fork and merge UG"]
 edition = "2021"
