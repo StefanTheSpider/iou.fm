@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Rechnungen, E-Rechnung & SEPA-Auszahlungen für Online-Händler – iou.fm</title>
-<meta name="description" content="iou.fm macht aus Shopify-, WooCommerce- & Shopware-Rückerstattungen, Löhnen und Eingangsrechnungen eine geprüfte SEPA-Sammelüberweisung (pain.001) – oder sendet direkt per EBICS. Belege werden GoBD-konform archiviert und automatisch an den Steuerberater geschickt. Ende-zu-Ende verschlüsselt, macOS & Windows. 7 Tage kostenlos." />
+<meta name="description" content="iou.fm erstellt zu jeder Shopify-Bestellung eine E-Rechnung, zahlt Shop-Erstattungen, Löhne und Lieferantenrechnungen als eine SEPA-Sammelüberweisung aus und schickt Belege automatisch an den Steuerberater. Für macOS und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
 <link rel="canonical" href="https://iou.fork-and-merge.com/" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="theme-color" content="#FBFAF7" />
@@ -14,14 +14,14 @@
 <meta property="og:locale" content="de_DE" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://iou.fork-and-merge.com/" />
-<meta property="og:title" content="Shop-Erstattungen, Löhne & Rechnungen als eine SEPA-Überweisung – iou.fm" />
-<meta property="og:description" content="Rückerstattungen aus Shopify/WooCommerce/Shopware, Löhne und Rechnungen werden zu einer geprüften SEPA-/EBICS-Zahlung. Belege GoBD-konform automatisch an den Steuerberater. 7 Tage kostenlos." />
+<meta property="og:title" content="Rechnungen schreiben, Geld auszahlen, Belege ablegen – iou.fm" />
+<meta property="og:description" content="iou.fm erstellt zu jeder Shopify-Bestellung eine E-Rechnung, zahlt Shop-Erstattungen, Löhne und Lieferantenrechnungen als eine SEPA-Sammelüberweisung aus und schickt Belege automatisch an den Steuerberater. Für macOS und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
 <meta property="og:image" content="https://iou.fork-and-merge.com/og.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="SEPA-Sammelüberweisung für Shop-Erstattungen, Löhne & Rechnungen – iou.fm" />
-<meta name="twitter:description" content="Aus vielen Zahlungen eine geprüfte SEPA-Datei oder EBICS-Überweisung. Shop-Erstattungen, Löhne, Rechnungen. Belege GoBD-konform an den Steuerberater. 7 Tage kostenlos." />
+<meta name="twitter:title" content="Rechnungen, E-Rechnung & SEPA-Auszahlungen für Online-Händler – iou.fm" />
+<meta name="twitter:description" content="iou.fm erstellt zu jeder Shopify-Bestellung eine E-Rechnung, zahlt Shop-Erstattungen, Löhne und Lieferantenrechnungen als eine SEPA-Sammelüberweisung aus und schickt Belege automatisch an den Steuerberater. Für macOS und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
 <meta name="twitter:image" content="https://iou.fork-and-merge.com/og.png" />
 <meta property="og:video" content="https://iou.fork-and-merge.com/media/iou-spot-720.mp4" />
 <meta property="og:video:type" content="video/mp4" />
@@ -42,13 +42,34 @@
       "applicationSubCategory": "Finance / SEPA-Zahlungen",
       "operatingSystem": "macOS, Windows",
       "url": "https://iou.fork-and-merge.com/",
-      "description": "Desktop-App, die Shop-Erstattungen (Shopify, WooCommerce, Shopware), Löhne und Eingangsrechnungen in eine geprüfte SEPA-Sammelüberweisung (pain.001) oder EBICS-Überweisung verwandelt und Belege GoBD-konform an den Steuerberater sendet.",
+      "description": "Desktop-App für Online-Händler: E-Rechnungen (ZUGFeRD, XRechnung) zu Shopify-Bestellungen, SEPA-Sammelüberweisungen für Shop-Erstattungen, Löhne und Lieferantenrechnungen (optional per EBICS), revisionssicheres Belegarchiv mit Versand an Steuerberater und DATEV.",
       "inLanguage": "de",
-      "author": { "@type": "Organization", "name": "fork and merge UG" },
+      "author": {
+        "@type": "Organization",
+        "name": "fork and merge UG"
+      },
       "offers": [
-        { "@type": "Offer", "name": "Grundgebühr", "price": "9.99", "priceCurrency": "EUR", "description": "Alle Funktionen inklusive, unbegrenzt viele Nutzer. Netto pro Monat, zzgl. Preis pro Vorgang (0,30 € bis 0,04 €, gestaffelt)." },
-        { "@type": "Offer", "name": "Zusatzmodul EBICS-Direktversand", "price": "19.99", "priceCurrency": "EUR", "description": "SEPA-Aufträge direkt per EBICS an die Bank. Netto pro Monat." },
-        { "@type": "Offer", "name": "Zusatzmodul Bankkonto-Abruf", "price": "4.99", "priceCurrency": "EUR", "description": "Automatischer Kontoumsatz-Abruf je Bankkonto. Netto pro Monat." }
+        {
+          "@type": "Offer",
+          "name": "Grundgebühr",
+          "price": "9.99",
+          "priceCurrency": "EUR",
+          "description": "Alle Funktionen inklusive, unbegrenzt viele Nutzer. Netto pro Monat, zzgl. Preis pro Vorgang (0,30 € bis 0,04 €, gestaffelt)."
+        },
+        {
+          "@type": "Offer",
+          "name": "Zusatzmodul EBICS-Direktversand",
+          "price": "19.99",
+          "priceCurrency": "EUR",
+          "description": "SEPA-Aufträge direkt per EBICS an die Bank. Netto pro Monat."
+        },
+        {
+          "@type": "Offer",
+          "name": "Zusatzmodul Bankkonto-Abruf",
+          "price": "4.99",
+          "priceCurrency": "EUR",
+          "description": "Automatischer Kontoumsatz-Abruf je Bankkonto. Netto pro Monat."
+        }
       ],
       "featureList": [
         "SEPA-Sammelüberweisung / pain.001 erstellen",
@@ -71,26 +92,103 @@
       "@type": "VideoObject",
       "name": "iou.fm in 60 Sekunden – hunderte Überweisungen, ein Klick",
       "description": "Erklärvideo: Wie iou.fm Shop-Erstattungen aus Shopify, WooCommerce und Shopware, Löhne und Rechnungen in drei Schritten (Reinziehen, Prüfen, Senden) zu einer geprüften SEPA-Sammelüberweisung oder EBICS-Zahlung macht – inklusive GoBD-Belegarchiv und automatischem Versand an den Steuerberater.",
-      "thumbnailUrl": ["https://iou.fork-and-merge.com/media/spot-poster.jpg", "https://iou.fork-and-merge.com/media/spot-endcard.jpg"],
+      "thumbnailUrl": [
+        "https://iou.fork-and-merge.com/media/spot-poster.jpg",
+        "https://iou.fork-and-merge.com/media/spot-endcard.jpg"
+      ],
       "uploadDate": "2026-10-10",
       "duration": "PT1M",
       "contentUrl": "https://iou.fork-and-merge.com/media/iou-spot-1080.mp4",
       "embedUrl": "https://iou.fork-and-merge.com/#film",
       "inLanguage": "de",
-      "publisher": { "@type": "Organization", "name": "fork and merge UG" }
+      "publisher": {
+        "@type": "Organization",
+        "name": "fork and merge UG"
+      }
     },
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "Wie zahle ich Shopify-Rückerstattungen per Überweisung aus?", "acceptedAnswer": { "@type": "Answer", "text": "iou.fm verbindet sich mit deinem Shop und liest Rückerstattungen und Stornos automatisch ein. Du prüfst die Liste, und iou.fm macht daraus eine fertige SEPA-Sammelüberweisung an deine Kunden – oder sendet sie mit dem Zusatzmodul EBICS direkt an die Bank. Funktioniert genauso mit WooCommerce und Shopware." } },
-        { "@type": "Question", "name": "Kann iou.fm eine SEPA-Datei (pain.001) erstellen?", "acceptedAnswer": { "@type": "Answer", "text": "Ja. Aus beliebig vielen Zahlungen erzeugt iou.fm eine standardkonforme SEPA-Sammelüberweisung im pain.001-Format, die jede deutsche Bank akzeptiert. Du lädst die Datei ins Online-Banking hoch oder sendest sie mit dem Zusatzmodul EBICS direkt an die Bank – ohne teure Banking-Software." } },
-        { "@type": "Question", "name": "Wie überweise ich Gehälter aus dem DATEV-Lohn-PDF?", "acceptedAnswer": { "@type": "Answer", "text": "Du ziehst das DATEV-Lohn-PDF in iou.fm; die App liest Empfänger, IBAN und Betrag aus und macht daraus eine Gehalts-Sammelüberweisung. Die Löhne bleiben dabei strikt lokal auf deinem Gerät und werden nie in eine Cloud übertragen." } },
-        { "@type": "Question", "name": "Wie kommen meine Belege GoBD-konform zum Steuerberater?", "acceptedAnswer": { "@type": "Answer", "text": "Du leitest Rechnungen an deine persönliche iou.fm-Adresse weiter. Sie werden revisionssicher archiviert (Original, Zeitstempel, SHA-256-Prüfsumme) und automatisch an deinen Steuerberater oder an DATEV gesendet. Nach jeder Zahlung gehen auch die bezahlten Belege automatisch mit." } },
-        { "@type": "Question", "name": "Was ist EBICS und brauche ich es?", "acceptedAnswer": { "@type": "Answer", "text": "EBICS ist der offizielle, sichere Bank-Standard, mit dem du Überweisungen direkt aus iou.fm an die Bank sendest – ohne Datei-Upload. Freigegeben wird über deine Banking-App (photoTAN, pushTAN, SecureGo). EBICS gibt es als Zusatzmodul (19,99 € netto/Monat); ohne EBICS lädst du einfach die SEPA-Datei hoch." } },
-        { "@type": "Question", "name": "Sind meine Zahlungsdaten sicher?", "acceptedAnswer": { "@type": "Answer", "text": "Ja. iou.fm ist eine Desktop-App: deine Daten bleiben Ende-zu-Ende verschlüsselt auf deinem Rechner, niemand beim Anbieter kann mitlesen. Löhne verlassen das Gerät nie. Jede IBAN wird geprüft und die BIC abgeleitet, damit keine Zahlendreher passieren." } },
-        { "@type": "Question", "name": "Für welche Banken funktioniert iou.fm?", "acceptedAnswer": { "@type": "Answer", "text": "Für jede SEPA-fähige Bank. Die erzeugte pain.001-Datei lässt sich in jedes Online-Banking und jede Banking-Software (SFirm, StarMoney, Profi cash u. a.) importieren. Der EBICS-Direktversand ist als Zusatzmodul buchbar." } },
-        { "@type": "Question", "name": "Was kostet iou.fm?", "acceptedAnswer": { "@type": "Answer", "text": "Grundgebühr 9,99 € netto pro Monat – alle Funktionen, unbegrenzt viele Nutzer. Dazu pro Vorgang gestaffelt: die ersten 100 je 0,30 €, bis 500 je 0,20 €, bis 2.000 je 0,10 €, bis 5.000 je 0,06 €, darüber je 0,04 €. Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein per Mail eingegangener Beleg. Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 € je Konto. Monatlich kündbar, 7 Tage kostenlos testen." } },
-        { "@type": "Question", "name": "Läuft iou.fm auf Mac und Windows?", "acceptedAnswer": { "@type": "Answer", "text": "Ja, iou.fm ist eine native Desktop-App für macOS (Apple Silicon & Intel) und Windows 10/11. Herunterladen, installieren, loslegen – fertig. Updates kommen automatisch." } }
+        {
+          "@type": "Question",
+          "name": "Wie zahle ich Shopify-Rückerstattungen per Überweisung aus?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Gib in iou.fm die Bestellnummer ein – die App lädt Kunde und Betrag aus deinem Shop. Du ergänzt die IBAN, wählst die Erstattungsart und erstellst eine SEPA-Sammelüberweisung für alle offenen Erstattungen. Mit WooCommerce und Shopware geht das genauso."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Erstellt iou.fm E-Rechnungen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Jede Rechnung entsteht standardmäßig als ZUGFeRD-PDF nach EN 16931, für Behörden mit Leitweg-ID als XRechnung. Per Klick lässt du jede E-Rechnung beim amtlichen Prüfdienst der KoSIT prüfen."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Kann iou.fm eine SEPA-Datei (pain.001) erstellen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. Aus beliebig vielen Zahlungen wird eine SEPA-Sammelüberweisung im Format pain.001. Du lädst sie in dein Online-Banking oder deine Banking-Software, zum Beispiel SFirm, StarMoney oder Profi cash, und gibst sie dort frei."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wie überweise ich Gehälter aus dem DATEV-Lohn-PDF?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Zieh die DATEV-Lohnabrechnung als PDF in iou.fm. Die App erkennt Namen, IBAN und Beträge und erstellt daraus eine Gehalts-Sammelüberweisung. Lohndaten bleiben auf deinem Rechner und werden nicht synchronisiert."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wie kommen meine Belege zum Steuerberater?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Du bekommst eine eigene Belegadresse. Was du dorthin weiterleitest, archiviert iou.fm unverändert mit Zeitstempel und SHA-256-Prüfsumme und schickt es auf Wunsch an deinen Steuerberater und an DATEV Unternehmen online."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Was ist EBICS und brauche ich das?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "EBICS ist der Standard, über den Firmen Zahlungsaufträge direkt an ihre Bank schicken. Mit dem Zusatzmodul (19,99 € netto im Monat) sendet iou.fm deine Sammelüberweisung ohne Datei-Upload an die Bank, freigeben musst du sie trotzdem selbst. Ohne EBICS lädst du einfach die SEPA-Datei hoch."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Wie sicher sind meine Daten?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Deine Daten liegen Ende-zu-Ende verschlüsselt vor und sind nur mit deinem Passwort lesbar. Lohndaten verlassen deinen Rechner nie. Einzige Ausnahme: Belege, die per Mail an deine Belegadresse kommen, liegen auf unserem Server, weil sie dort eingehen."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Mit welchen Banken funktioniert iou.fm?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Mit jeder Bank, die SEPA-Dateien annimmt. Für den Direktversand per EBICS brauchst du zusätzlich einen EBICS-Zugang deiner Bank."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Was kostet iou.fm?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "9,99 € netto im Monat Grundgebühr, alle Funktionen und unbegrenzt viele Nutzer inklusive. Dazu kommen pro Vorgang 0,30 € für die ersten 100 im Monat, 0,20 € bis 500, 0,10 € bis 2.000, 0,06 € bis 5.000 und 0,04 € darüber. Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht. Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 € je Konto. Monatlich kündbar, die ersten 7 Tage kostenlos."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Läuft iou.fm auf Mac und Windows?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ja. iou.fm läuft auf macOS (Apple Silicon und Intel) und auf Windows 10 und 11. Updates installieren sich automatisch."
+          }
+        }
       ]
     }
   ]
@@ -147,7 +245,7 @@
   .hero-grid{display:grid;grid-template-columns:1fr 1.12fr;gap:52px;align-items:center;position:relative}
   @media(max-width:960px){.hero-grid{grid-template-columns:1fr;gap:40px}}
   .hero h1{font-size:clamp(38px,5.2vw,58px);font-weight:850;margin:0 0 22px}
-  .hero h1 .u{background:linear-gradient(transparent 64%,rgba(201,162,75,.42) 64%)}
+  .hero h1 .u{background:linear-gradient(transparent 64%,rgba(201,162,75,.42) 64%);white-space:nowrap}
   .checks{list-style:none;padding:0;margin:0 0 28px;display:flex;flex-direction:column;gap:11px}
   .checks li{position:relative;padding-left:33px;font-size:17px}
   .checks li:before{content:"";flex:0 0 22px;height:22px;border-radius:7px;background:var(--green-l) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E9C6A' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat;position:absolute;left:0;top:3px;width:22px}
@@ -312,26 +410,26 @@
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow">Rechnungen · Auszahlungen · Belege</p>
-      <h1>Die Finanz-Zentrale für <span class="u">Online-Händler</span></h1>
+      <p class="eyebrow">Für Shopify-, WooCommerce- und Shopware-Händler</p>
+      <h1>Rechnungen schreiben, Geld auszahlen, Belege ablegen. <span class="u">In einer App.</span></h1>
       <ul class="checks">
-        <li>(E-)Rechnungen zu jeder Shopify-Bestellung automatisch erstellen &amp; versenden</li>
-        <li>Shop-Erstattungen, Löhne &amp; Lieferantenrechnungen als <strong>eine</strong> SEPA-Überweisung</li>
-        <li>Belege revisionssicher ablegen – automatisch an den Steuerberater</li>
+        <li>Zu jeder Shopify-Bestellung automatisch eine E-Rechnung – centgenau wie im Shop</li>
+        <li>Erstattungen, Löhne und Lieferantenrechnungen als <strong>eine</strong> geprüfte SEPA-Überweisung</li>
+        <li>Belege revisionssicher im Archiv und automatisch beim Steuerberater</li>
       </ul>
       <div class="cta">
         <a class="btn-primary" href="#download">7 Tage kostenlos testen</a>
-        <a class="btn-ghost" href="#film" data-play>▶ Film ansehen (60 s)</a>
+        <a class="btn-ghost" href="#film" data-play>▶ Film ansehen (1 Min.)</a>
       </div>
-      <p class="micro">Ohne Zahlungsdaten testen · danach ab 9,99 € netto/Monat · monatlich kündbar · macOS &amp; Windows</p>
+      <p class="micro">Ohne Zahlungsdaten testen · danach ab 9,99 € netto im Monat · monatlich kündbar · für macOS und Windows</p>
     </div>
     <div class="shot-wrap">
       <div class="frame"><div class="bar"><i></i><i></i><i></i></div>
-        <img src="media/s1.webp" width="1400" height="566" alt="iou.fm: offene Shop-Erstattungen, aus Shopify geladen, bereit für die SEPA-Datei" />
+        <img src="media/s1.webp" width="1400" height="566" alt="iou.fm: offene Shop-Erstattungen, aus Shopify geladen und bereit für die SEPA-Datei" />
       </div>
       <div class="chip c1"><b>✓</b> IBAN geprüft</div>
-      <div class="chip c2"><b>✓</b> E-Rechnung · EN 16931</div>
-      <div class="chip c3"><b>✓</b> SEPA-Datei erstellt · an Steuerberater</div>
+      <div class="chip c2"><b>✓</b> E-Rechnung nach EN 16931</div>
+      <div class="chip c3"><b>✓</b> SEPA-Datei erstellt</div>
     </div>
   </div>
 </header>
@@ -347,13 +445,13 @@
 <!-- FILM -->
 <section id="film-sec">
   <div class="wrap narrow center">
-    <p class="eyebrow">In 60 Sekunden erklärt</p>
-    <h2>Was ist eigentlich iou.fm?</h2>
+    <p class="eyebrow">In einer Minute erklärt</p>
+    <h2>So sieht iou.fm im Alltag aus</h2>
     <div id="film">
       <div class="film">
         <button class="cover" type="button" aria-label="Erklärfilm abspielen: iou.fm in 60 Sekunden" style="background-image:url(media/spot-poster.jpg)">
           <span class="play" aria-hidden="true"></span>
-          <span class="cap"><span class="dur">1:00</span> Freitagabend, 214 offene Erstattungen – und wie es auch anders geht</span>
+          <span class="cap"><span class="dur">1:00</span> Freitag, 21:47 Uhr, 214 offene Erstattungen – und wie es leichter geht</span>
         </button>
       </div>
     </div>
@@ -365,8 +463,8 @@
   <div class="wrap">
     <div class="center">
       <p class="eyebrow">Alles an einem Ort</p>
-      <h2>iou.fm erledigt den Papierkram rund um dein Geld</h2>
-      <p class="lead">Rechnungen raus, Geld raus, Belege weg – ohne Abtippen und ohne Zettelwirtschaft.</p>
+      <h2>Schluss mit Abtippen und Zettelwirtschaft</h2>
+      <p class="lead">iou.fm übernimmt die wiederkehrende Arbeit rund um dein Geld: Rechnungen raus, Zahlungen raus, Belege ab ins Archiv.</p>
     </div>
 
     <div class="rows">
@@ -385,9 +483,9 @@
           <span class="tag">Verkaufen</span>
           <h2>Rechnungen, die sich selbst schreiben</h2>
           <div class="points">
-            <div class="p"><span class="dot"></span><div><h3>E-Rechnung ab Werk</h3><p>Jede Rechnung als ZUGFeRD-PDF, für Behörden als XRechnung (Profil EN 16931). Per Klick amtlich beim Prüfdienst der KoSIT prüfen.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Automatik für Shopify</h3><p>Wenn-Dann-Regeln, die sich wie ein Satz lesen: jede Bestellung bekommt ihre Rechnung – centgenau wie in Shopify. Mit Probelauf und Testbetrieb, bevor etwas rausgeht.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Zahlungsabgleich &amp; Mahnwesen</h3><p>Bankumsätze werden deinen Rechnungen zugeordnet, offene Posten freundlich erinnert – auf Wunsch automatisch.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>E-Rechnung ab Werk</h3><p>Jede Rechnung entsteht als ZUGFeRD-PDF: ein normales PDF zum Lesen, in dem die E-Rechnung steckt. Behörden bekommen eine XRechnung. Auf Wunsch prüfst du sie vorher beim amtlichen Prüfdienst der KoSIT.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Automatik für Shopify</h3><p>Du legst Regeln fest, die sich wie ein Satz lesen: „Wenn die Bestellung bezahlt ist, Rechnung erstellen und an den Kunden mailen.“ Der Betrag stimmt auf den Cent mit Shopify überein. Probelauf und Testbetrieb zeigen dir vorher, was passieren würde.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Zahlungsabgleich und Mahnwesen</h3><p>iou.fm ordnet Zahlungseingänge deinen Rechnungen zu und erinnert an offene Posten – per Klick oder automatisch.</p></div></div>
           </div>
         </div>
       </div>
@@ -400,16 +498,16 @@
             <div class="arrow">▼ ▼ ▼</div>
             <div class="core">geprüft in iou<span>.</span>fm</div>
             <div class="arrow">▼</div>
-            <div class="src" style="grid-template-columns:1fr 1fr"><div class="box">SEPA-Datei<small>pain.001 fürs Online-Banking</small></div><div class="box">EBICS<small>direkt an die Bank</small></div></div>
+            <div class="src" style="grid-template-columns:1fr 1fr"><div class="box">SEPA-Datei<small>fürs Online-Banking</small></div><div class="box">EBICS<small>direkt an die Bank</small></div></div>
           </div>
         </div>
         <div>
           <span class="tag">Bezahlen</span>
           <h2>Hunderte Überweisungen. Ein Klick.</h2>
           <div class="points">
-            <div class="p"><span class="dot"></span><div><h3>Shop-Erstattungen</h3><p>Bestellnummer eingeben, Erstattungsart wählen (voll, mit Stornogebühr oder fester Betrag) – fertig ist die Sammelüberweisung an deine Kunden.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Löhne &amp; Lieferantenrechnungen</h3><p>DATEV-Lohn-PDF hineinziehen oder Rechnungen per Mail weiterleiten – Empfänger, IBAN und Betrag werden erkannt. Löhne bleiben dabei strikt auf deinem Gerät.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Doppelt hält besser – doppelt gezahlt nicht</h3><p>IBAN-Prüfung, Warnung bei bereits erstatteten oder bezahlten Posten und Vier-Augen-Prinzip: Mitarbeiter bereiten vor, nur ein Admin zahlt aus.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Shop-Erstattungen</h3><p>Bestellnummer eingeben, Erstattung wählen – voll, mit Stornogebühr oder als fester Betrag. Alle offenen Erstattungen gehen als eine Sammelüberweisung raus.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Löhne und Lieferantenrechnungen</h3><p>Zieh das DATEV-Lohn-PDF hinein oder leite Rechnungen an deine Belegadresse weiter. Empfänger, IBAN und Betrag liest iou.fm selbst aus. Lohndaten verlassen dabei nie deinen Rechner.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Kein Geld an die falsche Stelle</h3><p>iou.fm prüft jede IBAN, warnt vor bereits bezahlten oder erstatteten Posten und arbeitet im Vier-Augen-Prinzip: Mitarbeiter bereiten vor, nur ein Admin zahlt aus.</p></div></div>
           </div>
         </div>
       </div>
@@ -418,16 +516,16 @@
       <div class="row">
         <div class="visual">
           <div class="frame"><div class="bar"><i></i><i></i><i></i></div>
-            <img src="media/s4.webp" width="1400" height="566" loading="lazy" alt="iou.fm-Archiv: jeder Zahlungslauf mit Status an den Steuerberater gesendet" />
+            <img src="media/s4.webp" width="1400" height="566" loading="lazy" alt="iou.fm-Archiv: jeder Zahlungslauf mit Status, an den Steuerberater gesendet" />
           </div>
         </div>
         <div>
           <span class="tag">Ablegen</span>
           <h2>Belege? Erledigt.</h2>
           <div class="points">
-            <div class="p"><span class="dot"></span><div><h3>Eigene Belegadresse</h3><p>Bestellbestätigungen und Rechnungen einfach weiterleiten. Sie werden revisionssicher archiviert – Original unverändert, mit Zeitstempel und Prüfsumme.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Automatisch zum Steuerberater</h3><p>Belege gehen an deine Kanzlei und an DATEV Unternehmen online. Am Monatsende kommt die Liste aller Stornos und Erstattungen von selbst.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Export auf Knopfdruck</h3><p>Ein ZIP für den Steuerberater mit CSV-Dateien, PDFs und optional DATEV-Buchungsstapel – für Monat, Quartal oder Jahr.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Deine eigene Belegadresse</h3><p>Leite Bestellbestätigungen und Rechnungen einfach weiter. iou.fm archiviert sie unverändert, mit Zeitstempel und Prüfsumme.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Automatisch zum Steuerberater</h3><p>Belege gehen an deine Kanzlei und an DATEV Unternehmen online. Zum Monatsende bekommt sie zusätzlich die Liste aller Stornos und Erstattungen.</p></div></div>
+            <div class="p"><span class="dot"></span><div><h3>Export auf Knopfdruck</h3><p>Ein ZIP mit CSV-Dateien, PDFs und auf Wunsch DATEV-Buchungsstapel – für Monat, Quartal oder Jahr.</p></div></div>
           </div>
         </div>
       </div>
@@ -440,10 +538,10 @@
   <div class="wrap">
     <div class="notice">
       <div>
-        <h3>Ab 1.1.2027: E-Rechnungspflicht für Firmen über 800.000 € Umsatz</h3>
-        <p>Inländische B2B-Rechnungen müssen dann als E-Rechnung raus, ab 2028 für alle. <b>iou.fm erstellt jede Rechnung schon heute als ZUGFeRD-E-Rechnung.</b></p>
+        <h3>Ab 1. Januar 2027 gilt die E-Rechnungspflicht</h3>
+        <p>Firmen mit mehr als 800.000 € Vorjahresumsatz müssen Rechnungen an andere Firmen dann als E-Rechnung schicken, ab 2028 alle. <b>Mit iou.fm ist jede Rechnung schon heute eine ZUGFeRD-E-Rechnung.</b></p>
       </div>
-      <a class="btn-primary btn-gold" href="#download">Jetzt umsteigen</a>
+      <a class="btn-primary btn-gold" href="#download">Jetzt kostenlos testen</a>
     </div>
   </div>
 </section>
@@ -453,27 +551,27 @@
   <div class="wrap">
     <div class="center">
       <p class="eyebrow">Schnittstellen</p>
-      <h2>Verbindet sich mit dem, was du schon nutzt</h2>
+      <h2>Passt zu dem, was du schon nutzt</h2>
     </div>
     <div class="ints">
       <div class="int"><h3>Shopsysteme</h3><ul>
         <li>Shopify<small>Rechnungs-Automatik, Bestellungen, Erstattungen</small></li>
-        <li>WooCommerce<small>Erstattungen &amp; Stornos</small></li>
-        <li>Shopware<small>Erstattungen &amp; Stornos</small></li>
+        <li>WooCommerce<small>Erstattungen und Stornos</small></li>
+        <li>Shopware<small>Erstattungen und Stornos</small></li>
       </ul></div>
       <div class="int"><h3>Banken</h3><ul>
-        <li>Jede SEPA-Bank<small>SEPA-Datei (pain.001) zum Hochladen</small></li>
+        <li>Jede SEPA-Bank<small>SEPA-Datei zum Hochladen</small></li>
         <li>EBICS<small>z. B. Commerzbank, Sparkasse, Volksbank, DKB</small></li>
-        <li>Kontoumsätze<small>per finAPI oder camt-Datei</small></li>
+        <li>Kontoumsätze<small>über finAPI oder als camt-Datei</small></li>
       </ul></div>
       <div class="int"><h3>Buchhaltung</h3><ul>
         <li>DATEV Unternehmen online<small>Belege automatisch übertragen</small></li>
         <li>DATEV-Buchungsstapel<small>Export für die Kanzlei</small></li>
-        <li>DATEV-Lohn-PDF<small>Löhne einlesen &amp; auszahlen</small></li>
+        <li>DATEV-Lohn-PDF<small>Löhne einlesen und auszahlen</small></li>
       </ul></div>
       <div class="int"><h3>E-Rechnung</h3><ul>
         <li>ZUGFeRD 2 / Factur-X<small>PDF mit eingebetteter E-Rechnung</small></li>
-        <li>XRechnung<small>CII &amp; UBL, mit Leitweg-ID</small></li>
+        <li>XRechnung<small>CII und UBL, mit Leitweg-ID</small></li>
         <li>GiroCode<small>QR-Code zum Bezahlen auf jeder Rechnung</small></li>
       </ul></div>
     </div>
@@ -485,15 +583,15 @@
   <div class="wrap">
     <div class="center">
       <p class="eyebrow">So einfach geht's</p>
-      <h2>In drei Schritten zur fertigen Sammelüberweisung</h2>
+      <h2>In drei Schritten zur Sammelüberweisung</h2>
     </div>
     <div class="steps">
       <div class="step"><div class="img"><img src="media/s1.webp" width="1400" height="566" loading="lazy" alt="Offene Erstattungen aus dem Shop geladen" /></div>
-        <div class="t"><span class="n">1</span><h3>Reinziehen</h3><p>Erstattungen aus dem Shop laden, Lohn-PDF hineinziehen oder Rechnungen per Mail weiterleiten.</p></div></div>
+        <div class="t"><span class="n">1</span><h3>Reinziehen</h3><p>Erstattungen aus dem Shop laden, Lohn-PDF hineinziehen oder Rechnungen per Mail empfangen.</p></div></div>
       <div class="step"><div class="img"><img src="media/s2.webp" width="1400" height="566" loading="lazy" alt="iou.fm markiert eine ungültige IBAN und warnt vor einer Doppelzahlung" /></div>
-        <div class="t"><span class="n">2</span><h3>Prüfen</h3><p>Jede IBAN wird geprüft, bereits Bezahltes gewarnt. Du siehst alles auf einen Blick.</p></div></div>
+        <div class="t"><span class="n">2</span><h3>Prüfen</h3><p>iou.fm prüft jede IBAN und warnt, wenn etwas schon bezahlt ist. Du siehst alles auf einen Blick.</p></div></div>
       <div class="step"><div class="img"><img src="media/s3.webp" width="1400" height="566" loading="lazy" alt="SEPA-Datei erstellen oder per EBICS an die Bank senden" /></div>
-        <div class="t"><span class="n">3</span><h3>Senden</h3><p>Eine SEPA-Datei fürs Online-Banking – oder mit dem Zusatzmodul EBICS direkt an die Bank.</p></div></div>
+        <div class="t"><span class="n">3</span><h3>Senden</h3><p>Du bekommst eine SEPA-Datei fürs Online-Banking. Mit dem Zusatzmodul EBICS geht sie direkt an die Bank.</p></div></div>
     </div>
   </div>
 </section>
@@ -503,8 +601,8 @@
   <div class="wrap">
     <div class="center">
       <p class="eyebrow">Preis</p>
-      <h2>Zahl nur, was du nutzt</h2>
-      <p class="lead">Eine kleine Grundgebühr und ein paar Cent pro Vorgang. Je mehr du machst, desto günstiger wird jeder einzelne.</p>
+      <h2>Du zahlst nur, was du nutzt</h2>
+      <p class="lead">Eine kleine Grundgebühr plus ein paar Cent pro Vorgang. Je mehr Vorgänge im Monat, desto günstiger wird jeder einzelne.</p>
     </div>
     <div class="price-card">
       <div class="left">
@@ -514,13 +612,13 @@
         <ul class="checks">
           <li>Alle Funktionen inklusive</li>
           <li>Unbegrenzt viele Nutzer</li>
-          <li>Keine Setup-Kosten, keine Mindestlaufzeit</li>
+          <li>Keine Einrichtungskosten, keine Mindestlaufzeit</li>
           <li>7 Tage kostenlos testen</li>
         </ul>
-        <a class="btn-primary" href="#download">Kostenlos testen</a>
+        <a class="btn-primary" href="#download">7 Tage kostenlos testen</a>
       </div>
       <div class="right">
-        <p class="eyebrow" style="margin:0">+ pro Vorgang im Monat</p>
+        <p class="eyebrow" style="margin:0">Plus pro Vorgang im Monat</p>
         <table class="tiers"><tbody>
           <tr><td>1 – 100</td><td>0,30 €</td></tr>
           <tr><td>101 – 500</td><td>0,20 €</td></tr>
@@ -528,8 +626,8 @@
           <tr><td>2.001 – 5.000</td><td>0,06 €</td></tr>
           <tr><td>ab 5.001</td><td>0,04 €</td></tr>
         </tbody></table>
-        <p class="small"><strong style="color:var(--ink)">Ein Vorgang</strong> ist eine festgeschriebene Rechnung, Gutschrift oder Stornorechnung, eine Zahlung in einer SEPA-Datei oder ein per Mail eingegangener Beleg. Angebote, Entwürfe, Testrechnungen, Mahnungen und Exporte kosten nichts.</p>
-        <p class="small" style="margin-top:10px">Beispiele inkl. Grundgebühr: 100 Vorgänge ≈ 39,99 € · 500 ≈ 119,99 € · 1.000 ≈ 169,99 €</p>
+        <p class="small"><strong style="color:var(--ink)">Ein Vorgang</strong> ist eine festgeschriebene Rechnung, Gutschrift oder Stornorechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht. Angebote, Entwürfe, Testrechnungen, Mahnungen und Exporte kosten nichts.</p>
+        <p class="small" style="margin-top:10px">Beispiele mit Grundgebühr: 100 Vorgänge ≈ 39,99 € · 500 ≈ 119,99 € · 1.000 ≈ 169,99 € im Monat</p>
         <div class="addons"><span>+ EBICS-Direktversand 19,99 €</span><span>+ Bankkonto-Abruf 4,99 € je Konto</span></div>
       </div>
     </div>
@@ -541,8 +639,8 @@
   <div class="wrap narrow">
     <div class="center">
       <p class="eyebrow">Zeitersparnis-Rechner</p>
-      <h2>Wie viel Zeit kostet dich das Abtippen?</h2>
-      <p class="lead">Schieb den Regler auf deine Zahl an Überweisungen pro Monat (Löhne + Rechnungen + Erstattungen).</p>
+      <h2>Was kostet dich das Abtippen heute?</h2>
+      <p class="lead">Stell ein, wie viele Überweisungen du im Monat machst – Löhne, Rechnungen und Erstattungen zusammen.</p>
     </div>
     <div class="calc">
       <div class="chips">
@@ -551,15 +649,15 @@
         <button class="chip" data-n="500">500</button>
         <button class="chip" data-n="1000">1000</button>
       </div>
-      <p class="countline"><b id="count">250</b> Überweisungen / Monat</p>
+      <p class="countline"><b id="count">250</b> Überweisungen im Monat</p>
       <input type="range" id="range" min="20" max="1000" step="10" value="250" aria-label="Anzahl Überweisungen pro Monat" />
       <div class="results">
-        <div class="res"><div class="v muted" id="rManual">20,8 h</div><div class="k">manuell (Std./Monat)</div></div>
-        <div class="res"><div class="v good" id="rApp">0,6 h</div><div class="k">mit iou.fm (Std./Monat)</div></div>
-        <div class="res"><div class="v gold" id="rSaveMo">20,3 h</div><div class="k">gespart pro Monat</div></div>
-        <div class="res"><div class="v gold" id="rSaveYr">243 h</div><div class="k">gespart pro Jahr (≈ <span id="rDays">30</span> Tage)</div></div>
+        <div class="res"><div class="v muted" id="rManual">20,8 h</div><div class="k">von Hand (Std. im Monat)</div></div>
+        <div class="res"><div class="v good" id="rApp">0,6 h</div><div class="k">mit iou.fm (Std. im Monat)</div></div>
+        <div class="res"><div class="v gold" id="rSaveMo">20,3 h</div><div class="k">gespart im Monat</div></div>
+        <div class="res"><div class="v gold" id="rSaveYr">243 h</div><div class="k">gespart im Jahr (≈ <span id="rDays">30</span> Arbeitstage)</div></div>
       </div>
-      <p class="small" style="margin-top:16px">Annahme: 5 Minuten pro Überweisung von Hand (inkl. Prüfen). Geldwert bei 35 €/Std.: <span id="rMoney" style="color:var(--gold-d);font-weight:800">≈ 8.510 €</span> pro Jahr. Richtwerte, keine Garantie.</p>
+      <p class="small" style="margin-top:16px">Annahme: 5 Minuten pro Überweisung von Hand, inklusive Prüfen. Bei 35 € Bürokosten pro Stunde sind das <span id="rMoney" style="color:var(--gold-d);font-weight:800">≈ 8.510 €</span> im Jahr. Richtwerte, keine Garantie.</p>
     </div>
   </div>
 </section>
@@ -567,88 +665,74 @@
 <!-- FAQ -->
 <section class="block" id="faq">
   <div class="wrap narrow">
-    <p class="eyebrow">Häufige Fragen</p>
-    <h2>Antworten auf das, was du gerade googelst</h2>
-    <div style="margin-top:20px">
-      <details class="faq" open><summary>Wie zahle ich Shopify-Rückerstattungen per Überweisung aus?</summary><p>iou.fm verbindet sich mit deinem Shop und liest Rückerstattungen und Stornos automatisch ein. Du prüfst die Liste, und iou.fm macht daraus eine fertige SEPA-Sammelüberweisung an deine Kunden – oder sendet sie mit dem Zusatzmodul EBICS direkt an die Bank. Funktioniert genauso mit WooCommerce und Shopware.</p></details>
-      <details class="faq"><summary>Kann iou.fm eine SEPA-Datei (pain.001) erstellen?</summary><p>Ja. Aus beliebig vielen Zahlungen erzeugt iou.fm eine standardkonforme SEPA-Sammelüberweisung im pain.001-Format, die jede deutsche Bank akzeptiert. Du lädst die Datei ins Online-Banking hoch oder sendest sie mit dem Zusatzmodul EBICS direkt an die Bank – ohne teure Banking-Software.</p></details>
-      <details class="faq"><summary>Wie überweise ich Gehälter aus dem DATEV-Lohn-PDF?</summary><p>Du ziehst das DATEV-Lohn-PDF in iou.fm; die App liest Empfänger, IBAN und Betrag aus und macht daraus eine Gehalts-Sammelüberweisung. Die Löhne bleiben dabei strikt lokal auf deinem Gerät und werden nie in eine Cloud übertragen.</p></details>
-      <details class="faq"><summary>Wie kommen meine Belege GoBD-konform zum Steuerberater?</summary><p>Du leitest Rechnungen an deine persönliche iou.fm-Adresse weiter. Sie werden revisionssicher archiviert (Original, Zeitstempel, SHA-256-Prüfsumme) und automatisch an deinen Steuerberater oder an DATEV gesendet. Nach jeder Zahlung gehen auch die bezahlten Belege automatisch mit.</p></details>
-      <details class="faq"><summary>Was ist EBICS und brauche ich es?</summary><p>EBICS ist der offizielle, sichere Bank-Standard, mit dem du Überweisungen direkt aus iou.fm an die Bank sendest – ohne Datei-Upload. Freigegeben wird über deine Banking-App (photoTAN, pushTAN, SecureGo). EBICS gibt es als Zusatzmodul (19,99 € netto/Monat); ohne EBICS lädst du einfach die SEPA-Datei hoch.</p></details>
-      <details class="faq"><summary>Sind meine Zahlungsdaten sicher?</summary><p>Ja. iou.fm ist eine Desktop-App: deine Daten bleiben Ende-zu-Ende verschlüsselt auf deinem Rechner, niemand beim Anbieter kann mitlesen. Löhne verlassen das Gerät nie. Jede IBAN wird geprüft und die BIC abgeleitet, damit keine Zahlendreher passieren.</p></details>
-      <details class="faq"><summary>Für welche Banken funktioniert iou.fm?</summary><p>Für jede SEPA-fähige Bank. Die erzeugte pain.001-Datei lässt sich in jedes Online-Banking und jede Banking-Software (SFirm, StarMoney, Profi cash u. a.) importieren. Der EBICS-Direktversand ist als Zusatzmodul buchbar.</p></details>
-      <details class="faq"><summary>Was kostet iou.fm?</summary><p>Grundgebühr 9,99 € netto pro Monat – alle Funktionen, unbegrenzt viele Nutzer. Dazu pro Vorgang gestaffelt: die ersten 100 je 0,30 €, bis 500 je 0,20 €, bis 2.000 je 0,10 €, bis 5.000 je 0,06 €, darüber je 0,04 €. Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein per Mail eingegangener Beleg. Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 € je Konto. Monatlich kündbar, 7 Tage kostenlos testen.</p></details>
-      <details class="faq"><summary>Läuft iou.fm auf Mac und Windows?</summary><p>Ja, iou.fm ist eine native Desktop-App für macOS (Apple Silicon &amp; Intel) und Windows 10/11. Herunterladen, installieren, loslegen – fertig. Updates kommen automatisch.</p></details>
+    <p class="eyebrow">FAQ</p>
+    <h2>Häufige Fragen zu iou.fm</h2>
+    <div style="margin-top:24px">
+      <details class="faq" open><summary>Wie zahle ich Shopify-Rückerstattungen per Überweisung aus?</summary><p>Gib in iou.fm die Bestellnummer ein – die App lädt Kunde und Betrag aus deinem Shop. Du ergänzt die IBAN, wählst die Erstattungsart und erstellst eine SEPA-Sammelüberweisung für alle offenen Erstattungen. Mit WooCommerce und Shopware geht das genauso.</p></details>
+      <details class="faq"><summary>Erstellt iou.fm E-Rechnungen?</summary><p>Ja. Jede Rechnung entsteht standardmäßig als ZUGFeRD-PDF nach EN 16931, für Behörden mit Leitweg-ID als XRechnung. Per Klick lässt du jede E-Rechnung beim amtlichen Prüfdienst der KoSIT prüfen.</p></details>
+      <details class="faq"><summary>Kann iou.fm eine SEPA-Datei (pain.001) erstellen?</summary><p>Ja. Aus beliebig vielen Zahlungen wird eine SEPA-Sammelüberweisung im Format pain.001. Du lädst sie in dein Online-Banking oder deine Banking-Software, zum Beispiel SFirm, StarMoney oder Profi cash, und gibst sie dort frei.</p></details>
+      <details class="faq"><summary>Wie überweise ich Gehälter aus dem DATEV-Lohn-PDF?</summary><p>Zieh die DATEV-Lohnabrechnung als PDF in iou.fm. Die App erkennt Namen, IBAN und Beträge und erstellt daraus eine Gehalts-Sammelüberweisung. Lohndaten bleiben auf deinem Rechner und werden nicht synchronisiert.</p></details>
+      <details class="faq"><summary>Wie kommen meine Belege zum Steuerberater?</summary><p>Du bekommst eine eigene Belegadresse. Was du dorthin weiterleitest, archiviert iou.fm unverändert mit Zeitstempel und SHA-256-Prüfsumme und schickt es auf Wunsch an deinen Steuerberater und an DATEV Unternehmen online.</p></details>
+      <details class="faq"><summary>Was ist EBICS und brauche ich das?</summary><p>EBICS ist der Standard, über den Firmen Zahlungsaufträge direkt an ihre Bank schicken. Mit dem Zusatzmodul (19,99 € netto im Monat) sendet iou.fm deine Sammelüberweisung ohne Datei-Upload an die Bank, freigeben musst du sie trotzdem selbst. Ohne EBICS lädst du einfach die SEPA-Datei hoch.</p></details>
+      <details class="faq"><summary>Wie sicher sind meine Daten?</summary><p>Deine Daten liegen Ende-zu-Ende verschlüsselt vor und sind nur mit deinem Passwort lesbar. Lohndaten verlassen deinen Rechner nie. Einzige Ausnahme: Belege, die per Mail an deine Belegadresse kommen, liegen auf unserem Server, weil sie dort eingehen.</p></details>
+      <details class="faq"><summary>Mit welchen Banken funktioniert iou.fm?</summary><p>Mit jeder Bank, die SEPA-Dateien annimmt. Für den Direktversand per EBICS brauchst du zusätzlich einen EBICS-Zugang deiner Bank.</p></details>
+      <details class="faq"><summary>Was kostet iou.fm?</summary><p>9,99 € netto im Monat Grundgebühr, alle Funktionen und unbegrenzt viele Nutzer inklusive. Dazu kommen pro Vorgang 0,30 € für die ersten 100 im Monat, 0,20 € bis 500, 0,10 € bis 2.000, 0,06 € bis 5.000 und 0,04 € darüber. Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht. Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 € je Konto. Monatlich kündbar, die ersten 7 Tage kostenlos.</p></details>
+      <details class="faq"><summary>Läuft iou.fm auf Mac und Windows?</summary><p>Ja. iou.fm läuft auf macOS (Apple Silicon und Intel) und auf Windows 10 und 11. Updates installieren sich automatisch.</p></details>
     </div>
   </div>
 </section>
 
 <!-- DOWNLOAD (Logik unverändert) -->
-<section class="block" id="download">
+<section class="block tint" id="download">
   <div class="wrap narrow">
     <p class="eyebrow">Loslegen</p>
-    <h2>App laden &amp; 7 Tage gratis testen</h2>
-    <p class="lead">Herunterladen, installieren, loslegen – fertig. Updates kommen danach automatisch.</p>
+    <h2>App laden und 7 Tage kostenlos testen</h2>
+    <p class="lead">Herunterladen, installieren, Firma anlegen. Updates kommen danach von selbst.</p>
 
     <div class="downloads" id="downloads">
       <div class="dl" id="dl-mac">
         <div class="os">macOS</div>
-        <div class="hint">Apple Silicon &amp; Intel (universal)</div>
+        <div class="hint">Apple Silicon und Intel</div>
         <a class="btn" id="btn-mac" href="https://github.com/StefanTheSpider/iou.fm/releases/latest">Für Mac laden</a>
       </div>
       <div class="dl" id="dl-win">
         <div class="os">Windows</div>
-        <div class="hint">Windows 10 / 11 (64-bit)</div>
+        <div class="hint">Windows 10 und 11 (64 Bit)</div>
         <a class="btn" id="btn-win" href="https://github.com/StefanTheSpider/iou.fm/releases/latest">Für Windows laden</a>
       </div>
     </div>
     <p class="ver" id="ver">Version wird geladen …</p>
 
     <div class="install">
-      <h3>Nach dem Download installieren</h3>
+      <h3>So installierst du iou.fm</h3>
       <div class="grid2">
         <div>
           <strong>macOS</strong>
           <ol>
-            <li>Die <strong>.dmg</strong> öffnen, <strong>iou.fm</strong> in „Programme" ziehen.</li>
-            <li>iou.fm starten und die einmalige Frage „Aus dem Internet geladen – öffnen?" mit <strong>Öffnen</strong> bestätigen. Fertig – die App ist von Apple geprüft (notarisiert).</li>
+            <li>Die <strong>.dmg</strong>-Datei öffnen und iou.fm in den Ordner „Programme“ ziehen.</li>
+            <li>iou.fm starten und die Frage „Aus dem Internet geladen – öffnen?“ mit <strong>Öffnen</strong> bestätigen. Die App ist von Apple geprüft.</li>
           </ol>
         </div>
         <div>
           <strong>Windows</strong>
           <ol>
-            <li>Die <strong>Setup-.exe</strong> ausführen.</li>
-            <li>Bei „Windows hat Ihren PC geschützt": <strong>„Weitere Informationen" → „Trotzdem ausführen"</strong>.</li>
-            <li>Installieren – fertig.</li>
+            <li>Die Setup-Datei (<strong>.exe</strong>) starten.</li>
+            <li>Erscheint „Windows hat Ihren PC geschützt“, auf <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong> klicken.</li>
+            <li>Die Installation abschließen.</li>
           </ol>
         </div>
       </div>
-      <p class="ver" style="text-align:left;margin-top:14px">Alle Funktionen erklärt die <a href="anleitung.html">Bedienungsanleitung</a> · <a href="https://github.com/StefanTheSpider/iou.fm/releases" target="_blank" rel="noopener">Alle Versionen ↗</a></p>
+      <p class="ver" style="text-align:left;margin-top:14px">Alle Funktionen Schritt für Schritt erklärt: <a href="anleitung.html">Bedienungsanleitung</a> · <a href="https://github.com/StefanTheSpider/iou.fm/releases" rel="noopener">Alle Versionen</a></p>
     </div>
   </div>
 </section>
 
-<section class="block">
-  <div class="wrap narrow">
-    <div class="after" style="background-image:url(media/morning.webp)" role="img" aria-label="Dieselbe Mitarbeiterin am Morgen, entspannt mit Kaffee">
-      <div class="in">
-        <p class="eyebrow">Freitag, 17:00 – Feierabend</p>
-        <h2>Bis zu 40 Stunden im Monat zurück.</h2>
-        <p class="lead" style="margin:0 0 22px">Bei 500 Zahlungen pro Monat, konservativ gerechnet. 7 Tage kostenlos, keine Kreditkarte – die erste Sammelüberweisung läuft noch heute.</p>
-        <a class="btn-primary" href="#download">Jetzt 7 Tage kostenlos testen</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-
-
-<section style="padding:20px 0 84px">
+<section style="padding:84px 0">
   <div class="wrap">
     <div class="final">
-      <h2>Teste iou.fm noch heute</h2>
-      <p>7 Tage kostenlos und ohne Zahlungsdaten. Danach ab 9,99 € netto im Monat, monatlich kündbar.</p>
-      <div class="cta"><a class="btn-primary btn-gold" href="#download">App laden &amp; kostenlos testen</a><a class="btn-ghost" href="anleitung.html">Anleitung ansehen</a></div>
+      <h2>Probier iou.fm aus – 7 Tage kostenlos</h2>
+      <p>Ohne Zahlungsdaten. Danach ab 9,99 € netto im Monat, monatlich kündbar.</p>
+      <div class="cta"><a class="btn-primary btn-gold" href="#download">App laden und testen</a><a class="btn-ghost" href="anleitung.html">Anleitung ansehen</a></div>
     </div>
   </div>
 </section>
@@ -657,9 +741,9 @@
 
 <footer>
   <div class="wrap">
-    <div class="badges"><span>Ende-zu-Ende verschlüsselt</span><span>·</span><span>SEPA pain.001</span><span>·</span><span>E-Rechnung EN 16931</span><span>·</span><span>EBICS</span><span>·</span><span>macOS &amp; Windows</span></div>
-    <p style="margin:0 0 8px"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="agb.html">AGB</a> · <a href="anleitung.html">Anleitung</a> · <a href="pricing.md">Preise (Text)</a></p>
-    <p style="margin:0">iou.fm — entwickelt von <a href="https://www.fork-and-merge.com" rel="noopener">Fork &amp; Merge UG (haftungsbeschränkt)</a>, Hamburg</p>
+    <div class="badges"><span>Ende-zu-Ende verschlüsselt</span><span>·</span><span>SEPA pain.001</span><span>·</span><span>E-Rechnung nach EN 16931</span><span>·</span><span>EBICS</span><span>·</span><span>macOS und Windows</span></div>
+    <p style="margin:0 0 8px"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="agb.html">AGB</a> · <a href="anleitung.html">Anleitung</a> · <a href="pricing.md">Preise als Text</a></p>
+    <p style="margin:0">iou.fm wird entwickelt von der <a href="https://www.fork-and-merge.com" rel="noopener">Fork &amp; Merge UG (haftungsbeschränkt)</a>, Hamburg.</p>
   </div>
 </footer>
 

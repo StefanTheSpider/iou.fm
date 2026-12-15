@@ -168,17 +168,71 @@ export function mergeShared(localData, shared) {
 // --- Revision (für Konflikt-Schutz beim Sync) --------------------------------
 const revKey = (tenantId) => `iou_rev_${tenantId}`;
 export const getRev = (tenantId) => Number(localStorage.getItem(revKey(tenantId)) || 0);
-export const setRev = (tenantId, rev) => localStorage.setItem(revKey(tenantId), String(rev));
+export const setRev = (tenantId, rev) => {
+  try { localStorage.setItem(revKey(tenantId), String(rev)); }
+  catch (e) { console.warn("Revision konnte lokal nicht gemerkt werden:", e?.message); }
+};
 
 // --- Lokaler Cache (volle Daten, inkl. Löhne) --------------------------------
+// Früher lag der Cache in localStorage. Das hat in der App-WebView ein festes Limit von ca. 5 MB
+// pro App – mit wachsendem Archiv (SEPA-Läufe inkl. XML, Belege, Kreislauf) lief es voll, das
+// Speichern warf „QuotaExceededError" und die Änderung erreichte den Hub nie („Speichern
+// fehlgeschlagen"). Jetzt: IndexedDB (kein 5-MB-Limit). localStorage nur noch als Lese-Fallback
+// für Altbestand und als Notlösung, falls IndexedDB nicht verfügbar ist.
 const cacheKey = (tenantId, username) => `iou_cache_${tenantId}_${String(username).toLowerCase()}`;
+const IDB_NAME = "iou_cache_db";
+const IDB_STORE = "cache";
+let idbPromise = null;
+function idb() {
+  if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB nicht verfügbar"));
+  if (!idbPromise) {
+    idbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("IndexedDB öffnen fehlgeschlagen"));
+    }).catch((e) => { idbPromise = null; throw e; });
+  }
+  return idbPromise;
+}
+async function idbPut(key, value) {
+  const db = await idb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("IndexedDB schreiben fehlgeschlagen"));
+    tx.onabort = () => reject(tx.error || new Error("IndexedDB schreiben abgebrochen"));
+  });
+}
+async function idbGet(key) {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE).get(key);
+    req.onsuccess = () => resolve(req.result ?? null);
+    req.onerror = () => reject(req.error);
+  });
+}
 async function saveCache(session, data) {
   const blob = await syncEncrypt(session, data);
-  localStorage.setItem(cacheKey(session.tenantId, session.currentUser.username), JSON.stringify(blob));
+  const key = cacheKey(session.tenantId, session.currentUser.username);
+  try {
+    await idbPut(key, blob);
+    // Altbestand in localStorage freigeben – sonst bleibt das 5-MB-Kontingent belegt.
+    try { localStorage.removeItem(key); } catch { /* egal */ }
+  } catch (e) {
+    console.warn("IndexedDB-Cache nicht nutzbar, weiche auf localStorage aus:", e?.message);
+    localStorage.setItem(key, JSON.stringify(blob));
+  }
 }
 async function loadCache(session) {
+  const key = cacheKey(session.tenantId, session.currentUser.username);
   try {
-    const blob = JSON.parse(localStorage.getItem(cacheKey(session.tenantId, session.currentUser.username)));
+    const blob = await idbGet(key);
+    if (blob) return await syncDecryptRaw(session, blob);
+  } catch { /* weiter mit Fallback */ }
+  try {
+    const blob = JSON.parse(localStorage.getItem(key));
     if (!blob) return null;
     return await syncDecryptRaw(session, blob);
   } catch { return null; }

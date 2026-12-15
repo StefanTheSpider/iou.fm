@@ -57,6 +57,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
   const [drag, setDrag] = useState(false);          // Drag-&-Drop-Hervorhebung
   const [lastSepa, setLastSepa] = useState(null);   // { xml, filename, batchId } – für EBICS-Versand
   const [showModal, setShowModal] = useState(false);
+  const [confirmPaid, setConfirmPaid] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   const [warn, setWarn] = useState(null);           // Doppelzahlungs-Warnung
   const [fStatus, setFStatus] = useState("offen");
@@ -354,6 +355,21 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     sendBelege(eligibleRows); // optional: Belege automatisch an Steuerberater
   }
 
+  // Bereits anderweitig bezahlt (z. B. SEPA-Datei schon bei der Bank eingereicht, aber der Status kam nicht an):
+  // ausgewählte Rechnungen ins Archiv („erledigt") schieben – OHNE neue SEPA-Datei, also ohne Doppelzahlung.
+  function markPaidWithoutFile() {
+    if (!eligible.length) { fail("Keine Rechnungen ausgewählt."); return; }
+    const ids = new Set(eligible.map((c) => c.r.id));
+    const n = ids.size;
+    const now = Date.now();
+    updateData((dd) => ({
+      ...dd,
+      invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", erledigtAm: today(), manuellBezahlt: true, selected: false, updatedAt: now } : r),
+    }), true);
+    setConfirmPaid(false); setError("");
+    setSaved(`✓ ${n} Rechnung${n === 1 ? "" : "en"} als bezahlt markiert und ins Archiv verschoben (keine SEPA-Datei erstellt).`);
+  }
+
   // Nach erfolgreichem EBICS-Versand: Belege dieses Laufs automatisch an Steuerberater.
   async function onEbicsSent() {
     if (!onSendRechnungBelege || !lastSepa?.batchId) return;
@@ -407,6 +423,13 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
         <div className="stat"><div className="num">{eligible.length}</div><div className="lbl">zahlbar ausgewählt</div></div>
         <div className="stat"><div className="num">{formatEur(sumEligible)}</div><div className="lbl">Summe</div></div>
         <div className="spacer" style={{ flex: 1 }} />
+        {canPay && (confirmPaid
+          ? <>
+              <span className="note" style={{ alignSelf: "center" }}>{eligible.length} Rechnung{eligible.length === 1 ? "" : "en"} wirklich schon bezahlt? Es wird keine SEPA-Datei erstellt.</span>
+              <button className="btn" onClick={markPaidWithoutFile}>Ja, als bezahlt markieren</button>
+              <button className="btn ghost" onClick={() => setConfirmPaid(false)}>Abbrechen</button>
+            </>
+          : <button className="btn ghost" disabled={!eligible.length} onClick={() => setConfirmPaid(true)} title="Für Rechnungen, die bereits überwiesen wurden – verschiebt sie ins Archiv, ohne neue SEPA-Datei">Als bezahlt markieren</button>)}
         {canPay
           ? <button className="btn" disabled={!eligible.length} onClick={() => setShowModal(true)}>SEPA-Datei erstellen ({eligible.length})</button>
           : <span className="note" style={{ alignSelf: "center" }}>Nur Admins erstellen die SEPA-Datei (Vier-Augen-Prinzip).</span>}

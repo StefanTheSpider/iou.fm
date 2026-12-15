@@ -342,7 +342,12 @@ export default function App() {
     setSession(next);
     if (immediate) {
       saveVault(next, nextData).then(() => { setDirty(false); setDirtyCount(0); setSaveErr(""); flashSaved(); pendingRef.current = true; pushQuiet(); })
-        .catch((e) => { console.error("Speichern fehlgeschlagen", e); setSaveErr("Speichern fehlgeschlagen – deine letzte Änderung wurde NICHT gespeichert. Bitte erneut versuchen."); });
+        .catch((e) => {
+          console.error("Lokales Speichern fehlgeschlagen", e);
+          // Der geteilte Stand (z. B. „bezahlt"/Archiv) muss trotzdem zu den Kollegen – Hub-Push nicht davon abhängig machen.
+          setDirty(false); setDirtyCount(0); pendingRef.current = true; pushQuiet();
+          setSaveErr(`Speichern auf diesem Gerät fehlgeschlagen (${e?.name || e?.message || "Fehler"}). Die Änderung wird trotzdem an die Cloud übertragen – bitte iou.fm aktualisieren.`);
+        });
     } else {
       // Diagnose: wer setzt „ungespeichert“ und was hat sich geändert (nur Bereichsnamen).
       merken({ wer: wer || aufrufer(), bereiche: geaenderteBereiche(prev.data, nextData) });
@@ -355,7 +360,11 @@ export default function App() {
     const s = sessionRef.current;
     if (!s) return;
     saveVault(s, s.data).then(() => { setDirty(false); setDirtyCount(0); setSaveErr(""); flashSaved(); pendingRef.current = true; pushQuiet(); })
-      .catch((e) => { console.error("Speichern fehlgeschlagen", e); setSaveErr("Speichern fehlgeschlagen – deine Änderungen wurden NICHT gespeichert. Bitte erneut versuchen."); });
+      .catch((e) => {
+        console.error("Lokales Speichern fehlgeschlagen", e);
+        setDirty(false); setDirtyCount(0); pendingRef.current = true; pushQuiet();
+        setSaveErr(`Speichern auf diesem Gerät fehlgeschlagen (${e?.name || e?.message || "Fehler"}). Die Änderungen werden trotzdem an die Cloud übertragen – bitte iou.fm aktualisieren.`);
+      });
   }, [flashSaved, pushQuiet]);
 
   // Einmaliges Aufräumen: Kopien früherer Layout-Importe („… (Import)“) entfernen, sobald Daten da sind.

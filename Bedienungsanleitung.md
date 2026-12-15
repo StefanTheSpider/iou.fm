@@ -81,7 +81,8 @@ Tipp: Über das **Suchfeld** (Bestellnummer oder Name) findest du einen Eintrag 
 2. Lieferanten-Gedächtnis füllt bekannte IBANs automatisch.
 3. Prüfen → als Admin SEPA-Datei erstellen. Mit dem **Zusatzmodul EBICS** kannst du danach direkt **„Per EBICS an Bank senden"** – die Belege gehen dann automatisch an den Steuerberater.
 4. **Schon bezahlt?** Erscheint die Warnung, kannst du die Rechnung mit **„Nur an Steuerberater weiterleiten (nicht zahlen)"** trotzdem in die Buchhaltung geben, ohne sie erneut zu überweisen.
-5. **Später erneut senden:** Im **Archiv** (nur Admin) hat jeder Rechnungs-Lauf den Button **„An Steuerberater senden"** – auch Tage später und geräteübergreifend.
+5. **Rechnung wurde schon überwiesen, steht aber noch unter „offen"?** Rechnungen auswählen → **„Als bezahlt markieren"** → bestätigen. Sie wandern ins Archiv, **ohne** dass eine neue SEPA-Datei entsteht – so wird nichts doppelt bezahlt. (Nur Admin.)
+6. **Später erneut senden:** Im **Archiv** (nur Admin) hat jeder Rechnungs-Lauf den Button **„An Steuerberater senden"** – auch Tage später und geräteübergreifend.
 
 **Belege automatisch an den Steuerberater:** In den Stammdaten beim Modul „Rechnungen" die Option „Belege automatisch versenden" aktivieren und deine Steuerberater-E-Mail eintragen. Sobald du die SEPA-Datei erstellst, gehen die geprüften Rechnungs-PDFs automatisch per Mail an den Steuerberater. Du musst nur die E-Mail eintragen.
 
