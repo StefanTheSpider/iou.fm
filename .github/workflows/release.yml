@@ -72,7 +72,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
+          # Fest auf macos-15 statt macos-latest: macos-latest (= macos-26) bekam im Dez. 2026 wiederholt
+          # keinen Runner zugeteilt und wurde nach 15 Min. ohne einen einzigen Schritt abgebrochen.
+          - platform: macos-15
             args: "--target universal-apple-darwin"
           - platform: windows-latest
             args: ""
@@ -85,7 +87,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       # Rust-Build-Cache: kompilierte Abhängigkeiten werden zwischen Releases wiederverwendet
       # (je Plattform getrennt) – spart typischerweise 15–25 Min. pro Mac-Build.
       - uses: Swatinem/rust-cache@v2
