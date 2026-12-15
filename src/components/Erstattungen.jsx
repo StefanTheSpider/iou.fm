@@ -7,6 +7,7 @@ import { buildSepaXml, downloadXml, sanitizeSepaText } from "../lib/sepa.js";
 import { fetchOrder, ecommerceConfig, ecommerceConfigured, platformLabel } from "../lib/ecommerce/index.js";
 import EbicsSendButton from "./EbicsSendButton.jsx";
 import { toastError } from "../lib/toast.js";
+import { announceSepaCreated } from "../lib/billing.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const deDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
@@ -220,6 +221,7 @@ export default function Erstattungen({ data, updateData, profile = "erstattung",
       refunds: (dd.refunds || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", art: "erstattung", erledigtAm: gen, batchId } : r),
       batches: [batch, ...(dd.batches || [])],
     }), true);
+    announceSepaCreated(batchId, payments.length); // Abrechnung: nur die Anzahl der Zahlungen
     // Zusammenfassung (ohne IBAN) an den Hub – für den Buchhalter-Export/USt-Korrektur.
     if (isErstattung && onAppRefunds) {
       const summaries = eligible.map(({ r, refund }) => ({

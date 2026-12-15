@@ -77,6 +77,63 @@ export async function createCheckoutSession({ tenantId, plan, priceId, email, su
   });
 }
 
+// Checkout für das nutzungsbasierte Modell: Grundgebühr + Vorgänge (Zähler) + optionale
+// Zusatzmodule. `trialEnd` (Unix-Sekunden) verschiebt die erste Abbuchung – z. B. Testphase
+// oder befristete Befreiung bis zum Stichtag. Die SEPA-Lastschrift wird trotzdem sofort
+// hinterlegt (Mandat). Stripe verlangt trial_end mindestens 48 h in der Zukunft.
+export async function createUsageCheckoutSession({ tenantId, basePrice, vorgangPrice, addonItems = [], email, trialEnd, successUrl, cancelUrl }) {
+  const plan = "usage";
+  return stripeApi("/checkout/sessions", {
+    mode: "subscription",
+    payment_method_types: ["sepa_debit"],
+    payment_method_collection: "always",
+    line_items: [
+      { price: basePrice, quantity: 1 },
+      { price: vorgangPrice },                       // nutzungsbasiert: KEINE Menge angeben
+      ...addonItems.map((a) => ({ price: a.price, quantity: a.quantity || 1 })),
+    ],
+    client_reference_id: tenantId,
+    customer_email: email || undefined,
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+    metadata: { tenantId, plan },
+    subscription_data: {
+      metadata: { tenantId, plan },
+      default_tax_rates: TAX_RATE ? [TAX_RATE] : undefined,
+      trial_end: trialEnd || undefined,
+    },
+    allow_promotion_codes: true,
+    billing_address_collection: "required",
+    tax_id_collection: { enabled: true },
+    custom_fields: [
+      { key: "company", label: { type: "custom", custom: "Firmenname" }, type: "text", optional: false },
+    ],
+  });
+}
+
+// Einen Vorgang (oder mehrere: value) an den Stripe-Zähler melden. `identifier` macht die
+// Meldung eindeutig – Stripe verwirft Wiederholungen mit derselben Kennung (mind. 24 h).
+export async function reportMeterEvent({ eventName, customerId, value = 1, identifier, timestamp }) {
+  return stripeApi("/billing/meter_events", {
+    event_name: eventName,
+    identifier: identifier || undefined,
+    timestamp: timestamp || Math.floor(Date.now() / 1000),
+    payload: { stripe_customer_id: customerId, value: String(Math.max(1, Math.floor(value))) },
+  });
+}
+
+// Zusatzmodul an der Subscription setzen: quantity 0 = entfernen, sonst anlegen/ändern.
+export async function setSubscriptionItem({ subId, priceId, quantity }) {
+  const sub = await getSubscription(subId);
+  const existing = (sub.items?.data || []).find((it) => it.price?.id === priceId);
+  const q = Math.max(0, Math.floor(Number(quantity) || 0));
+  if (!existing && q === 0) return sub;
+  const item = existing
+    ? (q === 0 ? { id: existing.id, deleted: true } : { id: existing.id, quantity: q })
+    : { price: priceId, quantity: q, tax_rates: TAX_RATE ? [TAX_RATE] : undefined };
+  return stripeApi(`/subscriptions/${subId}`, { items: [item], proration_behavior: "create_prorations" });
+}
+
 // Customer-Stammdaten setzen (z. B. Firmenname als Rechnungsempfänger nach dem Checkout).
 export async function updateCustomer(customerId, fields) {
   return stripeApi(`/customers/${customerId}`, fields);

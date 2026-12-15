@@ -5,39 +5,47 @@ import { HUB_URL } from "../config.js";
 const api = (p) => HUB_URL.replace(/\/+$/, "") + p;
 const auth = (s) => ({ Authorization: `Bearer ${s.accessKey}` });
 
-// Anzeige-Infos der Tarife (müssen zu billing.mjs im Hub passen). Alle Preise NETTO (B2B).
-export const PRICE_NOTE = "Alle Preise netto, zzgl. USt.";
+// Anzeige-Infos des Preismodells (müssen zu server/billing.mjs passen). Alle Preise NETTO (B2B).
+export const PRICE_NOTE = "Alle Preise netto, zzgl. USt. Monatlich kündbar.";
+export const PRICING_INFO = {
+  base: "9,99 €",
+  tiers: [
+    { label: "1 – 100", price: "0,30 €" },
+    { label: "101 – 500", price: "0,20 €" },
+    { label: "501 – 2.000", price: "0,10 €" },
+    { label: "2.001 – 5.000", price: "0,06 €" },
+    { label: "ab 5.001", price: "0,04 €" },
+  ],
+  vorgang: "festgeschriebene Rechnung, Gutschrift oder Storno · Zahlung in einer SEPA-Datei · per Mail eingegangener Beleg",
+  frei: "Angebote, Entwürfe, Testrechnungen, Mahnungen, E-Mails, Zahlungsabgleich, Exporte",
+  ebics: "19,99 €",
+  bankfeed: "4,99 €",
+  included: [
+    "Alle Funktionen inklusive",
+    "Unbegrenzt viele Nutzer",
+    "Rechnungen & E-Rechnungen, Automatik, Mahnwesen",
+    "SEPA-Auszahlungen: Erstattungen, Löhne, Lieferanten",
+    "Belege revisionssicher + Steuerberater-Versand",
+  ],
+};
+// Alt-Tarife (nur noch zur Anzeige bestehender Abos).
 export const PLAN_INFO = [
-  { key: "basis", label: "Basis", price: "49,99 €", period: "/ Monat", features: [
-    "SEPA-Sammelüberweisungen (pain.001)",
-    "Erstattungen & Stornos",
-    "Shop-Anbindung (Shopify, WooCommerce, Shopware)",
-    "DATEV-/CSV-Export + Archiv",
-    "2 Mitarbeiter inklusive",
-  ] },
-  { key: "pro", label: "Pro", price: "99,99 €", period: "/ Monat", popular: true, features: [
-    "Alles aus Basis",
-    "Lohnläufe (DATEV-PDF-Import)",
-    "Rechnungen & E-Rechnungen",
-    "3 Mitarbeiter inklusive",
-  ] },
-  { key: "bank", label: "Bank", price: "169,99 €", period: "/ Monat", features: [
-    "Alles aus Pro",
-    "EBICS-Direktversand an die Bank",
-    "Freigabe über die App deiner Bank",
-    "5 Mitarbeiter inklusive",
-  ] },
+  { key: "usage", label: "Nutzungsbasiert" },
+  { key: "basis", label: "Basis (alt)" },
+  { key: "pro", label: "Pro (alt)" },
+  { key: "bank", label: "Bank (alt)" },
 ];
-
-// Inklusiv-Plätze gestaffelt nach Tarif (muss zu billing.mjs passen). Weitere in 3er-Paketen.
-export const SEAT_INFO = { baseByPlan: { basis: 2, pro: 3, bank: 5 }, baseFallback: 2, pack: 3, packPrice: "19,99 €" };
+export const SEAT_INFO = { baseByPlan: { basis: 2, pro: 3, bank: 5 }, baseFallback: 9999, pack: 3, packPrice: "19,99 €" };
 export function baseSeatsForPlan(plan) { return SEAT_INFO.baseByPlan[plan] ?? SEAT_INFO.baseFallback; }
 
-// Darf dieser Lizenzstatus EBICS nutzen? (nur Bank-Tarif zahlend oder Sonderstatus)
+export const euro = (cents) => (Number(cents || 0) / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+
+// Darf dieser Lizenzstatus EBICS nutzen? Zusatzmodul EBICS, Alt-Tarif „Bank" oder Sonderstatus.
 export function licenseAllowsEbics(license) {
   if (!license) return false;
   if (license.status === "exempt") return true;
-  return !!(license.active && license.plan === "bank");
+  if (!license.active) return false;
+  return license.plan === "bank" || !!license.addons?.ebics;
 }
 
 export async function getLicense(session) {
@@ -56,6 +64,7 @@ async function postBilling(session, sub, payload) {
     if (j.error === "price_missing") throw new Error("Für diesen Tarif ist in Stripe noch kein Preis hinterlegt.");
     if (j.error === "no_subscription") throw new Error("Es ist noch kein Abo vorhanden.");
     if (j.error === "seats_not_configured") throw new Error("Sitzplatz-Paket ist in Stripe noch nicht eingerichtet.");
+    if (j.error === "already_subscribed") throw new Error("Für dieses Konto ist bereits ein Abo hinterlegt – über »Abo verwalten« änderst du es.");
     throw new Error(j.detail || `Fehler (${r.status}).`);
   }
   return j;
@@ -73,7 +82,22 @@ export async function getOwnerCustomers(session) {
   return r.json();
 }
 
-export const startCheckout = (session, plan, email) => postBilling(session, "checkout", { plan, email });
+export const startCheckout = (session, plan, email, addons) => postBilling(session, "checkout", { plan, email, addons });
+export const setAddons = (session, addons) => postBilling(session, "addons", addons);
+
+// Anzahl Zahlungen eines SEPA-Laufs als Vorgänge melden (nur die Zahl – keine Namen/IBANs/Beträge).
+// Die Komponenten feuern dafür das Ereignis „iou:sepa-created", App.jsx meldet es an den Hub.
+export async function reportSepaUsage(session, batchId, count) {
+  if (!session?.tenantId || !batchId || !(count > 0)) return null;
+  const r = await fetch(api(`/api/tenants/${session.tenantId}/usage/sepa`), {
+    method: "POST", headers: { ...auth(session), "Content-Type": "application/json" },
+    body: JSON.stringify({ batchId: String(batchId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80), count }),
+  });
+  return r.ok ? r.json() : null;
+}
+export function announceSepaCreated(batchId, count) {
+  try { window.dispatchEvent(new CustomEvent("iou:sepa-created", { detail: { batchId, count } })); } catch { /* ohne Fenster (Tests) */ }
+}
 export const openPortal = (session) => postBilling(session, "portal", {});
 export const setSeatPacks = (session, packs) => postBilling(session, "seats", { packs });
 

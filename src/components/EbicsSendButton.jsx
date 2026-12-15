@@ -21,7 +21,7 @@ export default function EbicsSendButton({ data, xml, meta = {}, style, allowed =
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
-  // Nur sichtbar, wenn EBICS eingerichtet UND der Tarif es erlaubt (Bank/Sonderstatus).
+  // Nur sichtbar, wenn EBICS eingerichtet UND das Zusatzmodul EBICS gebucht ist (oder Sonderstatus).
   if (!allowed || !ebicsReadyToSend(cfg, keys)) return null;
 
   async function send() {

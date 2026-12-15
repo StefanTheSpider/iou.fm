@@ -7,6 +7,7 @@ import { extractInvoice } from "../lib/invoicePdf.js";
 import { fetchMailInvoices } from "../lib/mailInvoices.js";
 import EbicsSendButton from "./EbicsSendButton.jsx";
 import { toastError } from "../lib/toast.js";
+import { announceSepaCreated } from "../lib/billing.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const deDate = (iso) => (iso ? String(iso).split("-").reverse().join(".") : "—");
@@ -339,6 +340,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
         payments: payments.map((p) => ({ name: p.name, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, invoiceNumber: p.invoiceNumber, note: p.note })),
       }, ...(dd.batches || [])],
     }), true);
+    announceSepaCreated(batchId, payments.length); // Abrechnung: nur die Anzahl der Zahlungen
     setShowModal(false); setError(""); setBelegMsg("");
     setSaved(`✓ „${filename}" gespeichert (Ordner „Downloads"). ${payments.length} Rechnung${payments.length === 1 ? "" : "en"}, Summe ${formatEur(sumEligible)}. Liegt auch im Archiv.`);
     setLastSepa({ xml, filename, batchId });
@@ -412,7 +414,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
 
       {canPay && lastSepa && (
         <div className="card" style={{ marginTop: 0 }}>
-          <p className="note" style={{ marginTop: 0 }}>Letzte erstellte Datei: <strong>{lastSepa.filename}</strong>. Du kannst sie erneut herunterladen oder – im Bank-Tarif – direkt per EBICS senden. Nach EBICS-Versand gehen die Belege automatisch an Steuerberater.</p>
+          <p className="note" style={{ marginTop: 0 }}>Letzte erstellte Datei: <strong>{lastSepa.filename}</strong>. Du kannst sie erneut herunterladen oder – mit dem Zusatzmodul EBICS – direkt per EBICS senden. Nach EBICS-Versand gehen die Belege automatisch an Steuerberater.</p>
           <div className="toolbar" style={{ marginBottom: 0, marginTop: 0 }}>
             <button className="btn ghost" onClick={() => downloadXml(lastSepa.xml, lastSepa.filename)}>SEPA-Datei erneut herunterladen</button>
             <EbicsSendButton data={data} xml={lastSepa.xml} meta={{ kind: "rechnung", filename: lastSepa.filename }} allowed={ebicsAllowed} onSent={onEbicsSent} />

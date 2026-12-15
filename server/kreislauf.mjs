@@ -81,7 +81,20 @@ async function readCounters(h, id) {
 }
 
 // Nächsten Zählerstand atomar vergeben – auch für die Automatik (server/automatik.mjs).
-export async function zaehlerWeiter(h, id, serie, scope, { start = 1, ref = "" } = {}) {
+// Nicht abrechenbare Kreise: Angebote, Auftragsbestätigungen, Testrechnungen.
+const NICHT_ABRECHENBAR = new Set(["angebot", "auftrag", "test"]);
+
+export async function zaehlerWeiter(h, id, serie, scope, opts = {}) {
+  const r = await zaehlerWeiterIntern(h, id, serie, scope, opts);
+  // Festgeschriebene Rechnung/Gutschrift/Storno = ein abrechenbarer Vorgang. countVorgang wirft
+  // nie – ein Zählfehler kann die Nummernvergabe also nicht verhindern.
+  if (h.onVorgang && !NICHT_ABRECHENBAR.has(String(serie).toLowerCase()) && !/^test/i.test(serie)) {
+    try { await h.onVorgang(id, { kind: "rechnung", identifier: `nr:${serie}:${scope}:${r.value}` }); } catch { /* egal */ }
+  }
+  return r;
+}
+
+async function zaehlerWeiterIntern(h, id, serie, scope, { start = 1, ref = "" } = {}) {
   if (!validSerie(serie) || !validScope(scope)) throw new Error("Ungültiger Nummernkreis.");
   return h.withLock("counters:" + id, async () => {
     await fs.mkdir(path.dirname(counterFile(h, id)), { recursive: true });

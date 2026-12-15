@@ -13,11 +13,12 @@ iou.fm ist für Online-Händler, Ticketing/Events, Agenturen und Teams gedacht, 
 - Belege GoBD-konform revisionssicher archivieren und automatisch an Steuerberater/DATEV
 - IBAN-Prüfung mit BIC-Ableitung, Warnung vor Doppelzahlungen
 
-## Preise (netto/Monat, Stand 2026)
-- Basis: 49,99 € — SEPA-Sammelüberweisungen, Shop-Erstattungen, DATEV-/CSV-Export, 2 Mitarbeiter
-- Pro: 99,99 € — plus Lohnläufe (DATEV-PDF), Belegpostfach + Steuerberater-Weiterleitung, 3 Mitarbeiter
-- Bank: 169,99 € — plus EBICS-Direktversand, Vier-Augen-Freigabe, 5 Mitarbeiter
-- Weitere Mitarbeiter: 3er-Paket 19,99 €. 7 Tage kostenlos, keine Kreditkarte, monatlich kündbar.
+## Preise (netto, Stand Dezember 2026)
+- Grundgebühr: 9,99 €/Monat — alle Funktionen, unbegrenzt viele Nutzer
+- Plus pro Vorgang (gestaffelt): 0,30 € (1–100) · 0,20 € (101–500) · 0,10 € (501–2.000) · 0,06 € (2.001–5.000) · 0,04 € (ab 5.001)
+- Vorgang = festgeschriebene Rechnung/Gutschrift/Storno, Zahlung in einer SEPA-Datei, per Mail eingegangener Beleg
+- Zusatzmodule: EBICS-Direktversand 19,99 €/Monat, Bankkonto-Abruf 4,99 €/Monat je Konto
+- 7 Tage kostenlos, SEPA-Lastschrift, monatlich kündbar. Details: https://iou.fork-and-merge.com/pricing.md
 
 ## Wichtige Seiten
 - Startseite: https://iou.fork-and-merge.com/

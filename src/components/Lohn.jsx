@@ -5,6 +5,7 @@ import { parseAmount, formatEur } from "../lib/money.js";
 import { buildSepaXml, downloadXml } from "../lib/sepa.js";
 import EbicsSendButton from "./EbicsSendButton.jsx";
 import { toastError } from "../lib/toast.js";
+import { announceSepaCreated } from "../lib/billing.js";
 
 export default function Lohn({ data, updateData, canPay = true, ebicsAllowed = false }) {
   const [parsed, setParsed] = useState(null);
@@ -173,6 +174,7 @@ export default function Lohn({ data, updateData, canPay = true, ebicsAllowed = f
       filename, payments: payments.map((p) => ({ name: p.name, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose })), xml,
     };
     updateData((d) => ({ ...d, batches: [batch, ...(d.batches || [])] }), true);
+    announceSepaCreated(batch.id, payments.length); // Abrechnung: nur die Anzahl – Löhne bleiben lokal
     setLastSepa({ xml, filename });
     setError("");
   }

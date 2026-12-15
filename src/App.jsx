@@ -31,7 +31,7 @@ import { merken, aufrufer, geaenderteBereiche, protokollText } from "./lib/aende
 import { getFeed, getFulfillments, triggerSync, saveIntegration, getIntegration, shopifyOAuthStart, getAccountant, saveAccountant, sendAccountantNow, pushAppRefunds, sendInvoiceBelege, getInbox, saveInbox, getBelege, getBelegFiles, openBelegFile, fetchBelegFileBytes, uploadRechnungBelege, sendRechnungBelege, getRechnungBelegeFiles } from "./lib/feed.js";
 import { postfachAktiv, belegeVersenden, eingangAnDatev } from "./lib/postfach.js";
 import { invoke } from "@tauri-apps/api/core";
-import { getLicense, startCheckout, openPortal, setSeatPacks, claimOwner, licenseAllowsEbics, getOwnerCustomers } from "./lib/billing.js";
+import { getLicense, startCheckout, openPortal, setSeatPacks, claimOwner, licenseAllowsEbics, getOwnerCustomers, setAddons, reportSepaUsage } from "./lib/billing.js";
 
 import { openExternal } from "./lib/openExternal.js";
 // Bedienungsanleitung (auf der Landingpage gepflegt).
@@ -117,18 +117,29 @@ export default function App() {
   }, []);
   useEffect(() => { refreshLicense(); }, [session?.tenantId, refreshLicense]);
 
+  // Abrechnung: SEPA-Läufe melden nur die ANZAHL der Zahlungen an den Hub (keine Namen/IBANs/Beträge).
+  useEffect(() => {
+    const onSepa = (e) => {
+      const s = sessionRef.current;
+      if (!s?.tenantId || s.currentUser?.support) return;
+      reportSepaUsage(s, e.detail?.batchId, e.detail?.count).catch(() => {});
+    };
+    window.addEventListener("iou:sepa-created", onSepa);
+    return () => window.removeEventListener("iou:sepa-created", onSepa);
+  }, []);
+
   // Abo abschließen: Stripe-Bezahlseite öffnen und auf Freischaltung warten.
-  async function subscribe(plan) {
+  async function subscribe(plan = "usage", addons) {
     setBillingErr(""); setBillingBusy("checkout");
     try {
-      const { url } = await startCheckout(sessionRef.current, plan);
+      const { url } = await startCheckout(sessionRef.current, plan, undefined, addons);
       await openExternal(url);
       const started = Date.now();
       const poll = setInterval(async () => {
         try {
           const lic = await getLicense(sessionRef.current);
           if (lic) setLicense(lic);
-          if (lic?.active && lic.status === "active") { clearInterval(poll); setBillingBusy(""); setShowPaywall(false); }
+          if (lic?.active && (lic.status === "active" || lic.hasSubscription)) { clearInterval(poll); setBillingBusy(""); setShowPaywall(false); }
         } catch { /* weiter */ }
         if (Date.now() - started > 5 * 60 * 1000) { clearInterval(poll); setBillingBusy(""); }
       }, 4000);
@@ -526,7 +537,8 @@ export default function App() {
   // Abo/Lizenz-Aktionen für die Stammdaten-Oberfläche.
   const billing = useMemo(() => ({
     get: () => getLicense(sessionRef.current),
-    checkout: (plan) => startCheckout(sessionRef.current, plan),
+    checkout: (plan, addons) => startCheckout(sessionRef.current, plan, undefined, addons),
+    addons: (a) => setAddons(sessionRef.current, a),
     portal: () => openPortal(sessionRef.current),
     seats: (packs) => setSeatPacks(sessionRef.current, packs),
     claimOwner: (ownerId) => claimOwner(sessionRef.current, ownerId),
@@ -606,7 +618,7 @@ export default function App() {
     const n = 1 + (data.documents || []).filter((d) => d.nummer && serieForArt(d.art) === s.id && counterScope(s, d.datum) === scope).length;
     return Promise.resolve(formatNumber(s.muster, n, doc.datum));
   };
-  const ebicsAllowed = licenseAllowsEbics(license); // EBICS nur Bank-Tarif (zahlend) oder Sonderstatus
+  const ebicsAllowed = licenseAllowsEbics(license); // EBICS: Zusatzmodul EBICS, Alt-Tarif Bank oder Sonderstatus
 
   // Lizenz-Sperre: nur wenn Durchsetzung aktiv und kein gültiges Abo/Trial (nie im Support-/Demo-Modus).
   const billingBlocked = license && license.enforce && !license.active && !inSupport && !demoMode;
@@ -677,6 +689,15 @@ export default function App() {
         <div className="owner-banner" style={{ background: "linear-gradient(90deg, rgba(201,162,75,.18), rgba(201,162,75,.06))", borderColor: "rgba(201,162,75,.5)", color: "#e7c982" }}>
           Testphase – noch <strong>{license.trialDaysLeft} Tag{license.trialDaysLeft === 1 ? "" : "e"}</strong>.
           {!APPSTORE && <button className="btn small" style={{ marginLeft: 12 }} onClick={() => setShowPaywall(true)}>Jetzt abonnieren</button>}
+        </div>
+      )}
+      {license?.needsPaymentMethod && license?.exemptUntil && !inSupport && !APPSTORE && (
+        <div className="owner-banner" style={{ background: "linear-gradient(90deg, rgba(201,162,75,.18), rgba(201,162,75,.06))", borderColor: "rgba(201,162,75,.5)", color: "#e7c982" }}>
+          Ab <strong>{new Date(license.exemptUntil).toLocaleDateString("de-DE")}</strong> ist iou.fm für dieses Konto kostenpflichtig.
+          Bitte jetzt die <strong>SEPA-Lastschrift hinterlegen</strong> – abgebucht wird erst ab diesem Tag.
+          {isAdmin
+            ? <button className="btn small" style={{ marginLeft: 12 }} onClick={() => subscribe("usage")} disabled={!!billingBusy}>{billingBusy === "checkout" ? "Öffne…" : "Lastschrift hinterlegen"}</button>
+            : <span> Das kann nur ein Admin.</span>}
         </div>
       )}
       {license && license.status === "past_due" && !inSupport && (

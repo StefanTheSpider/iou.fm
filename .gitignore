@@ -76,3 +76,6 @@ Historie_*.csv
 Stornos_Erstattungen_*.csv
 Versand-Archiv_*.csv
 /12_10_26_Erstattung_SEPA_komplett.xml
+
+# ---- Marketing & Preisstrategie (intern, Repo ist öffentlich) ----
+marketing-intern/

@@ -2,7 +2,7 @@
 
 Alles, was du zum Loslegen brauchst – einfach erklärt, Schritt für Schritt.
 
-**Was ist iou.fm?** Dein Werkzeug, um Überweisungen einmal sauber vorzubereiten und dann gesammelt auszuzahlen – Gehälter, Kundenerstattungen und Lieferantenrechnungen. Die App erstellt daraus eine fertige **SEPA-Datei**, die du in deinem Online-Banking hochlädst (funktioniert mit jeder Bank). Im *Bank*-Tarif kannst du direkt aus der App an die Bank senden. Alle Daten liegen **verschlüsselt** auf deinem Gerät.
+**Was ist iou.fm?** Dein Werkzeug, um Überweisungen einmal sauber vorzubereiten und dann gesammelt auszuzahlen – Gehälter, Kundenerstattungen und Lieferantenrechnungen. Die App erstellt daraus eine fertige **SEPA-Datei**, die du in deinem Online-Banking hochlädst (funktioniert mit jeder Bank). Mit dem Zusatzmodul *EBICS* sendest du direkt aus der App an die Bank. Alle Daten liegen **verschlüsselt** auf deinem Gerät.
 
 > Tipp: Oben rechts in der App gibt es jederzeit den Button **Hilfe**, der diese Anleitung öffnet.
 
@@ -12,7 +12,7 @@ Alles, was du zum Loslegen brauchst – einfach erklärt, Schritt für Schritt.
 
 **Installieren**
 - Neueste Version auf der Download-Seite holen.
-- macOS: .dmg öffnen, iou.fm in „Programme" ziehen. Erststart: Rechtsklick → „Öffnen" → „Öffnen".
+- macOS: .dmg öffnen, iou.fm in „Programme" ziehen und starten. Beim ersten Start fragt der Mac einmal „Aus dem Internet geladen – öffnen?" → **Öffnen**. (iou.fm ist von Apple geprüft, kein Umweg nötig.)
 - Windows: Setup starten → „Weitere Informationen" → „Trotzdem ausführen".
 - Updates kommen automatisch.
 
@@ -79,7 +79,7 @@ Tipp: Über das **Suchfeld** (Bestellnummer oder Name) findest du einen Eintrag 
    - **Prüfen & freigeben:** Jede Rechnung hat das Feld **„Geprüft & freigegeben?"** (Standard **Nein**). Erst auf **Ja** fließt sie in die SEPA-Datei bzw. den EBICS-Versand; es wird automatisch festgehalten, **wer geprüft hat**. So wird nie etwas Ungeprüftes ausgezahlt.
    - **Wer darf prüfen/weiterleiten:** Admins immer; Mitarbeiter nur, wenn der Admin sie unter **Stammdaten → Benutzer** freischaltet. Mitarbeiter sehen außerdem **keine vom Admin geladenen Rechnungen** (auch nicht im Archiv) – nur per E-Mail eingegangene bzw. selbst geladene.
 2. Lieferanten-Gedächtnis füllt bekannte IBANs automatisch.
-3. Prüfen → als Admin SEPA-Datei erstellen. Im **Bank-Tarif** kannst du danach direkt **„Per EBICS an Bank senden"** – die Belege gehen dann automatisch an den Steuerberater.
+3. Prüfen → als Admin SEPA-Datei erstellen. Mit dem **Zusatzmodul EBICS** kannst du danach direkt **„Per EBICS an Bank senden"** – die Belege gehen dann automatisch an den Steuerberater.
 4. **Schon bezahlt?** Erscheint die Warnung, kannst du die Rechnung mit **„Nur an Steuerberater weiterleiten (nicht zahlen)"** trotzdem in die Buchhaltung geben, ohne sie erneut zu überweisen.
 5. **Später erneut senden:** Im **Archiv** (nur Admin) hat jeder Rechnungs-Lauf den Button **„An Steuerberater senden"** – auch Tage später und geräteübergreifend.
 
@@ -656,7 +656,7 @@ Der automatische Versand läuft **immer am Monatsende um 23:59** – unabhängig
 
 **Eigener Bereich „Versand-Archiv":** In der Seitenleiste unter „Shop" findest du **Versand-Archiv** (auf dem Handy unter „Mehr"). Dort stehen alle in Shopify **ausgeführten (versendeten)** Bestellungen – je mit **Kunde, Bestellnummer, Betrag, Zahlungsmethode, Veranstaltung, Veranstaltungsdatum und Ausführungsdatum** (wann die Bestellung versendet/ausgeführt wurde). Er füllt sich automatisch beim Abgleich. Du kannst nach **Zeitraum (Monat), Zahlungsmethode und Kategorie** filtern, nach **Ausführungsdatum, Veranstaltungsdatum oder Betrag** sortieren und im Suchfeld nach Bestellnummer, Kunde oder Veranstaltung suchen – unten siehst du jeweils **Anzahl und Summe** der gefilterten Bestellungen. Über **„Als CSV exportieren"** lädst du genau die gefilterte Liste (Umlaut-sicher) in „Downloads".
 
-## 9 · Direkt an die Bank senden (EBICS, Bank-Tarif)
+## 9 · Direkt an die Bank senden (EBICS, Zusatzmodul)
 
 EBICS ist der offizielle, sichere Draht zu deiner Bank. Einmal eingerichtet, gehen SEPA-Aufträge direkt aus iou.fm an die Bank. Die Einrichtung passiert **nur ein einziges Mal** und dauert etwa 20 Minuten plus Postweg. Oben im EBICS-Bereich zeigen dir eine Fortschrittsleiste und ein Kasten **„Dein nächster Schritt"** jederzeit, wo du stehst.
 
@@ -693,8 +693,26 @@ Gut zu wissen: Die Bank sperrt den Zugang, wenn du nicht **innerhalb von 60 Tage
 
 ## 11 · Mitarbeiter & Abo
 
-- **Mitarbeiter:** Stammdaten → „Benutzer & Zugänge". Inklusiv-Mitarbeiter je Tarif: **Basis 2 · Pro 3 · Bank 5**.
-- **Tarif:** 7 Tage kostenlos testen, danach Tarif wählen (Basis/Pro/Bank), Zahlung per SEPA-Lastschrift. Mehr Plätze als **3er-Pakete** dazubuchbar. Verwalten/kündigen über „Abo verwalten".
+**Mitarbeiter:** Stammdaten → „Benutzer & Zugänge". Du kannst **unbegrenzt viele** Mitarbeiter anlegen.
+
+**Was kostet iou.fm?** Nach 7 Tagen kostenlosem Test zahlst du eine **Grundgebühr von 9,99 €** im Monat und pro **Vorgang** ein paar Cent. Je mehr Vorgänge im Monat, desto günstiger wird jeder: die ersten 100 je 0,30 €, bis 500 je 0,20 €, bis 2.000 je 0,10 €, bis 5.000 je 0,06 €, darüber je 0,04 € (alles netto).
+- **Das zählt als Vorgang:** jede festgeschriebene Rechnung, Gutschrift oder Stornorechnung · jede Zahlung in einer SEPA-Datei (eine Datei mit 20 Erstattungen = 20 Vorgänge) · jeder Beleg, der per Mail an deine Belegadresse kommt.
+- **Kostenlos:** Angebote, Entwürfe, Testrechnungen, Mahnungen, E-Mails, Zahlungsabgleich und Exporte.
+- **Zusatzmodule:** EBICS-Direktversand an die Bank 19,99 € im Monat, automatischer Bankkonto-Abruf 4,99 € je Konto.
+
+**Ich möchte ein Abo abschließen → so geht's (nur Admin):**
+1. **Einstellungen → Stammdaten → Abo & Lizenz** öffnen.
+2. Bei Bedarf das Häkchen für **EBICS** setzen.
+3. **„Abo abschließen (SEPA-Lastschrift)"** klicken. Im Browser öffnet sich die sichere Bezahlseite von Stripe: Firmenname, Rechnungsadresse und IBAN eintragen, Lastschrift bestätigen.
+4. Zurück in der App schaltet sich alles von selbst frei. Läuft dein Test noch, wird erst nach dem Testende abgebucht.
+
+**Ich möchte sehen, was mich der Monat kostet →** unter **Abo & Lizenz** steht „Verbrauch diesen Monat": Anzahl der Vorgänge (getrennt nach Rechnungen, Zahlungen, Belegen) und der geschätzte Betrag.
+
+**Dein Konto ist bis zu einem Stichtag kostenfrei?** Dann zeigt die App oben einen gelben Hinweis „Ab … kostenpflichtig". Klicke **„Lastschrift hinterlegen"** und schließe die Bezahlseite ab. Die Lastschrift ist damit hinterlegt, abgebucht wird erst ab dem Stichtag. Danach steht unter Abo & Lizenz „✓ Lastschrift ist hinterlegt".
+
+**EBICS später dazubuchen oder abbestellen:** Abo & Lizenz → Häkchen bei „EBICS-Direktversand" setzen oder entfernen.
+
+**Rechnungen ansehen, IBAN ändern, kündigen:** Abo & Lizenz → **„Abo verwalten / Rechnungen / kündigen"**.
 
 ## 11b · Extras: Sonderwünsche für dein Unternehmen
 
@@ -717,8 +735,8 @@ Ist für dein Konto schon ein Extra eingerichtet, steht es oben unter „Ihre Ex
 
 ## 13 · Häufige Fragen
 
-- **Bestimmte Bank nötig?** Nein – jede SEPA-fähige Bank. Direktversand braucht EBICS (Bank-Tarif).
-- **App startet am Mac nicht?** Erststart per Rechtsklick → „Öffnen".
+- **Bestimmte Bank nötig?** Nein – jede SEPA-fähige Bank. Direktversand braucht das Zusatzmodul EBICS.
+- **App startet am Mac nicht?** Lade die neueste Version von der Download-Seite und ersetze die App in „Programme". Ab Version 0.2.99 ist iou.fm von Apple geprüft (notarisiert) und startet ohne Umweg.
 - **Updates?** Automatisch: Ist beim Anmelden eine neue Version da, installiert sie sich selbst (kurzer Lade-Hinweis), danach Neustart – einfach wieder per Touch ID anmelden. Schon eingeloggt? Dann erscheint oben der Button „Jetzt aktualisieren".
 - **„Änderungen speichern“, obwohl ich nichts geändert habe?** Was die App im Hintergrund erledigt (Testrechnungen der Automatik, Bankabruf, Rechnungen per E-Mail), speichert sie selbst. Der Knopf erscheint nur nach deinen eigenen Eingaben. Taucht er trotzdem auf: Profilmenü (Kreis oben rechts) → **Diagnose kopieren** und an den Support schicken. Darin steht nur, welcher Bereich sich geändert hat, keine Inhalte.
 - **Sieht der Steuerberater alles?** Nein, nur die gesendete CSV.

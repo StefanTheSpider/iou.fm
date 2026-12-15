@@ -27,7 +27,8 @@ import crypto from "node:crypto";
 import { fetchOrdersSince, fetchOpenDisputeOrders, fetchResolvedDisputeOrders, tallyDisputeOutcomes, collectFromOrders, normalizeOrder, fetchOrdersByNames, fetchFulfilledOrders, collectFulfillments } from "./shopify.mjs";
 import { buildAccountantCsv, buildFulfillmentsCsv, thisMonthKey, prevMonthKey, isLastDayOfMonth, sendViaResend, sendAttachmentsViaResend } from "./accountant.mjs";
 import { oauthConfigured, normalizeShop, buildAuthUrl, verifyState, verifyShopifyHmac, exchangeToken } from "./shopify-oauth.mjs";
-import { TRIAL_DAYS, PLANS, planExists, priceIdForPlan, planForPriceId, seatPriceId, licenseView, applyStripeEvent, billingEnforced } from "./billing.mjs";
+import { TRIAL_DAYS, PLANS, planExists, priceIdForPlan, planForPriceId, seatPriceId, licenseView, applyStripeEvent, billingEnforced, basePriceId, vorgangPriceId, ebicsPriceId, bankfeedPriceId, usageModelReady, exemptUntilMs, isExemptTenant } from "./billing.mjs";
+import { countVorgang, usageSummary } from "./usage.mjs";
 import { inboxAddress, newInboxToken, tokenFromAddress, sha256Hex, safeName } from "./inbound.mjs";
 import { parseEmail } from "./mime.mjs";
 import { handleKreislauf, zaehlerWeiter } from "./kreislauf.mjs";
@@ -38,7 +39,7 @@ import { handleFinapi } from "./finapi.mjs";
 import { handleExtras } from "./extras.mjs";
 import { emailToPdf } from "./emailpdf.mjs";
 const INBOUND_SECRET = process.env.INBOUND_SECRET || "";
-import { stripeConfigured, createCheckoutSession, createPortalSession, setSeatPacks, verifyWebhook, updateCustomer, listSubscriptionsForOwner } from "./stripe.mjs";
+import { stripeConfigured, createCheckoutSession, createPortalSession, setSeatPacks, verifyWebhook, updateCustomer, listSubscriptionsForOwner, createUsageCheckoutSession, reportMeterEvent, setSubscriptionItem } from "./stripe.mjs";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "https://ioufm-production.up.railway.app").replace(/\/+$/, "");
 
@@ -536,10 +537,20 @@ async function findTenantByShop(shop) {
   }
   return null;
 }
+// Abrechenbaren Vorgang zählen (+ an Stripe melden, falls zahlungspflichtiges Nutzungs-Abo).
+const usageH = () => ({ withLock, readJson, writeJson, DATA_DIR });
+function vorgangZaehlen(id, { kind, identifier, value = 1 }) {
+  return countVorgang(usageH(), id, { kind, identifier, value }, {
+    readTenant,
+    report: (ev) => reportMeterEvent(ev),
+  });
+}
+
 const automatikH = () => {
   const h = { validId, readTenant, tenantKeyOk, bearer, send, body, withLock, readJson, writeJson, DATA_DIR,
     enc: encToken, dec: decToken, shopifyZugang, findTenantByShop, publicUrl: PUBLIC_URL,
     mail: { apiKey: RESEND_API_KEY, fromHeader: tenantFromHeader, ensureSender: async (t) => { t.senderToken = newInboxToken(); await writeTenant(t); } } };
+  h.onVorgang = vorgangZaehlen;
   h.zaehlerWeiter = (id, serie, scope, o) => zaehlerWeiter(h, id, serie, scope, o).then((r) => r.value);
   return h;
 };
@@ -1153,6 +1164,8 @@ const server = http.createServer(async (req, res) => {
       t.belege = t.belege.slice(0, 1000);
       if (!t.senderToken) t.senderToken = newInboxToken(); // eindeutige Absenderadresse
       await writeTenant(t);
+      // Abrechenbarer Vorgang: eingegangener Beleg (gleiche Mail zweimal = einmal gezählt).
+      vorgangZaehlen(t.tenantId, { kind: "beleg", identifier: `mail:${sha}` }).catch(() => {});
 
       // Auto-Weiterleitung an DATEV/Steuerberater: PDF-Anhänge bevorzugt, sonst das gerenderte
       // Body-PDF (+ etwaige Bild-Anhänge). Nur als letzter Fallback die .eml.
@@ -1180,9 +1193,12 @@ const server = http.createServer(async (req, res) => {
       const t = await readTenant(id);
       if (!t) return send(res, 404, { error: "not_found" });
       if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
-      const view = licenseView(t);
+      let usage = null;
+      try { usage = await usageSummary(usageH(), id); } catch { /* ohne Zähler weiter */ }
+      const view = licenseView(t, usage);
       view.seatsUsed = await countTenantUsers(id);
       view.billingAvailable = stripeConfigured();
+      view.usageModel = usageModelReady();
       return send(res, 200, view);
     }
 
@@ -1226,7 +1242,10 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return send(res, 502, { error: "stripe_failed", detail: e.message }); }
     }
 
-    // POST /api/tenants/:id/billing/checkout { plan } – Stripe-Checkout-URL (Abo).
+    // POST /api/tenants/:id/billing/checkout { plan?, addons? } – Stripe-Checkout-URL (Abo).
+    // Neues Modell (plan "usage" bzw. ohne plan): Grundgebühr + Vorgänge (+ Zusatzmodule).
+    // Läuft noch eine Testphase oder eine befristete Befreiung (z. B. bis 1.1.2027), wird die
+    // SEPA-Lastschrift sofort hinterlegt, die erste Abbuchung aber erst zum Stichtag fällig.
     if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "billing" && parts[4] === "checkout" && req.method === "POST") {
       const id = parts[2];
       if (!validId(id)) return send(res, 404, { error: "not_found" });
@@ -1235,18 +1254,78 @@ const server = http.createServer(async (req, res) => {
       if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
       if (!stripeConfigured()) return send(res, 503, { error: "billing_not_configured" });
       const b = await body(req); if (b.__err) return send(res, 400, { error: b.__err });
-      const plan = String(b.plan || "");
+      const plan = String(b.plan || (usageModelReady() ? "usage" : ""));
+      const successUrl = `${PUBLIC_URL}/api/stripe/return?status=success`;
+      const cancelUrl = `${PUBLIC_URL}/api/stripe/return?status=cancel`;
+      if (plan === "usage") {
+        if (!usageModelReady()) return send(res, 503, { error: "price_missing", detail: "ENV STRIPE_PRICE_BASE / STRIPE_PRICE_VORGANG fehlt" });
+        if (t.stripeSubscriptionId && t.license?.status && !["canceled", "incomplete_expired"].includes(t.license.status))
+          return send(res, 409, { error: "already_subscribed" });
+        const addons = b.addons || {};
+        const addonItems = [];
+        if (addons.ebics && ebicsPriceId()) addonItems.push({ price: ebicsPriceId(), quantity: 1 });
+        const feeds = Math.max(0, Math.min(10, parseInt(addons.bankfeed, 10) || 0));
+        if (feeds && bankfeedPriceId()) addonItems.push({ price: bankfeedPriceId(), quantity: feeds });
+        // Erste Abbuchung frühestens nach Testphase bzw. befristeter Befreiung.
+        const candidates = [t.trialEndsAt ? Date.parse(t.trialEndsAt) : 0, exemptUntilMs(t) || 0];
+        const firstCharge = Math.max(...candidates);
+        const trialEnd = firstCharge > Date.now() + 49 * 3600 * 1000 ? Math.floor(firstCharge / 1000) : undefined;
+        try {
+          const sess = await createUsageCheckoutSession({
+            tenantId: id, basePrice: basePriceId(), vorgangPrice: vorgangPriceId(), addonItems,
+            email: b.email || undefined, trialEnd, successUrl, cancelUrl,
+          });
+          return send(res, 200, { url: sess.url, firstChargeAt: trialEnd ? new Date(trialEnd * 1000).toISOString() : null });
+        } catch (e) { return send(res, 502, { error: "stripe_failed", detail: e.message }); }
+      }
+      // Alt-Tarife (Basis/Pro/Bank) – nur noch, solange das neue Modell nicht eingerichtet ist.
       if (!planExists(plan)) return send(res, 400, { error: "bad_plan" });
       const priceId = priceIdForPlan(plan);
       if (!priceId) return send(res, 503, { error: "price_missing", detail: `ENV ${PLANS[plan].priceEnv} fehlt` });
       try {
-        const s = await createCheckoutSession({
-          tenantId: id, plan, priceId, email: b.email || undefined,
-          successUrl: `${PUBLIC_URL}/api/stripe/return?status=success`,
-          cancelUrl: `${PUBLIC_URL}/api/stripe/return?status=cancel`,
-        });
-        return send(res, 200, { url: s.url });
+        const sess = await createCheckoutSession({ tenantId: id, plan, priceId, email: b.email || undefined, successUrl, cancelUrl });
+        return send(res, 200, { url: sess.url });
       } catch (e) { return send(res, 502, { error: "stripe_failed", detail: e.message }); }
+    }
+
+    // POST /api/tenants/:id/billing/addons { ebics?: bool, bankfeed?: n } – Zusatzmodule am Abo.
+    if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "billing" && parts[4] === "addons" && req.method === "POST") {
+      const id = parts[2];
+      if (!validId(id)) return send(res, 404, { error: "not_found" });
+      const t = await readTenant(id);
+      if (!t) return send(res, 404, { error: "not_found" });
+      if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
+      if (!stripeConfigured()) return send(res, 503, { error: "billing_not_configured" });
+      if (!t.stripeSubscriptionId) return send(res, 409, { error: "no_subscription" });
+      const b = await body(req); if (b.__err) return send(res, 400, { error: b.__err });
+      try {
+        if (typeof b.ebics === "boolean") {
+          if (!ebicsPriceId()) return send(res, 503, { error: "price_missing", detail: "ENV STRIPE_PRICE_EBICS fehlt" });
+          await setSubscriptionItem({ subId: t.stripeSubscriptionId, priceId: ebicsPriceId(), quantity: b.ebics ? 1 : 0 });
+        }
+        if (b.bankfeed != null) {
+          if (!bankfeedPriceId()) return send(res, 503, { error: "price_missing", detail: "ENV STRIPE_PRICE_BANKFEED fehlt" });
+          const n = Math.max(0, Math.min(10, parseInt(b.bankfeed, 10) || 0));
+          await setSubscriptionItem({ subId: t.stripeSubscriptionId, priceId: bankfeedPriceId(), quantity: n });
+        }
+        return send(res, 200, { ok: true }); // Status kommt per Webhook (customer.subscription.updated)
+      } catch (e) { return send(res, 502, { error: "stripe_failed", detail: e.message }); }
+    }
+
+    // POST /api/tenants/:id/usage/sepa { batchId, count } – Anzahl Zahlungen eines SEPA-Laufs
+    // als Vorgänge zählen. Die App schickt NUR die Anzahl – keine Namen, IBANs oder Beträge.
+    if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "usage" && parts[4] === "sepa" && req.method === "POST") {
+      const id = parts[2];
+      if (!validId(id)) return send(res, 404, { error: "not_found" });
+      const t = await readTenant(id);
+      if (!t) return send(res, 404, { error: "not_found" });
+      if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
+      const b = await body(req); if (b.__err) return send(res, 400, { error: b.__err });
+      const batchId = String(b.batchId || "").slice(0, 80);
+      const count = parseInt(b.count, 10);
+      if (!/^[A-Za-z0-9_-]{6,80}$/.test(batchId) || !(count > 0 && count <= 10000)) return send(res, 400, { error: "bad_request" });
+      const r = await vorgangZaehlen(id, { kind: "zahlung", identifier: `sepa:${batchId}`, value: count });
+      return send(res, 200, { ok: true, ...r });
     }
 
     // POST /api/tenants/:id/billing/portal – Kundenportal (verwalten/kündigen).
@@ -1385,7 +1464,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleDatev(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send })) return;
     if (await handleFinapi(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send })) return;
     if (await handleExtras(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send, body, readJson, writeJson, DATA_DIR, TENANT_DIR, resend: { apiKey: RESEND_API_KEY, from: RESEND_FROM } })) return;
-    if (await handleKreislauf(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send, sendRaw, body, withLock, readJson, writeJson, DATA_DIR,
+    if (await handleKreislauf(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send, sendRaw, body, withLock, readJson, writeJson, DATA_DIR, onVorgang: vorgangZaehlen,
       mail: { apiKey: RESEND_API_KEY, fromHeader: tenantFromHeader, ensureSender: async (t) => { t.senderToken = newInboxToken(); await writeTenant(t); } } })) return;
 
     if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "doc") {

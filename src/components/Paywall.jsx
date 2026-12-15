@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { PLAN_INFO, SEAT_INFO, PRICE_NOTE } from "../lib/billing.js";
+import { PRICING_INFO, PRICE_NOTE } from "../lib/billing.js";
 import BRANDING from "../branding.js";
 import { APPSTORE } from "../config.js";
 
 // Voll-Screen-Sperre, wenn kein aktives Abo (und Durchsetzung aktiv ist).
-// Zeigt die drei Tarife; „Abonnieren" öffnet die Stripe-Bezahlseite (SEPA-Lastschrift).
+// Ein Preismodell: kleine Grundgebühr + Preis pro Vorgang (gestaffelt), Zusatzmodule optional.
+// „Abo abschließen" öffnet die Stripe-Bezahlseite (SEPA-Lastschrift).
 export default function Paywall({ license, onSubscribe, onManage, onLogout, onClose, busy = "", error = "", branding = BRANDING }) {
-  const [chosen, setChosen] = useState("pro");
+  const [ebics, setEbics] = useState(false);
   const expiredTrial = license?.status === "trialing" || license?.status === "none";
 
-  // App-Store-Version: keine Tarife, keine Kauf- oder Verwaltungs-Knöpfe.
+  // App-Store-Version: keine Preise, keine Kauf- oder Verwaltungs-Knöpfe.
   if (APPSTORE) return (
     <div className="lock-screen">
       <div style={{ maxWidth: 520, width: "100%", textAlign: "center" }}>
@@ -24,9 +25,10 @@ export default function Paywall({ license, onSubscribe, onManage, onLogout, onCl
     </div>
   );
 
+  const gold = "var(--gold, #C9A24B)";
   return (
     <div className="lock-screen" style={{ alignItems: "flex-start", overflowY: "auto", padding: "40px 20px" }}>
-      <div style={{ maxWidth: 920, width: "100%" }}>
+      <div style={{ maxWidth: 760, width: "100%" }}>
         <div className="logo" style={{ justifyContent: "center", marginBottom: 6 }}>
           {branding.logoUrl
             ? <img className="logo-img" src={branding.logoUrl} alt={branding.productName} style={{ height: 34 }} />
@@ -36,46 +38,46 @@ export default function Paywall({ license, onSubscribe, onManage, onLogout, onCl
           {expiredTrial ? "Dein Test ist abgelaufen" : "Abo erforderlich"}
         </h1>
         <p className="muted" style={{ textAlign: "center", marginTop: 0 }}>
-          Wähle einen Tarif, um iou.fm weiter zu nutzen. Zahlung per SEPA-Lastschrift, monatlich kündbar.
-          Inklusiv-Mitarbeiter je Tarif: Basis 2, Pro 3, Bank 5; weitere in {SEAT_INFO.pack}er-Paketen.
+          Du zahlst nur, was du nutzt: eine kleine Grundgebühr und pro Vorgang. Zahlung per SEPA-Lastschrift, monatlich kündbar.
         </p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14, marginTop: 22 }}>
-          {PLAN_INFO.map((p) => {
-            const active = chosen === p.key;
-            return (
-              <div key={p.key}
-                onClick={() => setChosen(p.key)}
-                className="card"
-                style={{
-                  cursor: "pointer", position: "relative",
-                  borderColor: active ? "var(--gold, #C9A24B)" : undefined,
-                  boxShadow: active ? "0 0 0 2px var(--gold, #C9A24B) inset" : undefined,
-                }}>
-                {p.popular && (
-                  <span style={{ position: "absolute", top: -10, right: 12, background: "var(--gold, #C9A24B)", color: "#1b1300", fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 10 }}>Beliebt</span>
-                )}
-                <h2 style={{ margin: "0 0 2px", fontSize: 17 }}>{p.label}</h2>
-                <div style={{ fontSize: 24, fontWeight: 700 }}>{p.price}<span className="muted" style={{ fontSize: 13, fontWeight: 400 }}> {p.period}</span></div>
-                <ul style={{ margin: "12px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
-                  {p.features.map((f, i) => (
-                    <li key={i} style={{ fontSize: 12.5, color: "var(--text, inherit)", display: "flex", gap: 7 }}>
-                      <span style={{ color: "var(--gold, #C9A24B)", fontWeight: 700 }}>✓</span><span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 22 }}>
+          <div className="card" style={{ borderColor: gold, boxShadow: `0 0 0 2px ${gold} inset` }}>
+            <h2 style={{ margin: "0 0 2px", fontSize: 17 }}>Grundgebühr</h2>
+            <div style={{ fontSize: 26, fontWeight: 700 }}>{PRICING_INFO.base}<span className="muted" style={{ fontSize: 13, fontWeight: 400 }}> / Monat</span></div>
+            <ul style={{ margin: "12px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
+              {PRICING_INFO.included.map((f, i) => (
+                <li key={i} style={{ fontSize: 12.5, display: "flex", gap: 7 }}>
+                  <span style={{ color: gold, fontWeight: 700 }}>✓</span><span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="card">
+            <h2 style={{ margin: "0 0 6px", fontSize: 17 }}>+ pro Vorgang</h2>
+            <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
+              <tbody>
+                {PRICING_INFO.tiers.map((t) => (
+                  <tr key={t.label}><td className="muted" style={{ padding: "3px 0" }}>{t.label} im Monat</td><td style={{ textAlign: "right", fontWeight: 600 }}>{t.price}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="note" style={{ margin: "8px 0 0", fontSize: 11.5 }}>Vorgang = {PRICING_INFO.vorgang}. Kostenlos: {PRICING_INFO.frei}.</p>
+          </div>
         </div>
+
+        <label style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 14, fontSize: 13 }}>
+          <input type="checkbox" checked={ebics} onChange={(e) => setEbics(e.target.checked)} />
+          Zusatzmodul <strong>EBICS-Direktversand an die Bank</strong> (+ {PRICING_INFO.ebics} / Monat)
+        </label>
 
         <p className="note" style={{ textAlign: "center", marginTop: 10 }}>{PRICE_NOTE}</p>
 
         {error && <p className="error-text" style={{ textAlign: "center", marginTop: 14 }}>{error}</p>}
 
         <div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-          <button className="btn" style={{ minWidth: 240 }} disabled={!!busy} onClick={() => onSubscribe(chosen)}>
-            {busy === "checkout" ? "Öffne Bezahlseite…" : `${PLAN_INFO.find((p) => p.key === chosen)?.label} abonnieren`}
+          <button className="btn" style={{ minWidth: 260 }} disabled={!!busy} onClick={() => onSubscribe("usage", { ebics })}>
+            {busy === "checkout" ? "Öffne Bezahlseite…" : "Abo abschließen (SEPA-Lastschrift)"}
           </button>
           {license?.hasCustomer && (
             <button className="btn ghost" disabled={!!busy} onClick={onManage}>

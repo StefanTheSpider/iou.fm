@@ -35,12 +35,14 @@ mehrfach passiert (Belege-Download, INI-Brief, Footer-Link). Deshalb immer:
 ## Owner vs. Tix & Travel (Sonderstatus)
 - **Owner-Account** = das per Railway-Variable `OWNER_ID` freigeschaltete Anbieter-Konto. Nur dieses
   hat Vendor-Rechte (Support-Login in Kundenkonten, Modus-Vorschau). NICHT an das „Gründer"-Flag koppeln.
-- **Tix & Travel** = wichtigster Kunde, zahlt nie (über `EXEMPT_TENANTS` befreit), aber **ohne** Vendor-Rechte.
+- **Tix & Travel** = wichtigster Kunde, bis 31.12.2026 befreit (`EXEMPT_TENANTS` mit Datum), **ab 1.1.2027 zahlungspflichtig**, **ohne** Vendor-Rechte.
 - Diese Trennung ist absolut: Owner-Funktionen erscheinen nur im Owner-Account, nie bei T&T.
 
-## Tarife (Stand jetzt, netto/B2B)
-Basis 49,99 € · Pro 99,99 € · Bank 169,99 € (EBICS nur im Bank-Tarif) · +3 Mitarbeiter 19,99 €.
-Inklusiv-Mitarbeiter gestaffelt: Basis 2 · Pro 3 · Bank 5; weitere als +3er-Pakete. 7 Tage Test. Stripe SEPA-Lastschrift. Durchsetzung über `BILLING_ENFORCE=1`.
+## Tarife (Stand Dez. 2026, netto/B2B) – nutzungsbasiert
+Grundgebühr 9,99 €/Monat (alle Funktionen, unbegrenzt Nutzer) + pro Vorgang gestaffelt 0,30/0,20/0,10/0,06/0,04 € (Stufen bis 100/500/2.000/5.000/∞).
+Vorgang = festgeschriebene Rechnung/Gutschrift/Storno (Zählung bei zentraler Nummernvergabe), Zahlung in SEPA-Datei (App meldet nur die Anzahl), per Mail eingegangener Beleg.
+Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 €/Konto. 7 Tage Test. Stripe SEPA-Lastschrift + Stripe-Zähler `iou_vorgang` (server/usage.mjs). Durchsetzung über `BILLING_ENFORCE=1`.
+Alt-Tarife Basis/Pro/Bank nur noch für Bestandsabos. Befristung: `PAID_FROM=tenantId@2027-01-01` beendet jede Befreiung (auch das Flag) ab Stichtag – so für Tix & Travel ab 1.1.2027; alternativ `EXEMPT_TENANTS=id@datum`.
 
 ## Architektur-Kurz
 - Tauri-App (`src/`), Sync-Hub auf Railway (`server/`, node:http, keine externen Deps), E2E-verschlüsselt.

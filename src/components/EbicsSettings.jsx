@@ -173,7 +173,7 @@ export default function EbicsSettings({ data, updateData, allowed = true }) {
 
       {!allowed && (
         <p className="note" style={{ background: "rgba(201,162,75,.12)", border: "1px solid rgba(201,162,75,.4)", borderRadius: 8, padding: "10px 12px", color: "var(--amber)" }}>
-          🔒 Die EBICS-Bankanbindung ist im Tarif <strong>Bank</strong> enthalten. Unter „Abo &amp; Lizenz" upgraden, um sie zu nutzen.
+          🔒 Die EBICS-Bankanbindung ist ein <strong>Zusatzmodul</strong> (19,99 € netto / Monat). Unter „Abo &amp; Lizenz" zubuchen, um sie zu nutzen.
         </p>
       )}
       <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4, opacity: allowed ? 1 : 0.5 }}>
