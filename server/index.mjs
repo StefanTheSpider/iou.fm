@@ -35,6 +35,7 @@ import { handleKreislauf, zaehlerWeiter } from "./kreislauf.mjs";
 import { handleAutomatik, handleShopifyWebhook, automatikTakt } from "./automatik.mjs";
 import { dateiGesperrt } from "../src/lib/kreislauf/documents.js";
 import { handleDatev } from "./datev.mjs";
+import { handleZahlregister } from "./zahlregister.mjs";
 import { handleFinapi } from "./finapi.mjs";
 import { handleExtras } from "./extras.mjs";
 import { emailToPdf } from "./emailpdf.mjs";
@@ -1461,6 +1462,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleAutomatik(req, res, parts, automatikH())) return;
 
     // Kreislauf-Fundament: verschlüsselte Blobs + zentrale Nummernkreise (server/kreislauf.mjs).
+    if (await handleZahlregister(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send, body, withLock, readJson, writeJson, DATA_DIR })) return;
     if (await handleDatev(req, res, parts, { validId, readTenant, tenantKeyOk, bearer, send })) return;
     if (await handleFinapi(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send })) return;
     if (await handleExtras(req, res, parts, { validId, readTenant, writeTenant, withLock, tenantKeyOk, bearer, send, body, readJson, writeJson, DATA_DIR, TENANT_DIR, resend: { apiKey: RESEND_API_KEY, from: RESEND_FROM } })) return;

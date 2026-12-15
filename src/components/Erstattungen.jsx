@@ -43,7 +43,7 @@ function emptyRow(defaults = {}) {
   };
 }
 
-export default function Erstattungen({ data, updateData, profile = "erstattung", canPay = true, feed = null, onAppRefunds = null, userName = "", ebicsAllowed = false }) {
+export default function Erstattungen({ data, updateData, profile = "erstattung", canPay = true, feed = null, onAppRefunds = null, userName = "", ebicsAllowed = false, onRegisterPaid = null }) {
   const isErstattung = profile !== "sammel";
   const cancelledSet = new Set((feed?.cancellations || []).map((c) => c.orderNumber));
   const cancelInfo = (num) => (feed?.cancellations || []).find((c) => c.orderNumber === String(num).replace(/^#/, ""));
@@ -187,9 +187,15 @@ export default function Erstattungen({ data, updateData, profile = "erstattung",
   function markDone(id, art) {
     patchRow(id, { status: "erledigt", art, erledigtAm: today() });
   }
-  function reopen(id) { patchRow(id, { status: "offen", erledigtAm: null, batchId: null }); }
+  // Nur manuell erledigte (erstattet/storniert ohne SEPA) dürfen wieder geöffnet werden. Was in einer
+  // SEPA-Datei steckt, bleibt archiviert – sonst könnte es ein zweites Mal ausgezahlt werden.
+  function reopen(id) {
+    const r = (data.refunds || []).find((x) => x.id === id);
+    if (r?.batchId) { fail("Diese Erstattung steckt in einer SEPA-Datei und bleibt im Archiv. Die Datei kannst du dort erneut herunterladen."); return; }
+    patchRow(id, { status: "offen", erledigtAm: null, batchId: null });
+  }
 
-  function createSepa(accountId, execDate) {
+  async function createSepa(accountId, execDate) {
     const account = accounts.find((a) => a.id === accountId);
     if (!account || !validateIban(account.iban).ok) { fail("Bitte gültiges Auftraggeberkonto wählen."); return; }
     if (!eligible.length) { fail("Keine offenen Überweisungen ausgewählt."); return; }
@@ -206,20 +212,35 @@ export default function Erstattungen({ data, updateData, profile = "erstattung",
     const gen = today();
     const [y, m, d] = execDate.split("-");
     const filename = `${d}_${m}_${y.slice(2)}_Erstattung_SEPA.xml`;
-    downloadXml(xml, filename);
-
     const batchId = crypto.randomUUID();
+
     const ids = new Set(eligible.map((c) => c.r.id));
     const batch = {
       id: batchId, kind: isErstattung ? "erstattung" : "sammel", createdAt: gen, execDate,
       accountLabel: account.label, count: payments.length, sumCents: sumEligible, filename, xml,
       payments: payments.map((p) => ({ name: p.name, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, note: p.note, refundMode: p.refundMode, feePct: p.feePct })),
     };
+    // ZUERST zentral als bezahlt buchen – sonst keine Datei (Schutz vor Doppelzahlung, alle Geräte wissen es sofort).
+    if (onRegisterPaid) {
+      try { await onRegisterPaid({ batchId, source: "sepa", items: eligible.map(({ r }) => ({ id: r.id })), batch }); }
+      catch (e) {
+        if (e?.conflicts?.length) {
+          const byId = new Map(e.conflicts.map((c) => [c.id, c]));
+          updateData((dd) => ({ ...dd, refunds: (dd.refunds || []).map((r) => byId.has(r.id) && r.status !== "erledigt" ? { ...r, status: "erledigt", art: "erstattung", erledigtAm: new Date(byId.get(r.id).at || Date.now()).toISOString().slice(0, 10), batchId: r.batchId || byId.get(r.id).paidIn, updatedAt: Date.now() } : r) }), true);
+          fail(`Keine SEPA-Datei erstellt: ${e.conflicts.length} Erstattung(en) stecken schon in einer SEPA-Datei${e.conflicts[0].by ? ` (von ${e.conflicts[0].by})` : ""} und liegen jetzt im Archiv – dort kannst du die Datei erneut herunterladen.`);
+        } else {
+          fail(`Keine SEPA-Datei erstellt: ${e?.message || "Server nicht erreichbar."} Bitte Internet prüfen und erneut versuchen.`);
+        }
+        return;
+      }
+    }
+    downloadXml(xml, filename);
+
     // Aktion: sofort speichern – „erledigt"-Status & Datei-Archiv dürfen nicht verloren gehen.
     updateData((dd) => ({
       ...dd,
-      refunds: (dd.refunds || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", art: "erstattung", erledigtAm: gen, batchId } : r),
-      batches: [batch, ...(dd.batches || [])],
+      refunds: (dd.refunds || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", art: "erstattung", erledigtAm: gen, batchId, updatedAt: Date.now() } : r),
+      batches: [batch, ...(dd.batches || []).filter((b) => b.id !== batchId)],
     }), true);
     announceSepaCreated(batchId, payments.length); // Abrechnung: nur die Anzahl der Zahlungen
     // Zusammenfassung (ohne IBAN) an den Hub – für den Buchhalter-Export/USt-Korrektur.
@@ -388,7 +409,9 @@ export default function Erstattungen({ data, updateData, profile = "erstattung",
                   </div>
                 )}
                 {r.status === "erledigt"
-                  ? <button className="btn ghost small" onClick={() => reopen(r.id)} title="wieder öffnen">↺</button>
+                  ? (r.batchId
+                    ? <span className="note" title="Steckt in einer erstellten SEPA-Datei – erneuter Download nur im Archiv. Kann nicht wieder geöffnet werden (Schutz vor Doppelzahlung).">im Archiv</span>
+                    : <button className="btn ghost small" onClick={() => reopen(r.id)} title="wieder öffnen">↺</button>)
                   : <button className="btn danger small" onClick={() => setConfirmDel(r.id)} title="Eintrag entfernen">✕</button>}
               </div>
 

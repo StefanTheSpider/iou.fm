@@ -61,12 +61,13 @@ export function bereiche(ctx = {}) {
     },
     {
       id: "ablage", titel: "Ablage", items: [
-        { id: "archiv", label: "Archiv", icon: "archive", text: "Alle ausgeführten Zahlungen" },
+        { id: "archiv", label: "Archiv", icon: "archive", text: "Erstattungen und Sammelüberweisungen" },
+        ctx.rechnungZahlungOn && ctx.isAdmin && { id: "rechnungsarchiv", label: "Rechnungsarchiv", icon: "archive", text: "Bezahlte Eingangsrechnungen (SEPA-Dateien)" },
         ctx.isAdmin && { id: "steuerexport", label: "Export für Steuerberater", icon: "save", text: "Alles als CSV für die Kanzlei" },
       ],
     },
   ];
-  const kurz = { ar: "Rechnungen", zahlungen: "Zahlungen", artikel: "Artikel", rechnungen: "Eingang", rechnung: "Prüfung",
+  const kurz = { ar: "Rechnungen", zahlungen: "Zahlungen", artikel: "Artikel", rechnungen: "Eingang", rechnung: "Prüfung", rechnungsarchiv: "Rg.-Archiv",
     erstattung: ctx.payoutLabel === "Sammelüberweisung" ? "Sammel" : "Erstattung", anfragen: "Rückbuchung", versand: "Versand", steuerexport: "Export" };
   return gruppen
     .map((g) => ({ ...g, items: g.items.filter(Boolean).map((it) => ({ ...it, kurz: kurz[it.id] || it.label, gruppe: g.id })) }))

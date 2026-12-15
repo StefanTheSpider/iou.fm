@@ -46,10 +46,11 @@ function highlight(text, q) {
 // Historie aller erzeugten SEPA-Dateien (Löhne, Erstattungen, Sammelüberweisung)
 // mit Filtern + Export für die Buchhaltung (DATEV / CSV). Mitarbeiter sehen nur,
 // was wann überwiesen wurde; Export & erneuter Download sind Admin-Aktionen.
-export default function Archiv({ data, canPay = false, onSendRechnungBelege = null }) {
-  // Löhne tauchen NIE im Archiv auf – für niemanden (auch nicht für Admins).
-  // Rechnungen sieht nur der Admin (canPay), nicht normale Mitarbeiter.
-  const batches = (data.batches || []).filter((b) => b.kind !== "lohn" && (canPay || b.kind !== "rechnung"));
+export default function Archiv({ data, canPay = false, onSendRechnungBelege = null, nur = null }) {
+  // Zwei Archive: das allgemeine (Erstattungen/Sammelüberweisungen) und das eigene Rechnungsarchiv
+  // (nur = "rechnung", nur Admins). Löhne tauchen NIE in einem Archiv auf.
+  const nurRechnung = nur === "rechnung";
+  const batches = (data.batches || []).filter((b) => b.kind !== "lohn" && (nurRechnung ? b.kind === "rechnung" && canPay : b.kind !== "rechnung"));
   const [fType, setFType] = useState("alle");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -66,7 +67,7 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
   async function resendBelege(b) {
     if (!onSendRechnungBelege) return;
     setSendBusy(b.id); setDl("");
-    try { const res = await onSendRechnungBelege(b.id); setDl(`✓ ${res?.sent || ""} Beleg(e) aus „${b.filename}" an den Steuerberater gesendet.`); }
+    try { const res = await onSendRechnungBelege(b.id); setDl(`✓ ${res?.sent || ""} Beleg(e) aus „${b.filename}" an DATEV/Steuerberater gesendet.`); }
     catch (e) { setDl("⚠️ " + (e.message || "Versand fehlgeschlagen.")); }
     finally { setSendBusy(""); setTimeout(() => setDl(""), 6000); }
   }
@@ -90,19 +91,22 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
 
   return (
     <div>
-      <h1>Archiv / Historie</h1>
-      <p className="sub">Alle erzeugten Überweisungen – wann, an wen, wie viel. Filterbar und für die Buchhaltung exportierbar (DATEV / CSV).</p>
+      <h1>{nurRechnung ? "Rechnungsarchiv" : "Archiv / Historie"}</h1>
+      <p className="sub">{nurRechnung
+        ? "Jede SEPA-Datei aus den Eingangsrechnungen landet hier – mit allen Rechnungen darin. Die Datei kannst du hier erneut herunterladen und die Belege erneut an DATEV/Steuerberater senden."
+        : "Alle erzeugten Überweisungen – wann, an wen, wie viel. Filterbar und für die Buchhaltung exportierbar (DATEV / CSV)."}</p>
 
       <div className="card">
         <div className="toolbar" style={{ marginTop: 0 }}>
-          <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>Typ
-            <select value={fType} onChange={(e) => setFType(e.target.value)}>
-              <option value="alle">alle</option>
-              <option value="erstattung">Erstattungen</option>
-              <option value="sammel">Sammelüberweisung</option>
-              {canPay && <option value="rechnung">Rechnungen</option>}
-            </select>
-          </label>
+          {!nurRechnung && (
+            <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>Typ
+              <select value={fType} onChange={(e) => setFType(e.target.value)}>
+                <option value="alle">alle</option>
+                <option value="erstattung">Erstattungen</option>
+                <option value="sammel">Sammelüberweisung</option>
+              </select>
+            </label>
+          )}
           <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>von
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>bis
@@ -155,7 +159,7 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
                   <td className="muted" style={{ whiteSpace: "normal", wordBreak: "break-word", minWidth: 140 }}>{highlight(b.filename, ql)}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {canPay && b.xml && <button className="btn ghost small" onClick={(e) => { e.stopPropagation(); reDownload(b); }}>erneut laden</button>}
-                    {canPay && b.kind === "rechnung" && onSendRechnungBelege && <button className="btn ghost small" style={{ marginLeft: 6 }} disabled={sendBusy === b.id} onClick={(e) => { e.stopPropagation(); resendBelege(b); }}>{sendBusy === b.id ? "Sende…" : "An Steuerberater senden"}</button>}
+                    {canPay && b.kind === "rechnung" && onSendRechnungBelege && <button className="btn ghost small" style={{ marginLeft: 6 }} disabled={sendBusy === b.id} onClick={(e) => { e.stopPropagation(); resendBelege(b); }}>{sendBusy === b.id ? "Sende…" : "An DATEV/Steuerberater senden"}</button>}
                   </td>
                 </tr>
                 {isOpen && (b.payments || []).map((p, i) => {

@@ -27,6 +27,7 @@ import * as Sync from "./lib/sync.js";
 import { checkForUpdate } from "./lib/update.js";
 import { fetchMailInvoices } from "./lib/mailInvoices.js";
 import { toast, toastError } from "./lib/toast.js";
+import { fetchRegister, registerHits, applyHits, registerPaid, fetchMissingBatches } from "./lib/zahlregister.js";
 import { merken, aufrufer, geaenderteBereiche, protokollText } from "./lib/aenderungsProtokoll.js";
 import { getFeed, getFulfillments, triggerSync, saveIntegration, getIntegration, shopifyOAuthStart, getAccountant, saveAccountant, sendAccountantNow, pushAppRefunds, sendInvoiceBelege, getInbox, saveInbox, getBelege, getBelegFiles, openBelegFile, fetchBelegFileBytes, uploadRechnungBelege, sendRechnungBelege, getRechnungBelegeFiles } from "./lib/feed.js";
 import { postfachAktiv, belegeVersenden, eingangAnDatev } from "./lib/postfach.js";
@@ -366,6 +367,40 @@ export default function App() {
         setSaveErr(`Speichern auf diesem Gerät fehlgeschlagen (${e?.name || e?.message || "Fehler"}). Die Änderungen werden trotzdem an die Cloud übertragen – bitte iou.fm aktualisieren.`);
       });
   }, [flashSaved, pushQuiet]);
+
+  // Zahlungs-Register: Was irgendein Gerät bezahlt (SEPA-Datei erstellt) hat, wandert hier auf
+  // JEDEM Gerät ins Archiv – unabhängig davon, ob das große Sync-Dokument angekommen ist.
+  // Läuft beim Anmelden, alle 30 s und bei Fenster-Fokus.
+  const registerBusy = useRef(false);
+  const syncRegister = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s?.tenantId || s.currentUser?.support || registerBusy.current) return;
+    registerBusy.current = true;
+    try {
+      const { entries, batches } = await fetchRegister(s);
+      const hits = await registerHits(s, sessionRef.current.data, entries);
+      const neueLaeufe = await fetchMissingBatches(s, sessionRef.current.data, batches);
+      const vorher = sessionRef.current.data;
+      if (applyHits(vorher, hits) === vorher && !neueLaeufe.length) return;
+      // Sofort speichern + hochladen. Ungespeicherte Eingaben bleiben erhalten (sie werden mitgespeichert).
+      updateData((d) => {
+        const da = new Set((d.batches || []).map((b) => b.id));
+        const plus = neueLaeufe.filter((b) => !da.has(b.id));
+        const mit = plus.length ? { ...d, batches: [...plus, ...(d.batches || [])] } : d;
+        return applyHits(mit, hits);
+      }, true);
+      if (hits.size) toast(`✓ ${hits.size} Position${hits.size === 1 ? "" : "en"} mit erstellter SEPA-Datei ins Archiv verschoben.`);
+    } catch { /* offline → nächster Versuch */ }
+    finally { registerBusy.current = false; }
+  }, [updateData]);
+  useEffect(() => {
+    if (!session?.tenantId) return;
+    syncRegister();
+    const iv = setInterval(syncRegister, 30000);
+    window.addEventListener("focus", syncRegister);
+    return () => { clearInterval(iv); window.removeEventListener("focus", syncRegister); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.tenantId, syncRegister]);
 
   // Einmaliges Aufräumen: Kopien früherer Layout-Importe („… (Import)“) entfernen, sobald Daten da sind.
   // Läuft nur ohne ungespeicherte Änderungen und speichert sofort, damit alle Geräte den bereinigten Stand bekommen.
@@ -758,9 +793,9 @@ export default function App() {
             {aktTab === "mehr" && <MehrSeite ctx={navCtx} onGo={geheZu} />}
             {aktTab === "einstellungen" && <EinstellungenSeite ctx={navCtx} onGo={geheZu} />}
             {aktTab === "lohn" && isAdmin && <Lohn data={data} updateData={effUpdateData} canPay={isAdmin} ebicsAllowed={ebicsAllowed} />}
-            {aktTab === "erstattung" && <Erstattungen data={data} updateData={effUpdateData} profile={payoutMode} canPay={isAdmin} feed={feed} onAppRefunds={demoMode ? null : bookAppRefunds} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} />}
+            {aktTab === "erstattung" && <Erstattungen data={data} updateData={effUpdateData} profile={payoutMode} canPay={isAdmin} feed={feed} onAppRefunds={demoMode ? null : bookAppRefunds} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onRegisterPaid={demoMode ? null : (p) => registerPaid(sessionRef.current, p)} />}
             {aktTab === "rechnung" && rechnungOn && <Rechnungspruefung data={data} updateData={effUpdateData} />}
-            {aktTab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : sendBelegeRouted} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} />}
+            {aktTab === "rechnungen" && rechnungZahlungOn && <Rechnungen data={data} updateData={effUpdateData} canPay={isAdmin} userName={session.currentUser.username} ebicsAllowed={ebicsAllowed} onSendBelege={demoMode ? null : sendBelegeRouted} onUploadBelege={demoMode ? null : (batchId, files) => uploadRechnungBelege(sessionRef.current, batchId, files)} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} onRegisterPaid={demoMode ? null : (p) => registerPaid(sessionRef.current, p)} />}
             {kreislaufOn && !demoMode && <AutomatikHintergrund session={session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} />}
             {KREISLAUF_SEITEN[aktTab] && kreislaufOn && <Kreislauf key={aktTab} sub={KREISLAUF_SEITEN[aktTab]} gehe={(k) => geheZu(tabFuerKreislauf(k))}
               auftrag={aktTab === "ar" ? auftrag : null} onAuftragErledigt={() => setAuftrag(null)}
@@ -769,6 +804,7 @@ export default function App() {
             {aktTab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
             {aktTab === "steuerexport" && isAdmin && <SteuerberaterExport data={data} session={demoMode ? null : session} feed={feed} blobs={kreislaufBlobs} inbox={demoMode ? null : inbox} isAdmin={isAdmin} firmenname={session.company || ""} />}
             {aktTab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
+            {aktTab === "rechnungsarchiv" && isAdmin && <Archiv nur="rechnung" data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
             {aktTab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
             {aktTab === "bestellungen" && <Bestellungen session={demoMode ? null : session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} kreislaufOn={kreislaufOn} onOeffnen={entwurfOeffnen} extras={(license?.extras || []).filter((e) => e.an).map((e) => e.id)} />}
             {aktTab === "extras" && isAdmin && <Extras session={demoMode ? null : session} license={demoMode ? null : license} refreshLicense={refreshLicense} isOwner={isOwner && !demoMode} firma={data.company || {}} userName={session.currentUser.username} />}

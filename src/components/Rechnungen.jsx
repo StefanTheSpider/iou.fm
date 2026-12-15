@@ -8,6 +8,8 @@ import { fetchMailInvoices } from "../lib/mailInvoices.js";
 import EbicsSendButton from "./EbicsSendButton.jsx";
 import { toastError } from "../lib/toast.js";
 import { announceSepaCreated } from "../lib/billing.js";
+import { BereitsBezahltError, konfliktText, rechnungsCents } from "../lib/zahlregister.js";
+import { istSepaUeberweisung, parseSepaUeberweisung, ordneZu } from "../lib/sepaAbgleich.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const deDate = (iso) => (iso ? String(iso).split("-").reverse().join(".") : "—");
@@ -40,7 +42,7 @@ function bufToB64(buf) {
 
 // Rechnungs-Modul: PDFs einlesen -> Zahlungsdaten prüfen -> eine SEPA-Datei.
 // Standard ohne KI: E-Rechnung/Heuristik + Lieferanten-Gedächtnis + Review.
-export default function Rechnungen({ data, updateData, canPay = true, userName = "", ebicsAllowed = false, onSendBelege = null, onUploadBelege = null, onSendRechnungBelege = null, mailbox = null }) {
+export default function Rechnungen({ data, updateData, canPay = true, userName = "", ebicsAllowed = false, onSendBelege = null, onUploadBelege = null, onSendRechnungBelege = null, mailbox = null, onRegisterPaid = null }) {
   const accounts = data.accounts || [];
   const rows = data.invoices || [];
   const creditors = data.creditors || {};          // IBAN -> { name, bic }
@@ -58,6 +60,8 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
   const [lastSepa, setLastSepa] = useState(null);   // { xml, filename, batchId } – für EBICS-Versand
   const [showModal, setShowModal] = useState(false);
   const [confirmPaid, setConfirmPaid] = useState(false);
+  const [sepaBusy, setSepaBusy] = useState(false);   // zentrale Buchung läuft
+  const [abgleich, setAbgleich] = useState(null);    // eingelesene SEPA-Datei → Vorschlag
   const [confirmDel, setConfirmDel] = useState(null);
   const [warn, setWarn] = useState(null);           // Doppelzahlungs-Warnung
   const [fStatus, setFStatus] = useState("offen");
@@ -103,6 +107,44 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     return { ibanValid: true, ibanReason: "", bic };
   }
 
+  // SEPA-Datei einlesen → passende offene Rechnungen vorschlagen (Bestätigung im Dialog).
+  async function sepaDateiAbgleichen(filename, xml) {
+    if (!canPay) { fail("Nur Admins können eine SEPA-Datei abgleichen."); return; }
+    let datei;
+    try { datei = parseSepaUeberweisung(xml); } catch (e) { fail(e.message); return; }
+    const offen = computed.filter(({ r }) => r.status === "offen" && canSee(r))
+      .map(({ r, cents }) => ({ r, centsVoll: rechnungsCents(r), centsZahlbar: cents }));
+    const { treffer, ohneTreffer } = ordneZu(datei.payments, offen);
+    setAbgleich({ filename, xml, datei, treffer, ohneTreffer });
+  }
+  async function abgleichBestaetigen() {
+    const a = abgleich; if (!a || sepaBusy) return;
+    const rowsList = a.treffer.map((t) => t.r);
+    if (!rowsList.length) { setAbgleich(null); return; }
+    const batchId = crypto.randomUUID();
+    const sum = a.treffer.reduce((n, t) => n + t.payment.amountCents, 0);
+    const batch = {
+      id: batchId, kind: "rechnung", createdAt: today(), execDate: a.datei.execDate || today(), createdBy: userName, importiert: true,
+      accountLabel: "aus eingereichter SEPA-Datei", count: a.treffer.length, sumCents: sum, filename: a.filename, xml: a.xml,
+      payments: a.treffer.map(({ payment: p, r }) => ({ name: p.name || r.creditorName, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, invoiceNumber: r.invoiceNumber, note: r.note })),
+    };
+    setSepaBusy(true);
+    const gebucht = await zentralBuchen(batchId, rowsList, "import", batch);
+    setSepaBusy(false);
+    setAbgleich(null);
+    if (!gebucht) return;
+    const ids = new Set(rowsList.map((r) => r.id));
+    const now = Date.now();
+    updateData((dd) => ({
+      ...dd,
+      invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", selected: false, erledigtAm: a.datei.execDate || today(), batchId, bezahltVon: userName, updatedAt: now } : r),
+      batches: [batch, ...(dd.batches || []).filter((b) => b.id !== batchId)],
+    }), true);
+    setError("");
+    setSaved(`✓ ${rowsList.length} Rechnung${rowsList.length === 1 ? "" : "en"} aus „${a.filename}" als bezahlt archiviert – auf allen Geräten. Keine neue SEPA-Datei erstellt.`);
+    belegeNachLauf(batchId, rowsList);
+  }
+
   async function addFiles(fileList) {
     setError(""); setBusy(true);
     const ownNames = accounts.flatMap((a) => [a.name, a.label]).filter(Boolean);
@@ -114,6 +156,12 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       for (const file of Array.from(fileList || [])) {
         // Unterstützt: PDF (inkl. ZUGFeRD) und reine XRechnung-XML. Alles andere: zählen & melden.
         if (!/\.(pdf|xml)$/i.test(file.name)) { ignored++; continue; }
+        // Bereits bei der Bank eingereichte SEPA-Überweisungsdatei? → keine Rechnung, sondern Abgleich:
+        // die darin bezahlten Rechnungen ins Archiv (gegen Doppelzahlung).
+        if (/\.xml$/i.test(file.name)) {
+          let txt = ""; try { txt = await file.text(); } catch { /* weiter als Rechnung */ }
+          if (istSepaUeberweisung(txt)) { await sepaDateiAbgleichen(file.name, txt); continue; }
+        }
         let ex;
         const onOcrProgress = (p) => setScan(`🔎 „${file.name}": Texterkennung läuft … ${Math.round((p || 0) * 100)}%`);
         try { ex = await extractInvoice(file, { ownNames, ownIbans, onOcrProgress }); }
@@ -290,28 +338,81 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     }
   }
 
-  // Geprüfte Rechnungs-PDFs an Steuerberater mailen – rein OPTIONAL, als Bonus nach der Zahlung.
-  // Wer selbst an DATEV/Steuerberater sendet, lässt „Auto-Versand" aus: dann passiert hier
-  // GAR NICHTS und es erscheint keine Meldung (kein Nörgeln um einen Empfänger).
-  async function sendBelege(eligibleRows) {
-    if (!onSendBelege) return;
-    if (!opts.autoSendBelege) return;              // Auto-Versand aus → still, keine Meldung
-    const files = eligibleRows.map((r) => pdfStore.current.get(r.id)).filter(Boolean);
-    if (!files.length) return;                     // nichts frisch Geladenes → still
-    setBelegMsg("Sende Belege …");
+  // Belege (PDF/XML) zu Rechnungen holen: aus dieser Sitzung ODER – bei per E-Mail eingegangenen
+  // Rechnungen – aus dem Beleg-Archiv am Hub (auch nach Neustart / auf einem anderen Gerät).
+  async function belegeZu(rowsList) {
+    const out = [];
+    for (const r of rowsList) {
+      const mem = pdfStore.current.get(r.id);
+      if (mem) { out.push({ row: r, file: mem }); continue; }
+      if (!mailbox || !r.belegId) continue;
+      try {
+        const files = await mailbox.files(r.belegId);
+        const want = String(r.fileName || "").toLowerCase();
+        const f = files.find((x) => want && String(x.name).toLowerCase().endsWith(want))
+          || files.find((x) => /\.(pdf|xml)$/i.test(x.name) && !/_beleg\.pdf$/i.test(x.name))
+          || files.find((x) => /_beleg\.pdf$/i.test(x.name));
+        if (!f) continue;
+        const ab = await mailbox.fileBytes(r.belegId, f.name);
+        out.push({ row: r, file: { filename: r.fileName || String(f.name).replace(/^[0-9a-f-]{36}_/i, ""), content: bufToB64(ab) } });
+      } catch { /* einzelner Beleg nicht ladbar → Rest trotzdem */ }
+    }
+    return out;
+  }
+
+  // Nach dem Lauf: Belege dauerhaft zum Lauf ablegen (Archiv) und – Standard – an Steuerberater/DATEV.
+  // Bereits per E-Mail-Eingang an DATEV weitergeleitete Belege werden nicht doppelt geschickt.
+  async function belegeNachLauf(batchId, rowsList) {
+    let found = [];
+    try { found = await belegeZu(rowsList); } catch { found = []; }
+    if (!found.length) { if (rowsList.length) setBelegMsg("Hinweis: Zu diesen Rechnungen liegen keine PDFs vor – bitte bei Bedarf manuell an den Steuerberater geben."); return; }
+    if (onUploadBelege) {
+      try { await onUploadBelege(batchId, found.map((x) => x.file)); }
+      catch { setBelegMsg("Hinweis: Belege konnten nicht dauerhaft im Archiv abgelegt werden."); }
+    }
+    if (!onSendBelege || opts.autoSendBelege === false) return; // bewusst ausgeschaltet → still
+    const schonDa = new Set(data.datevSentIds || []);
+    const zuSenden = found.filter((x) => !(x.row.belegId && schonDa.has(x.row.belegId)));
+    if (!zuSenden.length) { setBelegMsg("✓ Alle Belege dieses Laufs liegen DATEV/Steuerberater bereits vor."); return; }
+    setBelegMsg(`Sende ${zuSenden.length} Beleg(e) an DATEV/Steuerberater …`);
     try {
-      const res = await onSendBelege({ files });
-      setBelegMsg(`✓ ${res.sent || files.length} Beleg(e) an Steuerberater gesendet.`);
+      const res = await onSendBelege({ files: zuSenden.map((x) => x.file), subject: `Bezahlte Rechnungen (${zuSenden.length})` });
+      const ids = zuSenden.map((x) => x.row.belegId).filter(Boolean);
+      if (ids.length) updateData((d) => ({ ...d, datevSentIds: Array.from(new Set([...(d.datevSentIds || []), ...ids])).slice(-5000) }), true);
+      const toTxt = (res?.to || []).filter(Boolean).join(", ");
+      setBelegMsg(`✓ ${res?.sent || zuSenden.length} Beleg(e) an DATEV/Steuerberater gesendet${toTxt ? ` → ${toTxt}` : ""}.`);
     } catch (e) {
       const m = e.message || "";
-      // Auto-Versand ist ein Bonus: fehlt der Empfänger, NICHT nörgeln (viele senden selbst an DATEV).
-      if (/Empfänger|recipient|no_recipient/i.test(m)) { setBelegMsg(""); return; }
-      const msg = "Beleg-Versand fehlgeschlagen: " + m;
+      if (/Empfänger|recipient|no_recipient/i.test(m)) { setBelegMsg("Belege im Rechnungsarchiv abgelegt. Für den automatischen Versand an DATEV/Steuerberater bitte unter Stammdaten → Belege & Buchhaltung die Empfänger eintragen."); return; }
+      const msg = "Beleg-Versand fehlgeschlagen: " + m + " – im Rechnungsarchiv über „An DATEV/Steuerberater senden“ erneut versuchen.";
       setBelegMsg(msg); toastError(msg);
     }
   }
 
-  function createSepa(accountId, execDate) {
+  // Zentral als bezahlt buchen. Gibt true zurück, wenn gebucht; sonst Meldung + false.
+  // Bereits woanders bezahlte Rechnungen werden dabei direkt ins Archiv verschoben.
+  async function zentralBuchen(batchId, rowsList, source, batch = null) {
+    if (!onRegisterPaid) return true; // Demo-Modus
+    try {
+      await onRegisterPaid({ batchId, source, batch, items: rowsList.map((r) => ({ id: r.id, iban: cleanIban(r.iban), amountCents: rechnungsCents(r), invoiceNumber: r.invoiceNumber })) });
+      return true;
+    } catch (e) {
+      if (e instanceof BereitsBezahltError) {
+        const byId = new Map(e.conflicts.map((c) => [c.id, c]));
+        updateData((d) => ({ ...d, invoices: (d.invoices || []).map((r) => {
+          const c = byId.get(r.id);
+          return c && r.status !== "erledigt" ? { ...r, status: "erledigt", selected: false, erledigtAm: new Date(c.at || Date.now()).toISOString().slice(0, 10), batchId: r.batchId || c.paidIn, bezahltVon: c.by || "", updatedAt: Date.now() } : r;
+        }) }), true);
+        fail(konfliktText(e.conflicts, rowsList));
+        return false;
+      }
+      fail(`Keine SEPA-Datei erstellt: ${e.message} Ohne Verbindung kann iou.fm nicht sicherstellen, dass die Rechnungen nicht schon von jemand anderem bezahlt werden. Bitte Internet prüfen und erneut versuchen.`);
+      return false;
+    }
+  }
+
+  async function createSepa(accountId, execDate) {
+    if (sepaBusy) return;
     const account = accounts.find((a) => a.id === accountId);
     if (!account || !validateIban(account.iban).ok) { fail("Bitte gültiges Auftraggeberkonto wählen."); return; }
     if (!eligible.length) { fail("Keine zahlbaren Rechnungen ausgewählt."); return; }
@@ -321,53 +422,69 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       purpose: purposeWithInvoiceNo(r.purpose, r.invoiceNumber), endToEndId: r.invoiceNumber || "NOTPROVIDED",
       invoiceNumber: r.invoiceNumber, dueDate: r.dueDate, note: r.note,
     }));
-    const xml = buildSepaXml({ debtor: { name: account.name, iban: account.iban, bic: account.bic }, executionDate: execDate, payments, category: null });
+    let xml;
+    try { xml = buildSepaXml({ debtor: { name: account.name, iban: account.iban, bic: account.bic }, executionDate: execDate, payments, category: null }); }
+    catch (e) { fail(e.message || "SEPA-Datei konnte nicht erstellt werden."); return; }
     const [y, m, d] = execDate.split("-");
     const filename = `${d}_${m}_${y.slice(2)}_Rechnungen_SEPA.xml`;
-    downloadXml(xml, filename);
-
     const batchId = crypto.randomUUID();
-    const ids = new Set(eligible.map((c) => c.r.id));
-    const newCreditors = { ...creditors };
-    for (const { r } of eligible) if (r.iban && validateIban(r.iban).ok) newCreditors[cleanIban(r.iban)] = { name: r.creditorName, bic: r.bic };
+    const sum = sumEligible;
 
+    const batch = {
+      id: batchId, kind: "rechnung", createdAt: today(), execDate, createdBy: userName,
+      accountLabel: account.label, count: payments.length, sumCents: sum, filename, xml,
+      payments: payments.map((p) => ({ name: p.name, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, invoiceNumber: p.invoiceNumber, note: p.note })),
+    };
+
+    // 1) ZUERST zentral archivieren (inkl. verschlüsseltem Lauf). Klappt das nicht → KEINE Datei.
+    //    Ist eine Rechnung schon in einer anderen SEPA-Datei → keine zweite Datei.
+    setSepaBusy(true);
+    const gebucht = await zentralBuchen(batchId, eligibleRows, "sepa", batch);
+    setSepaBusy(false);
+    if (!gebucht) { setShowModal(false); return; }
+
+    // 2) Erst jetzt die Datei ausgeben und lokal archivieren.
+    downloadXml(xml, filename);
+    const ids = new Set(eligibleRows.map((r) => r.id));
+    const newCreditors = { ...creditors };
+    for (const r of eligibleRows) if (r.iban && validateIban(r.iban).ok) newCreditors[cleanIban(r.iban)] = { name: r.creditorName, bic: r.bic };
+    const now = Date.now();
     updateData((dd) => ({
       ...dd,
-      invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", erledigtAm: today(), batchId } : r),
+      invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", selected: false, erledigtAm: today(), batchId, bezahltVon: userName, updatedAt: now } : r),
       creditors: newCreditors,
-      batches: [{
-        id: batchId, kind: "rechnung", createdAt: today(), execDate,
-        accountLabel: account.label, count: payments.length, sumCents: sumEligible, filename, xml,
-        payments: payments.map((p) => ({ name: p.name, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, invoiceNumber: p.invoiceNumber, note: p.note })),
-      }, ...(dd.batches || [])],
+      batches: [batch, ...(dd.batches || []).filter((b) => b.id !== batchId)],
     }), true);
     announceSepaCreated(batchId, payments.length); // Abrechnung: nur die Anzahl der Zahlungen
     setShowModal(false); setError(""); setBelegMsg("");
-    setSaved(`✓ „${filename}" gespeichert (Ordner „Downloads"). ${payments.length} Rechnung${payments.length === 1 ? "" : "en"}, Summe ${formatEur(sumEligible)}. Liegt auch im Archiv.`);
+    setSaved(`✓ „${filename}" gespeichert (Ordner „Downloads"). ${payments.length} Rechnung${payments.length === 1 ? "" : "en"}, Summe ${formatEur(sum)} – auf allen Geräten als bezahlt archiviert.`);
     setLastSepa({ xml, filename, batchId });
 
-    // PDFs dieses Laufs dauerhaft im Hub ablegen (für späteres Re-Senden / EBICS-Forward).
-    const belegeFiles = eligibleRows.map((r) => pdfStore.current.get(r.id)).filter(Boolean);
-    if (onUploadBelege && belegeFiles.length) {
-      onUploadBelege(batchId, belegeFiles).catch(() => setBelegMsg("Hinweis: Belege konnten nicht dauerhaft im Archiv abgelegt werden – ein späterer erneuter Versand aus dem Archiv ist evtl. nicht möglich."));
-    }
-
-    sendBelege(eligibleRows); // optional: Belege automatisch an Steuerberater
+    // 3) Belege zum Lauf ablegen und an DATEV/Steuerberater.
+    belegeNachLauf(batchId, eligibleRows);
   }
 
   // Bereits anderweitig bezahlt (z. B. SEPA-Datei schon bei der Bank eingereicht, aber der Status kam nicht an):
   // ausgewählte Rechnungen ins Archiv („erledigt") schieben – OHNE neue SEPA-Datei, also ohne Doppelzahlung.
-  function markPaidWithoutFile() {
+  async function markPaidWithoutFile() {
+    if (sepaBusy) return;
     if (!eligible.length) { fail("Keine Rechnungen ausgewählt."); return; }
-    const ids = new Set(eligible.map((c) => c.r.id));
-    const n = ids.size;
+    const rowsList = eligible.map((c) => c.r);
+    const batchId = crypto.randomUUID();
+    setSepaBusy(true);
+    const gebucht = await zentralBuchen(batchId, rowsList, "manuell");
+    setSepaBusy(false);
+    setConfirmPaid(false);
+    if (!gebucht) return;
+    const ids = new Set(rowsList.map((r) => r.id));
     const now = Date.now();
     updateData((dd) => ({
       ...dd,
-      invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", erledigtAm: today(), manuellBezahlt: true, selected: false, updatedAt: now } : r),
+      invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", erledigtAm: today(), manuellBezahlt: true, selected: false, batchId, bezahltVon: userName, updatedAt: now } : r),
     }), true);
-    setConfirmPaid(false); setError("");
-    setSaved(`✓ ${n} Rechnung${n === 1 ? "" : "en"} als bezahlt markiert und ins Archiv verschoben (keine SEPA-Datei erstellt).`);
+    setError("");
+    setSaved(`✓ ${ids.size} Rechnung${ids.size === 1 ? "" : "en"} als bezahlt markiert und auf allen Geräten ins Archiv verschoben (keine SEPA-Datei erstellt).`);
+    belegeNachLauf(batchId, rowsList);
   }
 
   // Nach erfolgreichem EBICS-Versand: Belege dieses Laufs automatisch an Steuerberater.
@@ -426,7 +543,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
         {canPay && (confirmPaid
           ? <>
               <span className="note" style={{ alignSelf: "center" }}>{eligible.length} Rechnung{eligible.length === 1 ? "" : "en"} wirklich schon bezahlt? Es wird keine SEPA-Datei erstellt.</span>
-              <button className="btn" onClick={markPaidWithoutFile}>Ja, als bezahlt markieren</button>
+              <button className="btn" disabled={sepaBusy} onClick={markPaidWithoutFile}>{sepaBusy ? "Buche …" : "Ja, als bezahlt markieren"}</button>
               <button className="btn ghost" onClick={() => setConfirmPaid(false)}>Abbrechen</button>
             </>
           : <button className="btn ghost" disabled={!eligible.length} onClick={() => setConfirmPaid(true)} title="Für Rechnungen, die bereits überwiesen wurden – verschiebt sie ins Archiv, ohne neue SEPA-Datei">Als bezahlt markieren</button>)}
@@ -437,9 +554,8 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
 
       {canPay && lastSepa && (
         <div className="card" style={{ marginTop: 0 }}>
-          <p className="note" style={{ marginTop: 0 }}>Letzte erstellte Datei: <strong>{lastSepa.filename}</strong>. Du kannst sie erneut herunterladen oder – mit dem Zusatzmodul EBICS – direkt per EBICS senden. Nach EBICS-Versand gehen die Belege automatisch an Steuerberater.</p>
+          <p className="note" style={{ marginTop: 0 }}>Erstellt und archiviert: <strong>{lastSepa.filename}</strong>. Erneut herunterladen kannst du sie im <strong>Rechnungsarchiv</strong>. Mit dem Zusatzmodul EBICS kannst du sie hier direkt an die Bank senden.</p>
           <div className="toolbar" style={{ marginBottom: 0, marginTop: 0 }}>
-            <button className="btn ghost" onClick={() => downloadXml(lastSepa.xml, lastSepa.filename)}>SEPA-Datei erneut herunterladen</button>
             <EbicsSendButton data={data} xml={lastSepa.xml} meta={{ kind: "rechnung", filename: lastSepa.filename }} allowed={ebicsAllowed} onSent={onEbicsSent} />
           </div>
         </div>
@@ -530,14 +646,15 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       })}
       {visible.length === 0 && <div className="card muted" style={{ textAlign: "center", padding: 28 }}>Noch keine Rechnungen – lade oben PDFs.</div>}
 
-      {showModal && <SepaModal accounts={accounts} count={eligible.length} sumCents={sumEligible} defaultDate={defaultExecDate()} onClose={() => setShowModal(false)} onCreate={createSepa} />}
+      {showModal && <SepaModal accounts={accounts} count={eligible.length} sumCents={sumEligible} defaultDate={defaultExecDate()} onClose={() => setShowModal(false)} onCreate={createSepa} busy={sepaBusy} />}
+      {abgleich && <AbgleichModal a={abgleich} busy={sepaBusy} onCancel={() => setAbgleich(null)} onConfirm={abgleichBestaetigen} />}
       {confirmDel && <ConfirmModal name={(rows.find((x) => x.id === confirmDel)?.creditorName) || "diese Rechnung"} onCancel={() => setConfirmDel(null)} onConfirm={() => removeRow(confirmDel)} />}
       {warn && <DuplicateModal row={warn.row} reason={warn.reason} onClose={() => setWarn(null)} onRemove={() => { removeRow(warn.row.id); setWarn(null); }} onForwardOnly={onSendBelege ? () => forwardOnlyToDatev(warn.row) : null} />}
     </div>
   );
 }
 
-function SepaModal({ accounts, count, sumCents, defaultDate, onClose, onCreate }) {
+function SepaModal({ accounts, count, sumCents, defaultDate, onClose, onCreate, busy = false }) {
   const [acc, setAcc] = useState(accounts[0]?.id || "");
   const [date, setDate] = useState(defaultDate);
   return (
@@ -554,7 +671,7 @@ function SepaModal({ accounts, count, sumCents, defaultDate, onClose, onCreate }
         <div className="toolbar" style={{ marginBottom: 0 }}>
           <button className="btn ghost" onClick={onClose}>Abbrechen</button>
           <div className="spacer" />
-          <button className="btn" disabled={!acc} onClick={() => onCreate(acc, date)}>Datei erstellen</button>
+          <button className="btn" disabled={!acc || busy} onClick={() => onCreate(acc, date)}>{busy ? "Buche zentral …" : "Datei erstellen"}</button>
         </div>
       </div>
     </div>
@@ -595,6 +712,37 @@ function DuplicateModal({ row, reason = "paid", onClose, onRemove, onForwardOnly
           <div className="spacer" />
           {onForwardOnly && <button className="btn" onClick={onForwardOnly}>Nur an Steuerberater weiterleiten (nicht zahlen)</button>}
           <button className="btn ghost" onClick={onClose}>In Liste behalten</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AbgleichModal({ a, busy, onCancel, onConfirm }) {
+  const n = a.treffer.length;
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 70, padding: 20 }} onClick={onCancel}>
+      <div className="card" style={{ width: 640, maxWidth: "94vw", maxHeight: "86vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ marginTop: 0 }}>SEPA-Datei abgleichen</h2>
+        <p className="note">„{a.filename}" enthält {a.datei.payments.length} Zahlung{a.datei.payments.length === 1 ? "" : "en"}{a.datei.execDate ? <> (Ausführung {a.datei.execDate.split("-").reverse().join(".")})</> : null}.</p>
+        {n ? (
+          <>
+            <p><strong>{n} offene Rechnung{n === 1 ? "" : "en"}</strong> {n === 1 ? "wurde" : "wurden"} mit dieser Datei bezahlt und {n === 1 ? "wird" : "werden"} ins Archiv verschoben:</p>
+            <table className="table" style={{ width: "100%", fontSize: 13 }}>
+              <thead><tr><th style={{ textAlign: "left" }}>Lieferant</th><th style={{ textAlign: "left" }}>Rechnungs-Nr.</th><th style={{ textAlign: "right" }}>Betrag</th></tr></thead>
+              <tbody>{a.treffer.map(({ r, payment }) => (
+                <tr key={r.id}><td>{r.creditorName || payment.name}</td><td>{r.invoiceNumber || "—"}</td><td style={{ textAlign: "right" }}>{formatEur(payment.amountCents)}</td></tr>
+              ))}</tbody>
+            </table>
+          </>
+        ) : <p>Keine offene Rechnung passt zu den Zahlungen in dieser Datei (vermutlich schon archiviert).</p>}
+        {a.ohneTreffer.length > 0 && (
+          <p className="note" style={{ marginTop: 10 }}>{a.ohneTreffer.length} Zahlung{a.ohneTreffer.length === 1 ? "" : "en"} ohne eindeutige offene Rechnung (bereits archiviert, nicht in iou.fm oder nicht eindeutig): {a.ohneTreffer.slice(0, 6).map((p) => `${p.name || p.iban} ${formatEur(p.amountCents)}`).join(" · ")}{a.ohneTreffer.length > 6 ? " …" : ""}</p>
+        )}
+        <div className="toolbar" style={{ marginBottom: 0 }}>
+          <button className="btn ghost" onClick={onCancel}>Abbrechen</button>
+          <div className="spacer" />
+          {n > 0 && <button className="btn" disabled={busy} onClick={onConfirm}>{busy ? "Buche …" : `${n} als bezahlt archivieren`}</button>}
         </div>
       </div>
     </div>

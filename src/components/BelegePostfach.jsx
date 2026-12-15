@@ -245,7 +245,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           </label>
           {rechnungOn && updateData && (
             <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-              <input type="checkbox" checked={!!iopts.autoSendBelege} onChange={(e) => setAutoSendInvoices(e.target.checked)} />
+              <input type="checkbox" checked={iopts.autoSendBelege !== false} onChange={(e) => setAutoSendInvoices(e.target.checked)} />
               <span><strong>Bezahlte Rechnungen</strong> – nach jedem Rechnungs-SEPA-Lauf gehen die Rechnungs-PDFs an dieselben Empfänger. <span className="muted">(wird sofort gespeichert)</span></span>
             </label>
           )}
