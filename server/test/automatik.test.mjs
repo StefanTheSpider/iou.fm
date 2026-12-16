@@ -208,12 +208,12 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   ok(eb?.doc?.test && eb.doc.titel === "Testrechnung", "Testbetrieb: Beleg heißt „Testrechnung“");
 }
 
-// --- Billbee-Regeln im Testbetrieb: Sprache und Layout landen auf der Testrechnung --------
+// --- Standardregeln im Testbetrieb: Sprache und Layout landen auf der Testrechnung --------
 {
-  const { billbeeRegelnAnlegen } = await import("../../src/lib/kreislauf/billbeeRegeln.js");
+  const { standardRegelnAnlegen } = await import("../../src/lib/kreislauf/standardRegeln.js");
   const layouts = [{ id: "L-reise", name: "Reise – Vorkasse (§25 UStG)", art: "rechnung" }, { id: "L-tickets", name: "Tickets – Vorkasse (7 Tage)", art: "rechnung" }];
   const vorlagen = [{ id: "v-re", name: "Rechnung per E-Mail", betreff: "Rechnung", text: "x", anhang: "beleg" }];
-  const bb = billbeeRegelnAnlegen({ vorlagen, layouts, neueId: (() => { let i = 0; return () => `id-${++i}-xxxxxxxx`; })() });
+  const bb = standardRegelnAnlegen({ vorlagen, layouts, neueId: (() => { let i = 0; return () => `id-${++i}-xxxxxxxx`; })() });
   const stC = { v: 1, aktiv: true, paket: { firma, vorlagen: [...vorlagen, ...bb.vorlagen], layouts, kunden: [], mailKonto: konto, numberSeries: [], testbetrieb: true, regeln: bb.regeln },
     protokoll: [], erledigt: {}, warteschlange: [], belege: {}, eingang: [], neueKunden: [], gesehen: {}, markierungen: {}, zeitplanLetzter: {} };
   const mC = []; let zC = 0;
@@ -222,10 +222,10 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   const bc = { ...b0, id: "9001", nummer: "9001", zahlarten: ["Vorkasse"], positionen: b0.positionen.map((p) => ({ ...p, titel: "Reise Hamburg" })), lieferadresse: { ...(b0.lieferadresse || b0.rechnungsadresse), land: "NL" } };
   for (const ev of neueEreignisse(stC, bc)) await verarbeite(stC, ev, bc, dC);
   const doc = stC.eingang.find((x) => x.art === "beleg")?.doc;
-  ok(stC.belege[bc.id]?.test && !stC.belege[bc.id]?.rechnung, "Billbee-Regeln im Testbetrieb: Testrechnung, keine echte Rechnung");
-  ok(doc?.layoutId === "L-reise", "Billbee „Layout Vorkasse Reise“ landet auf der Rechnung: " + doc?.layoutId);
-  ok(doc?.sprache === "en", "Billbee „Kundensprache Englisch“ (Lieferland NL) macht die Rechnung englisch");
-  ok(mC.length === 0, "Billbee-Regeln im Testbetrieb: keine E-Mail");
+  ok(stC.belege[bc.id]?.test && !stC.belege[bc.id]?.rechnung, "Standardregeln im Testbetrieb: Testrechnung, keine echte Rechnung");
+  ok(doc?.layoutId === "L-reise", "Standardregel „Layout Vorkasse Reise“ landet auf der Rechnung: " + doc?.layoutId);
+  ok(doc?.sprache === "en", "Standardregel „Kundensprache Englisch“ (Lieferland NL) macht die Rechnung englisch");
+  ok(mC.length === 0, "Standardregeln im Testbetrieb: keine E-Mail");
   ok(!(stC.markierungen[bc.id] || []).includes("Tickets"), "kein Tag „Tickets“ ohne Ticket-Artikel");
   // Ohne Testbetrieb: Mail ohne Rechnung kennt trotzdem die Bestellnummer
   stC.paket.testbetrieb = false;

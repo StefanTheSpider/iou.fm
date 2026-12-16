@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shopware Erstattungen per SEPA-Sammelüberweisung auszahlen – iou.fm</title>
+<meta name="description" content="iou.fm verbindet sich mit Shopware: Erstattungen per Bestellnummer laden, als eine SEPA-Datei auszahlen, Stornos im Blick behalten. Nur Lese-Rechte nötig." />
+<link rel="canonical" href="https://iou.fork-and-merge.com/shopware.html" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="theme-color" content="#FBFAF7" />
+<meta property="og:site_name" content="iou.fm" />
+<meta property="og:locale" content="de_DE" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://iou.fork-and-merge.com/shopware.html" />
+<meta property="og:title" content="Shopware Erstattungen per SEPA-Sammelüberweisung auszahlen – iou.fm" />
+<meta property="og:description" content="iou.fm verbindet sich mit Shopware: Erstattungen per Bestellnummer laden, als eine SEPA-Datei auszahlen, Stornos im Blick behalten. Nur Lese-Rechte nötig." />
+<meta property="og:image" content="https://iou.fork-and-merge.com/og.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" type="image/png" href="favicon.png" />
+<link rel="preload" href="media/hanken.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="assets/site.css" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "iou.fm", "applicationCategory": "BusinessApplication", "operatingSystem": "macOS, Windows", "url": "https://iou.fork-and-merge.com/", "inLanguage": "de", "offers": {"@type": "Offer", "price": "9.99", "priceCurrency": "EUR", "description": "ab 9,99 € netto im Monat"}, "author": {"@type": "Organization", "name": "Fork & Merge UG (haftungsbeschränkt)"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Wie verbinde ich Shopware?", "acceptedAnswer": {"@type": "Answer", "text": "In den Stammdaten unter „Shop-System für den Bestell-Import“ Shopware wählen und Shop-URL und Lese-Zugangsdaten eintragen."}}, {"@type": "Question", "name": "Welche Rechte braucht iou.fm?", "acceptedAnswer": {"@type": "Answer", "text": "Nur Lese-Rechte. Die Zugangsdaten bleiben verschlüsselt auf deinem Gerät."}}, {"@type": "Question", "name": "Was kann ich dann tun?", "acceptedAnswer": {"@type": "Answer", "text": "Erstattungen per Bestellnummer laden und gesammelt per SEPA-Datei auszahlen, Stornos im Blick behalten und dem Steuerberater die Monatsliste schicken."}}]}]}</script>
+</head>
+<body>
+<nav class="nav">
+  <div class="pill">
+    <a class="logo" href="index.html">iou<span class="d">.</span>fm</a>
+    <div class="links">
+      <div class="dd"><button type="button" aria-haspopup="true">Funktionen</button><div class="menu"><a href="e-rechnung.html">Rechnungen & E-Rechnung<small>Schreiben, festschreiben, automatisch versenden</small></a><a href="eingangsrechnungen.html">Lieferanten bezahlen<small>Rechnungen prüfen, eine SEPA-Datei</small></a><a href="erstattungen.html">Shop-Erstattungen<small>Kunden Geld zurückzahlen, gesammelt</small></a><a href="gehaelter.html">Gehälter überweisen<small>Aus dem DATEV-Lohn-PDF</small></a><a href="belege.html">Belege & Steuerberater<small>Weiterleiten, archivieren, an DATEV</small></a><a href="ebics.html">Direkt an die Bank<small>EBICS statt Datei-Upload</small></a><a href="shopify.html">Shopify<small>Rechnung zu jeder Bestellung</small></a><a href="sicherheit.html">Sicherheit<small>Ende-zu-Ende verschlüsselt</small></a></div></div>
+      <a class="hideS" href="shop-anbindung.html">Shop-Anbindung</a>
+      <a class="hideS" href="preise.html">Preis</a>
+      <a class="hideS" href="anleitung.html">Anleitung</a>
+      <a class="btn-primary" href="download.html">Kostenlos testen</a>
+    </div>
+    <button class="burger" type="button" aria-expanded="false" aria-controls="mnav">Menü</button>
+  </div>
+  <div class="mnav" id="mnav"><a href="e-rechnung.html">Rechnungen & E-Rechnung</a><a href="eingangsrechnungen.html">Lieferanten bezahlen</a><a href="erstattungen.html">Shop-Erstattungen</a><a href="gehaelter.html">Gehälter überweisen</a><a href="belege.html">Belege & Steuerberater</a><a href="ebics.html">Direkt an die Bank</a><a href="shopify.html">Shopify</a><a href="sicherheit.html">Sicherheit</a><div class="sep"></div><a href="shop-anbindung.html">Shop-Anbindung</a><a href="preise.html">Preis</a><a href="anleitung.html">Anleitung</a><a href="download.html">Kostenlos testen</a></div>
+</nav>
+<main id="top">
+<header class="phero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="crumbs"><a href="index.html">iou.fm</a> › Shopware</p>
+      <p class="eyebrow">Shopware</p>
+      <h1>Shopware-Erstattungen <span class="u">gesammelt auszahlen.</span></h1>
+      <p class="lead">Verbinde deinen Shopware-Shop mit Lese-Rechten. Danach lädt iou.fm Kunde und Betrag per Bestellnummer und zahlt alle Erstattungen mit einer Überweisung aus.</p>
+      <ul class="checks"><li>Nur Lese-Rechte nötig</li><li>Kunde und Betrag per Bestellnummer</li><li>Warnung bei bereits erstatteten Bestellungen</li></ul>
+      <div class="cta"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a></div><p class="micro">7 Tage kostenlos · ohne Zahlungsdaten · danach ab 9,99 € netto im Monat · monatlich kündbar</p>
+    </div>
+    <div class="shot-wrap"><div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="media/s1.webp" width="1400" height="566" alt="Erstattungen aus Shopware in iou.fm" /></div></div>
+  </div>
+</header><section class="block"><div class="wrap narrow"><p class="eyebrow">FAQ</p><h2>Häufige Fragen</h2><div style="margin-top:24px"><details class="faq" open><summary>Wie verbinde ich Shopware?</summary><p>In den Stammdaten unter „Shop-System für den Bestell-Import“ Shopware wählen und Shop-URL und Lese-Zugangsdaten eintragen.</p></details><details class="faq"><summary>Welche Rechte braucht iou.fm?</summary><p>Nur Lese-Rechte. Die Zugangsdaten bleiben verschlüsselt auf deinem Gerät.</p></details><details class="faq"><summary>Was kann ich dann tun?</summary><p>Erstattungen per Bestellnummer laden und gesammelt per SEPA-Datei auszahlen, Stornos im Blick behalten und dem Steuerberater die Monatsliste schicken.</p></details></div></div></section><section class="related"><div class="wrap"><div class="center"><p class="eyebrow">Alles in einer App</p><h2>Was iou.fm noch für dich erledigt</h2></div><div class="cards"><a class="card" href="e-rechnung.html"><h3>Rechnungen & E-Rechnung</h3><p>Schreiben, festschreiben, automatisch versenden</p><span class="more">Mehr erfahren →</span></a><a class="card" href="eingangsrechnungen.html"><h3>Lieferanten bezahlen</h3><p>Rechnungen prüfen, eine SEPA-Datei</p><span class="more">Mehr erfahren →</span></a><a class="card" href="erstattungen.html"><h3>Shop-Erstattungen</h3><p>Kunden Geld zurückzahlen, gesammelt</p><span class="more">Mehr erfahren →</span></a><a class="card" href="gehaelter.html"><h3>Gehälter überweisen</h3><p>Aus dem DATEV-Lohn-PDF</p><span class="more">Mehr erfahren →</span></a><a class="card" href="belege.html"><h3>Belege & Steuerberater</h3><p>Weiterleiten, archivieren, an DATEV</p><span class="more">Mehr erfahren →</span></a><a class="card" href="ebics.html"><h3>Direkt an die Bank</h3><p>EBICS statt Datei-Upload</p><span class="more">Mehr erfahren →</span></a></div></div></section><section style="padding:84px 0"><div class="wrap"><div class="final"><h2>Probier iou.fm aus – 7 Tage kostenlos</h2><p>Ohne Zahlungsdaten. Danach ab 9,99 € netto im Monat, monatlich kündbar.</p><div class="cta"><a class="btn-primary btn-gold" href="download.html">App laden und testen</a><a class="btn-ghost" href="preise.html">Preis ansehen</a></div></div></div></section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div><a class="logo" href="index.html" style="display:inline">iou<span class="d">.</span>fm</a>
+        <p>Rechnungen schreiben, Geld auszahlen, Belege ablegen. Für macOS und Windows.</p>
+        <p><a href="download.html" style="display:inline;font-weight:800">7 Tage kostenlos testen →</a></p></div>
+      <div><h4>Funktionen</h4>
+        <a href="e-rechnung.html">Rechnungen &amp; E-Rechnung</a><a href="eingangsrechnungen.html">Lieferanten bezahlen</a>
+        <a href="erstattungen.html">Shop-Erstattungen</a><a href="gehaelter.html">Gehälter überweisen</a>
+        <a href="belege.html">Belege &amp; Steuerberater</a><a href="ebics.html">EBICS-Direktversand</a></div>
+      <div><h4>Shop-Anbindung</h4>
+        <a href="shopify.html">Shopify</a><a href="woocommerce.html">WooCommerce</a><a href="shopware.html">Shopware</a>
+        <a href="shop-anbindung.html">Alle Anbindungen</a></div>
+      <div><h4>iou.fm</h4>
+        <a href="preise.html">Preis</a><a href="sicherheit.html">Sicherheit</a><a href="download.html">Download</a>
+        <a href="anleitung.html">Anleitung</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a></div>
+    </div>
+    <p style="margin:0">iou.fm wird entwickelt von der <a href="https://www.fork-and-merge.com" rel="noopener">Fork &amp; Merge UG (haftungsbeschränkt)</a>, Hamburg. Angebot richtet sich an Unternehmen, Preise netto zzgl. USt.</p>
+  </div>
+</footer>
+<script>
+(function(){
+  var b=document.querySelector('.burger'),m=document.getElementById('mnav');
+  if(b&&m)b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});
+  var box=document.querySelector('#film .film');
+  if(box){var cover=box.querySelector('.cover');
+    function play(){ if(box.querySelector('video')){box.querySelector('video').play();return;}
+      var big=window.matchMedia('(min-width: 1100px)').matches;
+      var v=document.createElement('video'); v.src=big?'media/iou-spot-1080.mp4':'media/iou-spot-720.mp4';
+      v.poster='media/spot-poster.jpg'; v.controls=true; v.playsInline=true; v.preload='auto';
+      v.setAttribute('aria-label','iou.fm in 60 Sekunden');
+      v.addEventListener('ended',function(){v.poster='media/spot-endcard.jpg';});
+      box.appendChild(v); cover.remove(); var p=v.play(); if(p&&p.catch)p.catch(function(){}); }
+    cover.addEventListener('click',play);
+    document.querySelectorAll('[data-play]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
+      document.getElementById('film').scrollIntoView({behavior:'smooth',block:'center'}); play();});});
+  }
+})();
+</script>
+
+</body>
+</html>

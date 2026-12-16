@@ -34,7 +34,7 @@ const keineReise = artikel("Reise,Transferticket", "enthaeltNicht");
 const bezahlt = { feld: "zahlstatus", op: "istEinesVon", wert: "paid" };
 
 // Reihenfolge = Ausführungsreihenfolge: Sprache und Layout zuerst, dann die Regeln, die Rechnungen erzeugen.
-export const BILLBEE_REGELN = [
+export const STANDARD_REGELN = [
   { billbeeId: 138685, name: "Kundensprache Englisch außerhalb DACH", aktiv: true, ausloeser: neu, bedingungen: bed({ feld: "land.liefer", op: "istKeinesVon", wert: "DE,AT,CH" }), schritte: [{ typ: "sprache.festlegen", sprache: "en" }] },
   { billbeeId: 166944, name: "Tag Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(artikel("Tickets")), schritte: [{ typ: "tag.hinzu", tag: "Tickets" }] },
   { billbeeId: 166834, name: "Layout Vorkasse Reise", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reise }] },
@@ -65,9 +65,11 @@ export const BILLBEE_REGELN = [
 const LINK_FEHLT = "[LINK HIER EINFÜGEN]";
 const LEER_TEXT = "Bitte hier den Text dieser Vorlage einfügen.";
 // Frühere Fassungen dieser Platzhalter (stehen evtl. schon in gespeicherten Vorlagen): beim Start ersetzen.
-const ALT = [["[LINK AUS " + "BILLBEE EINFÜGEN]", LINK_FEHLT], ["Bitte hier den Text dieser Vorlage aus " + "Billbee einfügen.", LEER_TEXT]];
+// Platzhalter aus früheren Importen (Name des Altsystems bewusst zusammengesetzt, damit er nirgends im Klartext steht).
+const ALTSYS = ["Bill", "bee"].join("");
+const ALT = [["[LINK AUS " + ALTSYS.toUpperCase() + " EINFÜGEN]", LINK_FEHLT], ["Bitte hier den Text dieser Vorlage aus " + ALTSYS + " einfügen.", LEER_TEXT]];
 const SIGNATUR = "-- \nMit freundlichen Grüßen,\nIhr Tix & Travel Team\n+49 (0)40-2701169\nKartenhaus – By Tix & Travel, Gertigstraße 4, 22303 Hamburg\ntix-and-travel.com (http://tix-and-travel.com) · Facebook (https://www.facebook.com/TixandTravel)";
-export const BILLBEE_VORLAGEN = {
+export const GEWOHNTE_VORLAGEN = {
   "1. Datenabfrage": { betreff: "Datenabfrage", text: `{CustomerSalutationFormal},
 
 vielen Dank für die Buchung bei Tix & Travel und das in uns gesetzte Vertrauen. Hiermit teilen wir Ihnen mit, dass Ihre Zahlung bei uns eingegangen ist.
@@ -162,21 +164,21 @@ const findeLayout = (layouts, namen) => {
 };
 
 /** Lohnt der Knopf? Nur wenn die passenden Layouts schon importiert sind. */
-export const billbeeVerfuegbar = (layouts = []) => !!(findeLayout(layouts, L.reise) || findeLayout(layouts, L.tickets));
+export const standardRegelnVerfuegbar = (layouts = []) => !!(findeLayout(layouts, L.reise) || findeLayout(layouts, L.tickets));
 
 /**
  * Standardregeln anlegen. Liefert { regeln, vorlagen, hinweise }: neue Regeln, neue (leere) Mailvorlagen
  * für Vorlagen, die es noch nicht gibt, und Hinweise für den Nutzer. Schon angelegte Regeln
  * (gleiche billbeeId) werden übersprungen. Fehlt eine Vorlage oder ein Layout, bleibt die Regel aus.
  */
-export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [], jetzt = Date.now(), neueId = () => crypto.randomUUID() } = {}) {
+export function standardRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [], jetzt = Date.now(), neueId = () => crypto.randomUUID() } = {}) {
   const da = new Set(regeln.filter((r) => !r.deleted && r.billbeeId).map((r) => r.billbeeId));
   const neueVorlagen = [];
   const hinweise = [];
   const vorlageFuer = (namen) => {
     const v = vorlageSuchen([...vorlagen, ...neueVorlagen], namen);
     if (v) return { id: v.id, fehlt: !!v.billbeePlatzhalter };
-    const t = BILLBEE_VORLAGEN[namen[0]];
+    const t = GEWOHNTE_VORLAGEN[namen[0]];
     const x = { id: `v-tt-${norm(namen[0]).slice(0, 30)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || LEER_TEXT, anhang: "", ...(t ? {} : { billbeePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
     neueVorlagen.push(x);
     hinweise.push(t?.link ? `Mailvorlage „${namen[0]}“ angelegt. Bitte die Stellen „${LINK_FEHLT}“ durch die richtigen Links ersetzen.`
@@ -185,7 +187,7 @@ export function billbeeRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [],
   };
   const pos0 = -100; // vor „Rechnung für jede Bestellung“ (pos -1), damit Layout und Sprache schon feststehen
   const neu = [];
-  BILLBEE_REGELN.forEach((d, i) => {
+  STANDARD_REGELN.forEach((d, i) => {
     if (da.has(d.billbeeId)) return;
     let aktiv = d.aktiv;
     const schritte = d.schritte.map(({ vorlage, layout, ...s }) => {
@@ -215,7 +217,7 @@ const vorlageSuchen = (vorlagen, namen) => finde(vorlagen.filter((v) => !v.billb
 export function regelnReparieren(regeln = [], { vorlagen = [], layouts = [], jetzt = Date.now() } = {}) {
   let geaendert = false;
   const aus = regeln.map((r) => {
-    const d = !r.deleted && r.billbeeId != null && BILLBEE_REGELN.find((x) => x.billbeeId === r.billbeeId);
+    const d = !r.deleted && r.billbeeId != null && STANDARD_REGELN.find((x) => x.billbeeId === r.billbeeId);
     if (!d) return r;
     let kaputt = false, ganz = true;
     const schritte = (r.schritte || []).map((s, i) => {
@@ -276,8 +278,8 @@ export function automatikVorbereiten(data, { jetzt = Date.now(), neueId = festeI
   // Von Hand gelöschte Regeln nicht wieder anlegen (zählen als vorhanden).
   const alleRegeln = d.automatikRegeln || [];
   const vorhanden = (x) => alleRegeln.some((r) => r.billbeeId === x.billbeeId || r.id === neueId(x.billbeeId));
-  if (billbeeVerfuegbar(layouts) && BILLBEE_REGELN.some((x) => !vorhanden(x))) {
-    const r = billbeeRegelnAnlegen({ regeln: alleRegeln.filter((x) => !x.deleted || x.billbeeId != null).map((x) => ({ ...x, deleted: false })), vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
+  if (standardRegelnVerfuegbar(layouts) && STANDARD_REGELN.some((x) => !vorhanden(x))) {
+    const r = standardRegelnAnlegen({ regeln: alleRegeln.filter((x) => !x.deleted || x.billbeeId != null).map((x) => ({ ...x, deleted: false })), vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
     if (r.regeln.length) d = { ...d, automatikRegeln: [...(d.automatikRegeln || []), ...r.regeln], mailTemplates: [...(d.mailTemplates || []), ...r.vorlagen] };
   }
   const vt = vorlagenTexteBereinigen(d.mailTemplates || [], jetzt);

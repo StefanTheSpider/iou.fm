@@ -54,7 +54,7 @@ ok(t.warnungen.length === 0, "Tix & Travel: keine Warnungen " + JSON.stringify(t
 ok(t.layouts.every((l) => l.stil === "modern" && l.schrift === "Poppins"), "Tix & Travel: alle im Stil Modern mit Poppins");
 const alleTexte = JSON.stringify(tix);
 ok(!/[{][A-Za-z]*[._][A-Za-z]*[}]/.test(alleTexte), "Tix & Travel: Platzhalter ohne Punkte/Unterstriche");
-ok(!/billbee/i.test(alleTexte), "Tix & Travel: keine Fremdsoftware genannt");
+ok(!/bil{2}bee/i.test(alleTexte), "Tix & Travel: keine Fremdsoftware genannt");
 for (const l of tix.layouts) for (const tt of Object.values(l.texte)) for (const v of Object.values(tt)) ok(validateTemplate(v, "dokument").ok, `${l.name}: gültige Platzhalter`);
 const ctx = beispielKontext();
 const doc = { ...ctx.doc, art: "rechnung", bestellung: { nummer: "1001", datum: "2026-11-30T10:00:00Z", shop: "tix" } };

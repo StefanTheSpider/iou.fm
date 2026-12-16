@@ -3,7 +3,7 @@ import { toast, toastError } from "../lib/toast.js";
 import { AUSLOESER, BEDINGUNGEN, SCHRITTE, OP_TEXT, FORMATE_TEXT, REZEPTE, bedingung, regelSatz, validiereRegel, regelAusRezept, sortiereRegeln, regelnExport, regelnImport, regelFingerabdruck } from "../lib/kreislauf/regeln.js";
 import { validateTemplate } from "../lib/kreislauf/placeholders.js";
 import * as A from "../lib/kreislauf/automatik.js";
-import { billbeeRegelnAnlegen, billbeeVerfuegbar, BILLBEE_REGELN, vorlagenMitFehlendemLink, LINK_PLATZHALTER } from "../lib/kreislauf/billbeeRegeln.js";
+import { standardRegelnAnlegen, standardRegelnVerfuegbar, STANDARD_REGELN, vorlagenMitFehlendemLink, LINK_PLATZHALTER } from "../lib/kreislauf/standardRegeln.js";
 import { RegelnErklaert, Tipp, PlatzhalterHilfe } from "./AutomatikHilfe.jsx";
 import TestMailKnopf from "./TestMailKnopf.jsx";
 
@@ -21,7 +21,7 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
   const [edit, setEdit] = useState(null);       // Regel im Editor
   const [vorlage, setVorlage] = useState(null); // Vorlage im Editor
   const [ok, setOk] = useState(false);          // Zustimmung
-  const [billbeeHinweise, setBillbeeHinweise] = useState(null);
+  const [standardHinweise, setStandardHinweise] = useState(null);
   const regeln = sortiereRegeln((data.automatikRegeln || []).filter((r) => !r.deleted));
   const vorlagen = A.alleVorlagen(data);
   const offline = !session?.tenantId;
@@ -119,14 +119,14 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
       toast(`${neu.length} Regel${neu.length === 1 ? "" : "n"} importiert (ausgeschaltet)`);
     } catch (e) { toastError(e.message); }
   };
-  const billbeeUebernehmen = () => {
-    const r = billbeeRegelnAnlegen({ regeln: data.automatikRegeln || [], vorlagen, layouts: data.layouts || [] });
+  const standardUebernehmen = () => {
+    const r = standardRegelnAnlegen({ regeln: data.automatikRegeln || [], vorlagen, layouts: data.layouts || [] });
     if (!r.regeln.length) return toast("Die Standardregeln sind schon alle angelegt");
     aendernUndSenden((x) => ({ ...x, automatikRegeln: [...(x.automatikRegeln || []), ...r.regeln], mailTemplates: [...(x.mailTemplates || []), ...r.vorlagen] }));
-    setBillbeeHinweise(r.hinweise);
+    setStandardHinweise(r.hinweise);
     toast(`${r.regeln.length} Standardregeln angelegt`);
   };
-  const billbeeOffen = BILLBEE_REGELN.some((d) => !regeln.some((r) => r.billbeeId === d.billbeeId));
+  const standardOffen = STANDARD_REGELN.some((d) => !regeln.some((r) => r.billbeeId === d.billbeeId));
   const speichereVorlage = ({ billbeePlatzhalter, ...v }) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
 
   if (offline) return <div className="card"><h2 style={{ marginTop: 0 }}>Automatik</h2><p>Die Automatik braucht ein Konto mit Cloud-Sync.</p></div>;
@@ -204,12 +204,12 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
             );
           })}
         </div>
-        {canEdit && billbeeVerfuegbar(data.layouts || []) && (billbeeOffen || billbeeHinweise) && (
+        {canEdit && standardRegelnVerfuegbar(data.layouts || []) && (standardOffen || standardHinweise) && (
           <div className="card" style={{ margin: "10px 0 0" }}>
             <b>Standardregeln Tix &amp; Travel anlegen</b>
-            <p className="note">Legt deine {BILLBEE_REGELN.length} gewohnten Regeln hier an, mit gleichem An/Aus-Stand und deinen importierten Mailvorlagen und Layouts. Im Testbetrieb wird dabei nichts versendet.</p>
-            {billbeeOffen && <button className="btn small" onClick={billbeeUebernehmen}>Standardregeln anlegen</button>}
-            {billbeeHinweise?.length > 0 && <ul className="note">{billbeeHinweise.map((h, i) => <li key={i}>{h}</li>)}</ul>}
+            <p className="note">Legt deine {STANDARD_REGELN.length} gewohnten Regeln hier an, mit gleichem An/Aus-Stand und deinen importierten Mailvorlagen und Layouts. Im Testbetrieb wird dabei nichts versendet.</p>
+            {standardOffen && <button className="btn small" onClick={standardUebernehmen}>Standardregeln anlegen</button>}
+            {standardHinweise?.length > 0 && <ul className="note">{standardHinweise.map((h, i) => <li key={i}>{h}</li>)}</ul>}
           </div>
         )}
       </div>

@@ -94,7 +94,7 @@ ok(zahlartenAus(tx47473).join() === "Überweisung", "Fehlgeschlagene Kreditkarte
 ok(zahlartenAus({ paymentGatewayNames: ["paypal"] }).join() === "paypal", "ohne Transaktionen: Zahlarten der Bestellung");
 ok(bestellungKurz({ id: "gid://shopify/Order/1", name: "#1", ...tx47473 }).zahlarten.join() === "Überweisung", "Liste zeigt die bereinigte Zahlart");
 const bv = bestellungAusShopify({ id: "gid://shopify/Order/2", name: "#2", lineItems: { edges: [] }, ...tx47473 });
-ok(bv.zahlarten.join() === "Überweisung", "Details/Regeln (Bedingung Zahlart, Billbee Vorkasse) nutzen die bereinigte Zahlart");
+ok(bv.zahlarten.join() === "Überweisung", "Details/Regeln (Bedingung Zahlart, Altsystem Vorkasse) nutzen die bereinigte Zahlart");
 
 // Zeitfilter der Bestellliste (Shopify created_at, Tage nach Ortszeit).
 const h = new Date(2026, 11, 10, 14, 0);

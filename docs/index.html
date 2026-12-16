@@ -3,430 +3,52 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Rechnungen, E-Rechnung & SEPA-Auszahlungen für Online-Händler – iou.fm</title>
-<meta name="description" content="iou.fm erstellt zu jeder Shopify-Bestellung eine E-Rechnung, zahlt Shop-Erstattungen, Löhne und Lieferantenrechnungen als eine SEPA-Sammelüberweisung aus und schickt Belege automatisch an den Steuerberater. Für macOS und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
+<title>iou.fm – Rechnungen, E-Rechnung &amp; SEPA-Auszahlungen für Online-Händler</title>
+<meta name="description" content="Rechnungen und E-Rechnungen schreiben, Erstattungen, Gehälter und Lieferantenrechnungen als eine SEPA-Überweisung auszahlen, Belege an Steuerberater und DATEV. Für Mac und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
 <link rel="canonical" href="https://iou.fork-and-merge.com/" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="theme-color" content="#FBFAF7" />
-<meta name="author" content="fork and merge UG" />
-
 <meta property="og:site_name" content="iou.fm" />
 <meta property="og:locale" content="de_DE" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://iou.fork-and-merge.com/" />
-<meta property="og:title" content="Rechnungen schreiben, Geld auszahlen, Belege ablegen – iou.fm" />
-<meta property="og:description" content="iou.fm erstellt zu jeder Shopify-Bestellung eine E-Rechnung, zahlt Shop-Erstattungen, Löhne und Lieferantenrechnungen als eine SEPA-Sammelüberweisung aus und schickt Belege automatisch an den Steuerberater. Für macOS und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
+<meta property="og:title" content="iou.fm – Rechnungen, E-Rechnung &amp; SEPA-Auszahlungen für Online-Händler" />
+<meta property="og:description" content="Rechnungen und E-Rechnungen schreiben, Erstattungen, Gehälter und Lieferantenrechnungen als eine SEPA-Überweisung auszahlen, Belege an Steuerberater und DATEV. Für Mac und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
 <meta property="og:image" content="https://iou.fork-and-merge.com/og.png" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Rechnungen, E-Rechnung & SEPA-Auszahlungen für Online-Händler – iou.fm" />
-<meta name="twitter:description" content="iou.fm erstellt zu jeder Shopify-Bestellung eine E-Rechnung, zahlt Shop-Erstattungen, Löhne und Lieferantenrechnungen als eine SEPA-Sammelüberweisung aus und schickt Belege automatisch an den Steuerberater. Für macOS und Windows, ab 9,99 € im Monat, 7 Tage kostenlos." />
-<meta name="twitter:image" content="https://iou.fork-and-merge.com/og.png" />
-<meta property="og:video" content="https://iou.fork-and-merge.com/media/iou-spot-720.mp4" />
-<meta property="og:video:type" content="video/mp4" />
-<meta property="og:video:width" content="1280" />
-<meta property="og:video:height" content="720" />
 <link rel="icon" type="image/png" href="favicon.png" />
 <link rel="preload" href="media/hanken.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="preload" href="media/spot-poster.jpg" as="image" />
-
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "SoftwareApplication",
-      "name": "iou.fm",
-      "applicationCategory": "BusinessApplication",
-      "applicationSubCategory": "Finance / SEPA-Zahlungen",
-      "operatingSystem": "macOS, Windows",
-      "url": "https://iou.fork-and-merge.com/",
-      "description": "Desktop-App für Online-Händler: E-Rechnungen (ZUGFeRD, XRechnung) zu Shopify-Bestellungen, SEPA-Sammelüberweisungen für Shop-Erstattungen, Löhne und Lieferantenrechnungen (optional per EBICS), revisionssicheres Belegarchiv mit Versand an Steuerberater und DATEV.",
-      "inLanguage": "de",
-      "author": {
-        "@type": "Organization",
-        "name": "fork and merge UG"
-      },
-      "offers": [
-        {
-          "@type": "Offer",
-          "name": "Grundgebühr",
-          "price": "9.99",
-          "priceCurrency": "EUR",
-          "description": "Alle Funktionen inklusive, unbegrenzt viele Nutzer. Netto pro Monat, zzgl. Preis pro Vorgang (0,30 € bis 0,04 €, gestaffelt)."
-        },
-        {
-          "@type": "Offer",
-          "name": "Zusatzmodul EBICS-Direktversand",
-          "price": "19.99",
-          "priceCurrency": "EUR",
-          "description": "SEPA-Aufträge direkt per EBICS an die Bank. Netto pro Monat."
-        },
-        {
-          "@type": "Offer",
-          "name": "Zusatzmodul Bankkonto-Abruf",
-          "price": "4.99",
-          "priceCurrency": "EUR",
-          "description": "Automatischer Kontoumsatz-Abruf je Bankkonto. Netto pro Monat."
-        }
-      ],
-      "featureList": [
-        "SEPA-Sammelüberweisung / pain.001 erstellen",
-        "Shopify-, WooCommerce- & Shopware-Rückerstattungen auszahlen",
-        "Löhne aus DATEV-Lohn-PDF überweisen",
-        "Eingangsrechnungen im Stapel bezahlen",
-        "EBICS-Direktversand an die Bank",
-        "GoBD-konformes Belegarchiv + Steuerberater-Weiterleitung",
-        "IBAN-Prüfung mit BIC-Ableitung",
-        "Ende-zu-Ende verschlüsselt, lokal auf dem Gerät"
-      ]
-    },
-    {
-      "@type": "Organization",
-      "name": "fork and merge UG",
-      "url": "https://iou.fork-and-merge.com/",
-      "brand": "iou.fm"
-    },
-    {
-      "@type": "VideoObject",
-      "name": "iou.fm in 60 Sekunden – hunderte Überweisungen, ein Klick",
-      "description": "Erklärvideo: Wie iou.fm Shop-Erstattungen aus Shopify, WooCommerce und Shopware, Löhne und Rechnungen in drei Schritten (Reinziehen, Prüfen, Senden) zu einer geprüften SEPA-Sammelüberweisung oder EBICS-Zahlung macht – inklusive GoBD-Belegarchiv und automatischem Versand an den Steuerberater.",
-      "thumbnailUrl": [
-        "https://iou.fork-and-merge.com/media/spot-poster.jpg",
-        "https://iou.fork-and-merge.com/media/spot-endcard.jpg"
-      ],
-      "uploadDate": "2026-10-10",
-      "duration": "PT1M",
-      "contentUrl": "https://iou.fork-and-merge.com/media/iou-spot-1080.mp4",
-      "embedUrl": "https://iou.fork-and-merge.com/#film",
-      "inLanguage": "de",
-      "publisher": {
-        "@type": "Organization",
-        "name": "fork and merge UG"
-      }
-    },
-    {
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Wie zahle ich Shopify-Rückerstattungen per Überweisung aus?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Gib in iou.fm die Bestellnummer ein – die App lädt Kunde und Betrag aus deinem Shop. Du ergänzt die IBAN, wählst die Erstattungsart und erstellst eine SEPA-Sammelüberweisung für alle offenen Erstattungen. Mit WooCommerce und Shopware geht das genauso."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Erstellt iou.fm E-Rechnungen?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Ja. Jede Rechnung entsteht standardmäßig als ZUGFeRD-PDF nach EN 16931, für Behörden mit Leitweg-ID als XRechnung. Per Klick lässt du jede E-Rechnung beim amtlichen Prüfdienst der KoSIT prüfen."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Kann iou.fm eine SEPA-Datei (pain.001) erstellen?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Ja. Aus beliebig vielen Zahlungen wird eine SEPA-Sammelüberweisung im Format pain.001. Du lädst sie in dein Online-Banking oder deine Banking-Software, zum Beispiel SFirm, StarMoney oder Profi cash, und gibst sie dort frei."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Wie überweise ich Gehälter aus dem DATEV-Lohn-PDF?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Zieh die DATEV-Lohnabrechnung als PDF in iou.fm. Die App erkennt Namen, IBAN und Beträge und erstellt daraus eine Gehalts-Sammelüberweisung. Lohndaten bleiben auf deinem Rechner und werden nicht synchronisiert."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Wie kommen meine Belege zum Steuerberater?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Du bekommst eine eigene Belegadresse. Was du dorthin weiterleitest, archiviert iou.fm unverändert mit Zeitstempel und SHA-256-Prüfsumme und schickt es auf Wunsch an deinen Steuerberater und an DATEV Unternehmen online."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Was ist EBICS und brauche ich das?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "EBICS ist der Standard, über den Firmen Zahlungsaufträge direkt an ihre Bank schicken. Mit dem Zusatzmodul (19,99 € netto im Monat) sendet iou.fm deine Sammelüberweisung ohne Datei-Upload an die Bank, freigeben musst du sie trotzdem selbst. Ohne EBICS lädst du einfach die SEPA-Datei hoch."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Wie sicher sind meine Daten?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Deine Daten liegen Ende-zu-Ende verschlüsselt vor und sind nur mit deinem Passwort lesbar. Lohndaten verlassen deinen Rechner nie. Einzige Ausnahme: Belege, die per Mail an deine Belegadresse kommen, liegen auf unserem Server, weil sie dort eingehen."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Mit welchen Banken funktioniert iou.fm?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Mit jeder Bank, die SEPA-Dateien annimmt. Für den Direktversand per EBICS brauchst du zusätzlich einen EBICS-Zugang deiner Bank."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Was kostet iou.fm?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "9,99 € netto im Monat Grundgebühr, alle Funktionen und unbegrenzt viele Nutzer inklusive. Dazu kommen pro Vorgang 0,30 € für die ersten 100 im Monat, 0,20 € bis 500, 0,10 € bis 2.000, 0,06 € bis 5.000 und 0,04 € darüber. Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht. Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 € je Konto. Monatlich kündbar, die ersten 7 Tage kostenlos."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Läuft iou.fm auf Mac und Windows?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Ja. iou.fm läuft auf macOS (Apple Silicon und Intel) und auf Windows 10 und 11. Updates installieren sich automatisch."
-          }
-        }
-      ]
-    }
-  ]
-}
-</script>
-
-<style>
-  @font-face{font-family:"Hanken Grotesk";src:url(media/hanken.woff2) format("woff2");font-weight:100 900;font-display:swap}
-  @font-face{font-family:"Plex Mono";src:url(media/plexmono.woff2) format("woff2");font-weight:600;font-display:swap}
-  :root{
-    --bg:#FBFAF7; --bg2:#F4F1EA; --line:#E8E3D8; --line2:#D9D2C3;
-    --ink:#16191F; --text:#2A2F38; --muted:#5E6673; --gold:#C9A24B; --gold-d:#8F6F22; --gold-l:#FBF3E1;
-    --green:#1E9C6A; --green-l:#E7F6EF; --maxw:1120px; --r:18px;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:"Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;font-size:16.5px}
-  a{color:var(--gold-d);text-decoration:none}
-  a:hover{text-decoration:underline}
-  img{max-width:100%;display:block}
-  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px}
-  .narrow{max-width:820px}
-  h1,h2,h3{color:var(--ink);line-height:1.15;letter-spacing:-.02em;margin:0}
-  h2{font-size:clamp(27px,3.4vw,38px);font-weight:800}
-  h3{font-size:19px;font-weight:800}
-  .eyebrow{font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-d);margin:0 0 10px}
-  .center{text-align:center}
-  .lead{color:var(--muted);font-size:18px;max-width:680px;margin:14px 0 0}
-  .center .lead{margin-left:auto;margin-right:auto}
-  section{padding:84px 0}
-  .tint{background:var(--bg2)}
-
-  .btn-primary{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:15px 26px;font-size:16px;font-weight:800;cursor:pointer;transition:.15s;box-shadow:0 8px 22px rgba(22,25,31,.18)}
-  .btn-primary:hover{transform:translateY(-1px);text-decoration:none;background:#000}
-  .btn-gold{background:var(--gold);color:#1d1503;box-shadow:0 8px 22px rgba(201,162,75,.32)}
-  .btn-gold:hover{background:#d8b360}
-  .btn-ghost{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border:1px solid var(--line2);border-radius:999px;padding:14px 22px;font-size:16px;font-weight:700;transition:.15s;cursor:pointer}
-  .btn-ghost:hover{border-color:var(--ink);text-decoration:none}
-  .micro{color:var(--muted);font-size:13.5px;margin:12px 0 0}
-
-  .nav{position:sticky;top:0;z-index:30;padding:12px 16px 0}
-  .nav .pill{max-width:var(--maxw);margin:0 auto;background:rgba(255,255,255,.9);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;display:flex;align-items:center;gap:20px;padding:8px 8px 8px 22px;box-shadow:0 6px 24px rgba(22,25,31,.06)}
-  .logo{font-weight:900;font-size:21px;letter-spacing:-.03em;color:var(--ink)}
-  .logo:hover{text-decoration:none}
-  .logo .d{color:var(--gold)}
-  .nav .links{display:flex;gap:22px;margin-left:auto;align-items:center}
-  .nav .links a{color:var(--text);font-size:15px;font-weight:600}
-  .nav .links a:hover{color:var(--ink);text-decoration:none}
-  .nav .links a.btn-primary{padding:10px 18px;font-size:14.5px;box-shadow:none;color:#fff}
-  @media(max-width:860px){.nav .links a.hideS{display:none}}
-
-  .hero{padding:60px 0 30px;position:relative;overflow:hidden}
-  .hero:before{content:"";position:absolute;inset:-260px -20% auto 35%;height:760px;background:radial-gradient(closest-side,rgba(201,162,75,.22),transparent 70%);pointer-events:none}
-  .hero-grid{display:grid;grid-template-columns:1fr 1.12fr;gap:52px;align-items:center;position:relative}
-  @media(max-width:960px){.hero-grid{grid-template-columns:1fr;gap:40px}}
-  .hero h1{font-size:clamp(38px,5.2vw,58px);font-weight:850;margin:0 0 22px}
-  .hero h1 .u{background:linear-gradient(transparent 64%,rgba(201,162,75,.42) 64%);white-space:nowrap}
-  .checks{list-style:none;padding:0;margin:0 0 28px;display:flex;flex-direction:column;gap:11px}
-  .checks li{position:relative;padding-left:33px;font-size:17px}
-  .checks li:before{content:"";flex:0 0 22px;height:22px;border-radius:7px;background:var(--green-l) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E9C6A' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat;position:absolute;left:0;top:3px;width:22px}
-  .cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-
-  .shot-wrap{position:relative;padding:10px}
-  .frame{background:#0f1218;border-radius:16px;border:1px solid #2a2f38;box-shadow:0 30px 70px rgba(22,25,31,.22),0 0 0 8px rgba(255,255,255,.75);overflow:hidden}
-  .frame .bar{height:28px;background:#1a1e26;display:flex;align-items:center;gap:6px;padding:0 12px}
-  .frame .bar i{width:10px;height:10px;border-radius:50%;background:#3a3f4a;display:block}
-  .chip{position:absolute;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 13px;font-size:13.5px;font-weight:700;color:var(--ink);box-shadow:0 12px 30px rgba(22,25,31,.14);display:flex;gap:8px;align-items:center;white-space:nowrap}
-  .chip b{color:var(--green)}
-  .chip.c1{left:-18px;top:20%}
-  .chip.c2{right:-12px;top:48%}
-  .chip.c3{left:10%;bottom:-14px}
-  @media(max-width:600px){.chip.c1{left:4px}.chip.c2{right:4px}}
-
-  .trust{padding:30px 0 6px}
-  .trust p{text-align:center;color:var(--muted);font-weight:700;font-size:14.5px;margin:0 0 14px}
-  .names{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 32px}
-  .names span{font-weight:800;font-size:19px;color:#80868f;letter-spacing:-.01em}
-
-  .film{position:relative;border-radius:22px;overflow:hidden;background:#000;aspect-ratio:16/9;box-shadow:0 30px 70px rgba(22,25,31,.22);margin-top:32px}
-  .film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .film .cover{position:absolute;inset:0;border:0;padding:0;margin:0;cursor:pointer;background:center/cover no-repeat;display:flex;align-items:flex-end;color:#fff;font:inherit;width:100%}
-  .film .cover:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 50%,rgba(0,0,0,.65))}
-  .film .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 12px rgba(201,162,75,.28);display:flex;align-items:center;justify-content:center;transition:.2s;z-index:2}
-  .film .play:before{content:"";margin-left:7px;border-left:26px solid #1d1503;border-top:16px solid transparent;border-bottom:16px solid transparent}
-  .film .cover:hover .play{transform:translate(-50%,-50%) scale(1.06)}
-  .film .cap{position:relative;z-index:2;padding:20px 24px;font-weight:700;display:flex;gap:10px;align-items:center}
-  .film .cap .dur{font-family:"Plex Mono",monospace;font-size:12.5px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:2px 7px}
-
-  .rows{display:flex;flex-direction:column;gap:88px;margin-top:60px}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
-  .row.rev .visual{order:2}
-  @media(max-width:900px){.row{grid-template-columns:1fr;gap:28px}.row.rev .visual{order:0}}
-  .visual{background:linear-gradient(160deg,var(--gold-l),#fff);border:1px solid var(--line);border-radius:24px;padding:26px}
-  .visual .frame{box-shadow:0 18px 40px rgba(22,25,31,.16),0 0 0 6px rgba(255,255,255,.8)}
-  .points{display:flex;flex-direction:column;gap:22px}
-  .points .p{display:flex;gap:14px}
-  .points .dot{flex:0 0 10px;height:10px;border-radius:50%;background:var(--gold);margin-top:9px}
-  .points h3{margin:0 0 4px}
-  .points p{margin:0;color:var(--muted);font-size:16px}
-  .tag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-d);background:var(--gold-l);border:1px solid #efdfb8;border-radius:999px;padding:4px 11px;margin-bottom:14px}
-  .row h2{font-size:clamp(24px,2.8vw,31px);margin-bottom:24px}
-
-  .flow{display:flex;flex-direction:column;gap:10px}
-  .flow .src{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;font-weight:800;color:var(--ink);font-size:14px;box-shadow:0 6px 16px rgba(22,25,31,.05)}
-  .box small{display:block;font-weight:600;color:var(--muted);font-size:12px}
-  .arrow{text-align:center;color:var(--gold);font-weight:900;font-size:18px;line-height:1}
-  .core{background:var(--ink);color:#fff;border-radius:16px;padding:16px;text-align:center;font-weight:800;font-size:17px}
-  .core span{color:var(--gold)}
-
-  .ints{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
-  @media(max-width:900px){.ints{grid-template-columns:1fr 1fr}}
-  @media(max-width:520px){.ints{grid-template-columns:1fr}}
-  .int{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px}
-  .int h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:0 0 12px}
-  .int ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
-  .int li{font-weight:800;color:var(--ink);font-size:16px;line-height:1.3}
-  .int li small{display:block;font-weight:600;color:var(--muted);font-size:13px}
-
-  .notice{display:flex;gap:22px;align-items:center;background:var(--ink);color:#dfe4eb;border-radius:22px;padding:28px 32px}
-  .notice h3{color:#fff;margin:0 0 4px}
-  .notice p{margin:0}
-  .notice b{color:var(--gold)}
-  .notice .btn-gold{flex:0 0 auto;margin-left:auto}
-  @media(max-width:760px){.notice{flex-direction:column;align-items:flex-start}.notice .btn-gold{margin-left:0}}
-
-  .price-card{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid var(--line);border-radius:26px;overflow:hidden;margin-top:40px;box-shadow:0 20px 50px rgba(22,25,31,.07)}
-  @media(max-width:860px){.price-card{grid-template-columns:1fr}}
-  .price-card .left{padding:36px;background:linear-gradient(160deg,var(--gold-l),#fff)}
-  .price-card .right{padding:36px}
-  .big{font-size:60px;font-weight:900;color:var(--ink);letter-spacing:-.03em;line-height:1;margin:6px 0 2px}
-  .big small{font-size:18px;color:var(--muted);font-weight:600;letter-spacing:0}
-  .price-card .checks{margin:22px 0 26px}
-  .price-card .checks li{font-size:15.5px}
-  table.tiers{width:100%;border-collapse:collapse;font-size:15.5px;margin:6px 0 14px}
-  table.tiers td{padding:10px 0;border-bottom:1px solid var(--line)}
-  table.tiers td:last-child{text-align:right;font-weight:800;color:var(--ink)}
-  .small{color:var(--muted);font-size:14px;margin:0}
-  .addons{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-  .addons span{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:700;color:var(--ink)}
-
-  .calc{background:#fff;border:1px solid var(--line);border-radius:22px;padding:28px;margin-top:30px}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
-  .chips .chip{position:static;box-shadow:none;background:#fff;border:1px solid var(--line2);color:var(--muted);border-radius:999px;padding:7px 15px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
-  .chips .chip.active{background:var(--ink);border-color:var(--ink);color:#fff}
-  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:999px;background:linear-gradient(90deg,var(--gold),var(--gold-d));margin:18px 0 6px;cursor:pointer}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;height:26px;width:26px;border-radius:50%;background:#fff;border:3px solid var(--gold-d);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-  input[type=range]::-moz-range-thumb{height:22px;width:22px;border-radius:50%;background:#fff;border:3px solid var(--gold-d)}
-  .countline{color:var(--muted);margin:4px 0 0}
-  .countline b{color:var(--ink);font-size:19px}
-  .results{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
-  @media(max-width:700px){.results{grid-template-columns:1fr 1fr}}
-  .res{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
-  .res .v{font-size:23px;font-weight:900;color:var(--ink)}
-  .res .v.muted{color:var(--muted)}.res .v.good{color:var(--green)}.res .v.gold{color:var(--gold-d)}
-  .res .k{font-size:12.5px;color:var(--muted);margin-top:4px}
-
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:44px}
-  @media(max-width:900px){.steps{grid-template-columns:1fr}}
-  .step{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden}
-  .step .img{aspect-ratio:16/10;background:#0f1218;overflow:hidden}
-  .step .img img{width:100%;height:100%;object-fit:cover;object-position:left top}
-  .step .t{padding:20px 22px 24px}
-  .step .n{display:inline-flex;width:34px;height:34px;border-radius:10px;background:var(--gold);color:#1d1503;font-weight:900;align-items:center;justify-content:center;margin-bottom:10px}
-  .step p{margin:6px 0 0;color:var(--muted);font-size:15.5px}
-
-  details.faq{background:#fff;border:1px solid var(--line);border-radius:14px;padding:2px 20px;margin-bottom:10px}
-  details.faq summary{cursor:pointer;font-weight:800;padding:17px 0;list-style:none;font-size:17px;color:var(--ink)}
-  details.faq summary::-webkit-details-marker{display:none}
-  details.faq summary:after{content:"+";float:right;color:var(--gold-d);font-weight:900;font-size:20px;line-height:1}
-  details.faq[open] summary:after{content:"–"}
-  details.faq p{color:var(--muted);margin:0 0 18px;font-size:15.5px}
-
-  .block{padding:84px 0}
-  .downloads{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:24px}
-  .dl{flex:1;min-width:240px;max-width:330px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;text-align:center}
-  .dl.primary{border-color:var(--gold);box-shadow:0 14px 34px rgba(201,162,75,.18)}
-  .dl .os{font-size:20px;font-weight:900;color:var(--ink)}.dl .hint{color:var(--muted);font-size:13.5px;margin:4px 0 14px}
-  .dl .btn{display:block;background:var(--ink);color:#fff;font-weight:800;border-radius:999px;padding:12px 20px}
-  .dl .btn:hover{text-decoration:none;background:#000}
-  .ver{text-align:center;color:var(--muted);font-size:13.5px;margin-top:14px}
-  .install{margin-top:26px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px}
-  .install h3{margin:0 0 12px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-  @media(max-width:640px){.grid2{grid-template-columns:1fr}}
-  .install ol{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:15px}
-
-  .final{background:var(--ink);color:#fff;border-radius:30px;padding:64px 30px;text-align:center;position:relative;overflow:hidden}
-  .final:before{content:"";position:absolute;inset:auto -10% -60% -10%;height:420px;background:radial-gradient(closest-side,rgba(201,162,75,.35),transparent 70%)}
-  .final h2{color:#fff;position:relative}
-  .final p{color:#c9cfd8;position:relative;margin:12px auto 26px;max-width:560px}
-  .final .cta{justify-content:center;position:relative}
-  footer{padding:46px 0;text-align:center;color:var(--muted);font-size:14px}
-  footer .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
-  #download>.wrap>.eyebrow,#download h2,#download>.wrap>.lead,#faq .eyebrow,#faq h2{text-align:center;margin-left:auto;margin-right:auto}
-  #faq h2,#download h2{margin-bottom:8px}
-  @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-</style>
+<link rel="stylesheet" href="assets/site.css" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "iou.fm", "applicationCategory": "BusinessApplication", "operatingSystem": "macOS, Windows", "url": "https://iou.fork-and-merge.com/", "inLanguage": "de", "offers": {"@type": "Offer", "price": "9.99", "priceCurrency": "EUR", "description": "ab 9,99 € netto im Monat"}, "author": {"@type": "Organization", "name": "Fork & Merge UG (haftungsbeschränkt)"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Für wen ist iou.fm gemacht?", "acceptedAnswer": {"@type": "Answer", "text": "Für Online-Händler und kleine Firmen, die Rechnungen schreiben, Geld per Überweisung auszahlen und ihre Belege zum Steuerberater bringen müssen. Shopify, WooCommerce und Shopware lassen sich anbinden, nötig ist ein Shop aber nicht."}}, {"@type": "Question", "name": "Erstellt iou.fm E-Rechnungen?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. Jede Rechnung entsteht als ZUGFeRD-PDF nach EN 16931, für Behörden mit Leitweg-ID als XRechnung. Per Klick prüfst du sie beim amtlichen Prüfdienst der KoSIT."}}, {"@type": "Question", "name": "Funktioniert das mit meiner Bank?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, mit jeder Bank, die SEPA-Dateien annimmt. Du lädst die Datei in dein Online-Banking oder deine Banking-Software. Mit dem Zusatzmodul EBICS geht sie direkt aus der App an die Bank."}}, {"@type": "Question", "name": "Was kostet iou.fm?", "acceptedAnswer": {"@type": "Answer", "text": "Ab 9,99 € netto im Monat, alle Funktionen und unbegrenzt viele Nutzer inklusive. Was es bei dir genau kostet, rechnest du auf der Preisseite in zehn Sekunden aus. Die ersten 7 Tage sind kostenlos, ohne Zahlungsdaten."}}, {"@type": "Question", "name": "Wie sicher sind meine Daten?", "acceptedAnswer": {"@type": "Answer", "text": "Deine Daten sind Ende-zu-Ende verschlüsselt und nur mit deinem Passwort lesbar. Gehaltsdaten und EBICS-Schlüssel verlassen deinen Rechner nie. Mehr auf der Seite Sicherheit."}}, {"@type": "Question", "name": "Läuft iou.fm auf Mac und Windows?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, auf macOS (Apple Silicon und Intel) und Windows 10 und 11. Die Mac-App ist von Apple geprüft. Updates installieren sich automatisch."}}, {"@type": "Question", "name": "Können mehrere Leute gleichzeitig arbeiten?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, mit unbegrenzt vielen Nutzern. Mitarbeiter bereiten vor, nur ein Admin erstellt die SEPA-Datei. Änderungen gleichen sich von selbst zwischen allen Geräten ab."}}]}, {"@type": "VideoObject", "name": "iou.fm in 60 Sekunden", "description": "Wie iou.fm Erstattungen, Löhne und Rechnungen zu einer geprüften SEPA-Sammelüberweisung macht.", "thumbnailUrl": "https://iou.fork-and-merge.com/media/spot-poster.jpg", "uploadDate": "2026-10-10", "duration": "PT1M", "contentUrl": "https://iou.fork-and-merge.com/media/iou-spot-1080.mp4"}]}</script>
 </head>
 <body>
-
 <nav class="nav">
   <div class="pill">
-    <a class="logo" href="#top">iou<span class="d">.</span>fm</a>
+    <a class="logo" href="index.html">iou<span class="d">.</span>fm</a>
     <div class="links">
-      <a class="hideS" href="#funktionen">Funktionen</a>
-      <a class="hideS" href="#schnittstellen">Schnittstellen</a>
-      <a class="hideS" href="#preise">Preis</a>
-      <a class="hideS" href="#faq">FAQ</a>
+      <div class="dd"><button type="button" aria-haspopup="true">Funktionen</button><div class="menu"><a href="e-rechnung.html">Rechnungen & E-Rechnung<small>Schreiben, festschreiben, automatisch versenden</small></a><a href="eingangsrechnungen.html">Lieferanten bezahlen<small>Rechnungen prüfen, eine SEPA-Datei</small></a><a href="erstattungen.html">Shop-Erstattungen<small>Kunden Geld zurückzahlen, gesammelt</small></a><a href="gehaelter.html">Gehälter überweisen<small>Aus dem DATEV-Lohn-PDF</small></a><a href="belege.html">Belege & Steuerberater<small>Weiterleiten, archivieren, an DATEV</small></a><a href="ebics.html">Direkt an die Bank<small>EBICS statt Datei-Upload</small></a><a href="shopify.html">Shopify<small>Rechnung zu jeder Bestellung</small></a><a href="sicherheit.html">Sicherheit<small>Ende-zu-Ende verschlüsselt</small></a></div></div>
+      <a class="hideS" href="shop-anbindung.html">Shop-Anbindung</a>
+      <a class="hideS" href="preise.html">Preis</a>
       <a class="hideS" href="anleitung.html">Anleitung</a>
-      <a class="btn-primary" href="#download">Kostenlos testen</a>
+      <a class="btn-primary" href="download.html">Kostenlos testen</a>
     </div>
+    <button class="burger" type="button" aria-expanded="false" aria-controls="mnav">Menü</button>
   </div>
+  <div class="mnav" id="mnav"><a href="e-rechnung.html">Rechnungen & E-Rechnung</a><a href="eingangsrechnungen.html">Lieferanten bezahlen</a><a href="erstattungen.html">Shop-Erstattungen</a><a href="gehaelter.html">Gehälter überweisen</a><a href="belege.html">Belege & Steuerberater</a><a href="ebics.html">Direkt an die Bank</a><a href="shopify.html">Shopify</a><a href="sicherheit.html">Sicherheit</a><div class="sep"></div><a href="shop-anbindung.html">Shop-Anbindung</a><a href="preise.html">Preis</a><a href="anleitung.html">Anleitung</a><a href="download.html">Kostenlos testen</a></div>
 </nav>
-
 <main id="top">
 
-<!-- HERO -->
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow">Für Shopify-, WooCommerce- und Shopware-Händler</p>
+      <p class="eyebrow">Für Online-Händler und kleine Firmen</p>
       <h1>Rechnungen schreiben, Geld auszahlen, Belege ablegen. <span class="u">In einer App.</span></h1>
-      <ul class="checks">
-        <li>Zu jeder Shopify-Bestellung automatisch eine E-Rechnung – centgenau wie im Shop</li>
-        <li>Erstattungen, Löhne und Lieferantenrechnungen als <strong>eine</strong> geprüfte SEPA-Überweisung</li>
-        <li>Belege revisionssicher im Archiv und automatisch beim Steuerberater</li>
-      </ul>
-      <div class="cta">
-        <a class="btn-primary" href="#download">7 Tage kostenlos testen</a>
-        <a class="btn-ghost" href="#film" data-play>▶ Film ansehen (1 Min.)</a>
-      </div>
-      <p class="micro">Ohne Zahlungsdaten testen · danach ab 9,99 € netto im Monat · monatlich kündbar · für macOS und Windows</p>
+      <ul class="checks"><li>Zu jeder Shopify-Bestellung automatisch eine E-Rechnung, centgenau wie im Shop</li><li>Erstattungen, Gehälter und Lieferantenrechnungen als <strong>eine</strong> geprüfte SEPA-Überweisung</li><li>Belege revisionssicher im Archiv und automatisch beim Steuerberater</li></ul>
+      <div class="cta"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a><a class="btn-ghost" href="#film" data-play>▶ Film ansehen (1 Min.)</a></div>
+      <p class="micro">7 Tage kostenlos · ohne Zahlungsdaten · danach ab 9,99 € netto im Monat · monatlich kündbar</p>
     </div>
     <div class="shot-wrap">
-      <div class="frame"><div class="bar"><i></i><i></i><i></i></div>
-        <img src="media/s1.webp" width="1400" height="566" alt="iou.fm: offene Shop-Erstattungen, aus Shopify geladen und bereit für die SEPA-Datei" />
-      </div>
+      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="media/s1.webp" width="1400" height="566" alt="iou.fm: offene Shop-Erstattungen, aus Shopify geladen und bereit für die SEPA-Datei" /></div>
       <div class="chip c1"><b>✓</b> IBAN geprüft</div>
       <div class="chip c2"><b>✓</b> E-Rechnung nach EN 16931</div>
       <div class="chip c3"><b>✓</b> SEPA-Datei erstellt</div>
@@ -434,420 +56,129 @@
   </div>
 </header>
 
-<!-- FUNKTIONIERT MIT -->
-<div class="trust">
-  <div class="wrap">
-    <p>Funktioniert mit</p>
-    <div class="names"><span>Shopify</span><span>WooCommerce</span><span>Shopware</span><span>DATEV</span><span>EBICS</span><span>jeder SEPA-Bank</span></div>
-  </div>
-</div>
+<div class="trust"><div class="wrap"><p>Funktioniert mit</p>
+  <div class="names"><span>Shopify</span><span>WooCommerce</span><span>Shopware</span><span>DATEV</span><span>EBICS</span><span>jeder SEPA-Bank</span></div></div></div>
 
-<!-- FILM -->
-<section id="film-sec">
+<section><div class="wrap narrow"><div class="center"><p class="eyebrow">Kommt dir das bekannt vor?</p><h2>Schluss mit Handarbeit rund ums Geld</h2><p class="lead">IBANs abtippen, Rechnungen zusammensuchen, Belege nachreichen – iou.fm nimmt dir genau diese Handgriffe ab.</p></div><div class="vn"><div class="r"><div class="b">Jede Erstattung einzeln ins Online-Banking tippen</div><div class="x">→</div><div class="a">Alle offenen Erstattungen als <b>eine</b> SEPA-Datei</div></div><div class="r"><div class="b">Lieferantenrechnungen abtippen: Name, IBAN, Betrag, Rechnungsnummer</div><div class="x">→</div><div class="a">iou.fm liest alles selbst aus, du prüfst und gibst frei</div></div><div class="r"><div class="b">Rätseln, ob eine Rechnung schon bezahlt ist</div><div class="x">→</div><div class="a">Bezahlte Rechnungen liegen im Archiv und können nicht ein zweites Mal raus</div></div><div class="r"><div class="b">Zu jeder Shop-Bestellung eine Rechnung von Hand schreiben</div><div class="x">→</div><div class="a">Die Rechnung entsteht automatisch, centgenau wie im Shop</div></div><div class="r"><div class="b">Belege suchen, sammeln und der Kanzlei hinterherschicken</div><div class="x">→</div><div class="a">Weiterleiten genügt: archiviert, an Kanzlei und DATEV</div></div><div class="r"><div class="b">Gehälter aus der Lohnabrechnung abschreiben</div><div class="x">→</div><div class="a">Lohn-PDF hineinziehen, Lohndatei herunterladen</div></div></div></div></section>
+
+<section>
+  <div class="wrap">
+    <div class="center"><p class="eyebrow">Was du bekommst</p><h2>Mehr Zeit für dein Geschäft</h2></div>
+    <div class="gain"><div><b>1 Datei</b>statt jede Überweisung einzeln im Banking anzulegen und freizugeben</div><div><b>1 Regel</b>und jede bezahlte Shopify-Bestellung bekommt ihre E-Rechnung von selbst</div><div><b>1 Adresse</b>für alle Belege – archiviert und automatisch bei Kanzlei und DATEV</div></div>
+  </div>
+</section>
+
+<section id="film-sec" class="tint">
   <div class="wrap narrow center">
-    <p class="eyebrow">In einer Minute erklärt</p>
-    <h2>So sieht iou.fm im Alltag aus</h2>
-    <div id="film">
-      <div class="film">
-        <button class="cover" type="button" aria-label="Erklärfilm abspielen: iou.fm in 60 Sekunden" style="background-image:url(media/spot-poster.jpg)">
-          <span class="play" aria-hidden="true"></span>
-          <span class="cap"><span class="dur">1:00</span> Freitag, 21:47 Uhr, 214 offene Erstattungen – und wie es leichter geht</span>
-        </button>
-      </div>
-    </div>
+    <p class="eyebrow">In einer Minute erklärt</p><h2>So sieht iou.fm im Alltag aus</h2>
+    <div id="film"><div class="film"><button class="cover" type="button" aria-label="Erklärfilm abspielen: iou.fm in 60 Sekunden" style="background-image:url(media/spot-poster.jpg)"><span class="play" aria-hidden="true"></span><span class="cap"><span class="dur">1:00</span> Freitag, 21:47 Uhr, 214 offene Erstattungen – und wie es leichter geht</span></button></div></div>
   </div>
 </section>
 
-<!-- FUNKTIONEN -->
-<section class="tint" id="funktionen">
+<section id="funktionen">
   <div class="wrap">
-    <div class="center">
-      <p class="eyebrow">Alles an einem Ort</p>
-      <h2>Schluss mit Abtippen und Zettelwirtschaft</h2>
-      <p class="lead">iou.fm übernimmt die wiederkehrende Arbeit rund um dein Geld: Rechnungen raus, Zahlungen raus, Belege ab ins Archiv.</p>
+    <div class="center"><p class="eyebrow">Alles an einem Ort</p><h2>Eine App für dein Geld rein und raus</h2></div>
+    <div class="cards">
+      <a class="card" href="e-rechnung.html"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div><h3>Rechnungen &amp; E-Rechnung</h3><p>Angebote und Rechnungen schreiben, als ZUGFeRD oder XRechnung. Mit Zahlungsabgleich, Mahnungen und Automatik.</p><span class="more">Mehr erfahren →</span></a>
+      <a class="card" href="eingangsrechnungen.html"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5a3 3 0 0 0 6 0h5"/></svg></div><h3>Lieferanten bezahlen</h3><p>Rechnungen per Mail empfangen, prüfen, freigeben und gesammelt als SEPA-Datei bezahlen.</p><span class="more">Mehr erfahren →</span></a>
+      <a class="card" href="erstattungen.html"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></div><h3>Shop-Erstattungen</h3><p>Kunden Geld zurückzahlen: voll, mit Stornogebühr oder als fester Betrag, alle in einer Überweisung.</p><span class="more">Mehr erfahren →</span></a>
+      <a class="card" href="gehaelter.html"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></div><h3>Gehälter überweisen</h3><p>DATEV-Lohn-PDF hineinziehen, prüfen, Lohndatei erstellen. Lohndaten bleiben auf deinem Rechner.</p><span class="more">Mehr erfahren →</span></a>
+      <a class="card" href="belege.html"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/><path d="M3 10h18"/></svg></div><h3>Belege &amp; Steuerberater</h3><p>Eigene Belegadresse, revisionssicheres Archiv, Versand an Kanzlei und DATEV, Export auf Knopfdruck.</p><span class="more">Mehr erfahren →</span></a>
+      <a class="card" href="ebics.html"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg></div><h3>Direkt an die Bank</h3><p>Mit dem Zusatzmodul EBICS geht die Sammelüberweisung ohne Datei-Upload an deine Bank.</p><span class="more">Mehr erfahren →</span></a>
     </div>
+  </div>
+</section>
 
-    <div class="rows">
-      <!-- Verkaufen -->
-      <div class="row">
-        <div class="visual" aria-hidden="true">
-          <div class="flow">
-            <div class="src"><div class="box">Shopify<small>neue Bestellung</small></div><div class="box">Angebot<small>angenommen</small></div><div class="box">Bankumsatz<small>eingegangen</small></div></div>
-            <div class="arrow">▼ ▼ ▼</div>
-            <div class="core">iou<span>.</span>fm Automatik</div>
-            <div class="arrow">▼ ▼ ▼</div>
-            <div class="src"><div class="box">E-Rechnung<small>ZUGFeRD · XRechnung</small></div><div class="box">E-Mail<small>an den Kunden</small></div><div class="box">Mahnung<small>falls offen</small></div></div>
-          </div>
-        </div>
-        <div>
-          <span class="tag">Verkaufen</span>
-          <h2>Rechnungen, die sich selbst schreiben</h2>
-          <div class="points">
-            <div class="p"><span class="dot"></span><div><h3>E-Rechnung ab Werk</h3><p>Jede Rechnung entsteht als ZUGFeRD-PDF: ein normales PDF zum Lesen, in dem die E-Rechnung steckt. Behörden bekommen eine XRechnung. Auf Wunsch prüfst du sie vorher beim amtlichen Prüfdienst der KoSIT.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Automatik für Shopify</h3><p>Du legst Regeln fest, die sich wie ein Satz lesen: „Wenn die Bestellung bezahlt ist, Rechnung erstellen und an den Kunden mailen.“ Der Betrag stimmt auf den Cent mit Shopify überein. Probelauf und Testbetrieb zeigen dir vorher, was passieren würde.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Zahlungsabgleich und Mahnwesen</h3><p>iou.fm ordnet Zahlungseingänge deinen Rechnungen zu und erinnert an offene Posten – per Klick oder automatisch.</p></div></div>
-          </div>
-        </div>
-      </div>
+<section style="padding:56px 0 0"><div class="wrap"><div class="notice"><div><h3>Ab 1. Januar 2027 gilt die E-Rechnungspflicht</h3><p>Firmen mit mehr als 800.000 € Vorjahresumsatz müssen Rechnungen an andere Firmen dann als E-Rechnung ausstellen, ab 2028 alle. <b>Mit iou.fm ist jede Rechnung schon heute eine ZUGFeRD-E-Rechnung.</b></p></div><a class="btn-primary btn-gold" href="e-rechnung.html">Mehr zur E-Rechnung</a></div></div></section>
 
-      <!-- Bezahlen -->
-      <div class="row rev">
-        <div class="visual" aria-hidden="true">
-          <div class="flow">
-            <div class="src"><div class="box">Erstattungen<small>Shopify · Woo · Shopware</small></div><div class="box">Löhne<small>DATEV-Lohn-PDF</small></div><div class="box">Lieferanten<small>Rechnung per Mail</small></div></div>
-            <div class="arrow">▼ ▼ ▼</div>
-            <div class="core">geprüft in iou<span>.</span>fm</div>
-            <div class="arrow">▼</div>
-            <div class="src" style="grid-template-columns:1fr 1fr"><div class="box">SEPA-Datei<small>fürs Online-Banking</small></div><div class="box">EBICS<small>direkt an die Bank</small></div></div>
-          </div>
-        </div>
-        <div>
-          <span class="tag">Bezahlen</span>
-          <h2>Hunderte Überweisungen. Ein Klick.</h2>
-          <div class="points">
-            <div class="p"><span class="dot"></span><div><h3>Shop-Erstattungen</h3><p>Bestellnummer eingeben, Erstattung wählen – voll, mit Stornogebühr oder als fester Betrag. Alle offenen Erstattungen gehen als eine Sammelüberweisung raus.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Löhne und Lieferantenrechnungen</h3><p>Zieh das DATEV-Lohn-PDF hinein oder leite Rechnungen an deine Belegadresse weiter. Empfänger, IBAN und Betrag liest iou.fm selbst aus. Lohndaten verlassen dabei nie deinen Rechner.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Kein Geld an die falsche Stelle</h3><p>iou.fm prüft jede IBAN, warnt vor bereits bezahlten oder erstatteten Posten und arbeitet im Vier-Augen-Prinzip: Mitarbeiter bereiten vor, nur ein Admin zahlt aus.</p></div></div>
-          </div>
-        </div>
-      </div>
+<section class="tint"><div class="wrap"><div class="center"><p class="eyebrow">So geht's</p><h2>In drei Schritten zur Sammelüberweisung</h2></div><div class="steps"><div class="step"><div class="t"><span class="n">1</span><h3>Reinziehen</h3><p>Erstattungen aus dem Shop laden, Lohn-PDF hineinziehen oder Rechnungen per Mail empfangen.</p></div></div><div class="step"><div class="t"><span class="n">2</span><h3>Prüfen</h3><p>iou.fm prüft jede IBAN und warnt, wenn etwas schon bezahlt ist. Du siehst alles auf einen Blick.</p></div></div><div class="step"><div class="t"><span class="n">3</span><h3>Senden</h3><p>Du bekommst eine SEPA-Datei fürs Online-Banking. Mit dem Zusatzmodul EBICS geht sie direkt an die Bank.</p></div></div></div></div></section>
 
-      <!-- Ablage -->
-      <div class="row">
-        <div class="visual">
-          <div class="frame"><div class="bar"><i></i><i></i><i></i></div>
-            <img src="media/s4.webp" width="1400" height="566" loading="lazy" alt="iou.fm-Archiv: jeder Zahlungslauf mit Status, an den Steuerberater gesendet" />
-          </div>
-        </div>
-        <div>
-          <span class="tag">Ablegen</span>
-          <h2>Belege? Erledigt.</h2>
-          <div class="points">
-            <div class="p"><span class="dot"></span><div><h3>Deine eigene Belegadresse</h3><p>Leite Bestellbestätigungen und Rechnungen einfach weiter. iou.fm archiviert sie unverändert, mit Zeitstempel und Prüfsumme.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Automatisch zum Steuerberater</h3><p>Belege gehen an deine Kanzlei und an DATEV Unternehmen online. Zum Monatsende bekommt sie zusätzlich die Liste aller Stornos und Erstattungen.</p></div></div>
-            <div class="p"><span class="dot"></span><div><h3>Export auf Knopfdruck</h3><p>Ein ZIP mit CSV-Dateien, PDFs und auf Wunsch DATEV-Buchungsstapel – für Monat, Quartal oder Jahr.</p></div></div>
-          </div>
-        </div>
+<section class="tint" id="rechner"><div class="wrap narrow"><div class="center"><p class="eyebrow">Zeitersparnis-Rechner</p><h2>So viel Zeit kostet dich das Abtippen heute</h2><p class="lead">Stell ein, wie viele Überweisungen du im Monat machst – Erstattungen, Gehälter und Lieferantenrechnungen zusammen.</p></div>
+<div class="calc"><div class="chips"><button class="chip" data-n="30">30</button><button class="chip active" data-n="250">250</button><button class="chip" data-n="500">500</button><button class="chip" data-n="1000">1000</button></div>
+<p class="countline"><b id="count">250</b> Überweisungen im Monat</p><input type="range" id="range" min="20" max="1000" step="10" value="250" aria-label="Anzahl Überweisungen pro Monat" />
+<div class="results"><div class="res"><div class="v muted" id="rManual">–</div><div class="k">von Hand (Std. im Monat)</div></div><div class="res"><div class="v good" id="rApp">–</div><div class="k">mit iou.fm (Std. im Monat)</div></div><div class="res"><div class="v gold" id="rSaveMo">–</div><div class="k">gespart im Monat</div></div><div class="res"><div class="v gold" id="rSaveYr">–</div><div class="k">gespart im Jahr (≈ <span id="rDays">–</span> Arbeitstage)</div></div></div>
+<p class="small" style="margin-top:16px">Annahme: 5 Minuten pro Überweisung von Hand inklusive Prüfen, mit iou.fm 10 Minuten pro Zahlungslauf plus 6 Sekunden Sichtprüfung je Position. Bei 35 € Bürokosten pro Stunde sind das <span id="rMoney" style="color:var(--gold-d);font-weight:800">–</span> im Jahr. Rechenbeispiel, keine Garantie.</p>
+<div class="cta" style="justify-content:center;margin-top:20px"><a class="btn-primary" href="download.html">Diese Zeit zurückholen – 7 Tage kostenlos</a></div></div></div></section>
+
+<section>
+  <div class="wrap split">
+    <div class="photo"><img src="media/morning.webp" width="1400" height="781" loading="lazy" alt="Ruhiger Arbeitsplatz am Morgen, Laptop geschlossen" /></div>
+    <div>
+      <p class="eyebrow">Warum iou.fm</p><h2>Gebaut im Tagesgeschäft eines Online-Händlers</h2>
+      <p class="lead">iou.fm ist dort entstanden, wo jeden Tag Bestellungen, Erstattungen und Lieferantenrechnungen anfallen, und wird dort täglich genutzt.</p>
+      <div class="facts">
+        <div class="fact"><b>Unbegrenzt viele Nutzer</b>ohne Aufpreis pro Kopf</div>
+        <div class="fact"><b>Vier-Augen-Prinzip</b>Mitarbeiter bereiten vor, der Admin zahlt aus</div>
+        <div class="fact"><b>Ende-zu-Ende verschlüsselt</b>nur mit deinem Passwort lesbar</div>
+        <div class="fact"><b>Mac und Windows</b>Updates kommen von selbst</div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- E-RECHNUNG 2027 -->
-<section style="padding:56px 0 0">
-  <div class="wrap">
-    <div class="notice">
-      <div>
-        <h3>Ab 1. Januar 2027 gilt die E-Rechnungspflicht</h3>
-        <p>Firmen mit mehr als 800.000 € Vorjahresumsatz müssen Rechnungen an andere Firmen dann als E-Rechnung schicken, ab 2028 alle. <b>Mit iou.fm ist jede Rechnung schon heute eine ZUGFeRD-E-Rechnung.</b></p>
-      </div>
-      <a class="btn-primary btn-gold" href="#download">Jetzt kostenlos testen</a>
-    </div>
-  </div>
-</section>
-
-<!-- SCHNITTSTELLEN -->
-<section id="schnittstellen">
-  <div class="wrap">
-    <div class="center">
-      <p class="eyebrow">Schnittstellen</p>
-      <h2>Passt zu dem, was du schon nutzt</h2>
-    </div>
-    <div class="ints">
-      <div class="int"><h3>Shopsysteme</h3><ul>
-        <li>Shopify<small>Rechnungs-Automatik, Bestellungen, Erstattungen</small></li>
-        <li>WooCommerce<small>Erstattungen und Stornos</small></li>
-        <li>Shopware<small>Erstattungen und Stornos</small></li>
-      </ul></div>
-      <div class="int"><h3>Banken</h3><ul>
-        <li>Jede SEPA-Bank<small>SEPA-Datei zum Hochladen</small></li>
-        <li>EBICS<small>z. B. Commerzbank, Sparkasse, Volksbank, DKB</small></li>
-        <li>Kontoumsätze<small>über finAPI oder als camt-Datei</small></li>
-      </ul></div>
-      <div class="int"><h3>Buchhaltung</h3><ul>
-        <li>DATEV Unternehmen online<small>Belege automatisch übertragen</small></li>
-        <li>DATEV-Buchungsstapel<small>Export für die Kanzlei</small></li>
-        <li>DATEV-Lohn-PDF<small>Löhne einlesen und auszahlen</small></li>
-      </ul></div>
-      <div class="int"><h3>E-Rechnung</h3><ul>
-        <li>ZUGFeRD 2 / Factur-X<small>PDF mit eingebetteter E-Rechnung</small></li>
-        <li>XRechnung<small>CII und UBL, mit Leitweg-ID</small></li>
-        <li>GiroCode<small>QR-Code zum Bezahlen auf jeder Rechnung</small></li>
-      </ul></div>
-    </div>
-  </div>
-</section>
-
-<!-- SO FUNKTIONIERT EINE AUSZAHLUNG -->
-<section class="tint" id="so-gehts">
-  <div class="wrap">
-    <div class="center">
-      <p class="eyebrow">So einfach geht's</p>
-      <h2>In drei Schritten zur Sammelüberweisung</h2>
-    </div>
-    <div class="steps">
-      <div class="step"><div class="img"><img src="media/s1.webp" width="1400" height="566" loading="lazy" alt="Offene Erstattungen aus dem Shop geladen" /></div>
-        <div class="t"><span class="n">1</span><h3>Reinziehen</h3><p>Erstattungen aus dem Shop laden, Lohn-PDF hineinziehen oder Rechnungen per Mail empfangen.</p></div></div>
-      <div class="step"><div class="img"><img src="media/s2.webp" width="1400" height="566" loading="lazy" alt="iou.fm markiert eine ungültige IBAN und warnt vor einer Doppelzahlung" /></div>
-        <div class="t"><span class="n">2</span><h3>Prüfen</h3><p>iou.fm prüft jede IBAN und warnt, wenn etwas schon bezahlt ist. Du siehst alles auf einen Blick.</p></div></div>
-      <div class="step"><div class="img"><img src="media/s3.webp" width="1400" height="566" loading="lazy" alt="SEPA-Datei erstellen oder per EBICS an die Bank senden" /></div>
-        <div class="t"><span class="n">3</span><h3>Senden</h3><p>Du bekommst eine SEPA-Datei fürs Online-Banking. Mit dem Zusatzmodul EBICS geht sie direkt an die Bank.</p></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- PREIS -->
-<section id="preise">
-  <div class="wrap">
-    <div class="center">
-      <p class="eyebrow">Preis</p>
-      <h2>Du zahlst nur, was du nutzt</h2>
-      <p class="lead">Eine kleine Grundgebühr plus ein paar Cent pro Vorgang. Je mehr Vorgänge im Monat, desto günstiger wird jeder einzelne.</p>
-    </div>
-    <div class="price-card">
-      <div class="left">
-        <p class="eyebrow" style="margin:0">Grundgebühr</p>
-        <div class="big">9,99 €<small> / Monat</small></div>
-        <p class="small">netto, zzgl. USt · monatlich kündbar</p>
-        <ul class="checks">
-          <li>Alle Funktionen inklusive</li>
-          <li>Unbegrenzt viele Nutzer</li>
-          <li>Keine Einrichtungskosten, keine Mindestlaufzeit</li>
-          <li>7 Tage kostenlos testen</li>
-        </ul>
-        <a class="btn-primary" href="#download">7 Tage kostenlos testen</a>
-      </div>
-      <div class="right">
-        <p class="eyebrow" style="margin:0">Plus pro Vorgang im Monat</p>
-        <table class="tiers"><tbody>
-          <tr><td>1 – 100</td><td>0,30 €</td></tr>
-          <tr><td>101 – 500</td><td>0,20 €</td></tr>
-          <tr><td>501 – 2.000</td><td>0,10 €</td></tr>
-          <tr><td>2.001 – 5.000</td><td>0,06 €</td></tr>
-          <tr><td>ab 5.001</td><td>0,04 €</td></tr>
-        </tbody></table>
-        <p class="small"><strong style="color:var(--ink)">Ein Vorgang</strong> ist eine festgeschriebene Rechnung, Gutschrift oder Stornorechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht. Angebote, Entwürfe, Testrechnungen, Mahnungen und Exporte kosten nichts.</p>
-        <p class="small" style="margin-top:10px">Beispiele mit Grundgebühr: 100 Vorgänge ≈ 39,99 € · 500 ≈ 119,99 € · 1.000 ≈ 169,99 € im Monat</p>
-        <div class="addons"><span>+ EBICS-Direktversand 19,99 €</span><span>+ Bankkonto-Abruf 4,99 € je Konto</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- RECHNER (Logik unverändert) -->
-<section class="tint" id="rechner">
+<section class="tint">
   <div class="wrap narrow">
-    <div class="center">
-      <p class="eyebrow">Zeitersparnis-Rechner</p>
-      <h2>Was kostet dich das Abtippen heute?</h2>
-      <p class="lead">Stell ein, wie viele Überweisungen du im Monat machst – Löhne, Rechnungen und Erstattungen zusammen.</p>
-    </div>
-    <div class="calc">
-      <div class="chips">
-        <button class="chip" data-n="30">30</button>
-        <button class="chip active" data-n="250">250</button>
-        <button class="chip" data-n="500">500</button>
-        <button class="chip" data-n="1000">1000</button>
-      </div>
-      <p class="countline"><b id="count">250</b> Überweisungen im Monat</p>
-      <input type="range" id="range" min="20" max="1000" step="10" value="250" aria-label="Anzahl Überweisungen pro Monat" />
-      <div class="results">
-        <div class="res"><div class="v muted" id="rManual">20,8 h</div><div class="k">von Hand (Std. im Monat)</div></div>
-        <div class="res"><div class="v good" id="rApp">0,6 h</div><div class="k">mit iou.fm (Std. im Monat)</div></div>
-        <div class="res"><div class="v gold" id="rSaveMo">20,3 h</div><div class="k">gespart im Monat</div></div>
-        <div class="res"><div class="v gold" id="rSaveYr">243 h</div><div class="k">gespart im Jahr (≈ <span id="rDays">30</span> Arbeitstage)</div></div>
-      </div>
-      <p class="small" style="margin-top:16px">Annahme: 5 Minuten pro Überweisung von Hand, inklusive Prüfen. Bei 35 € Bürokosten pro Stunde sind das <span id="rMoney" style="color:var(--gold-d);font-weight:800">≈ 8.510 €</span> im Jahr. Richtwerte, keine Garantie.</p>
+    <div class="pricebox">
+      <p class="from">Preis</p>
+      <div class="big">ab 9,99 €<small> / Monat</small></div>
+      <p class="small">netto · alle Funktionen · unbegrenzt viele Nutzer · monatlich kündbar</p>
+      <div class="cta" style="justify-content:center;margin-top:22px"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a><a class="btn-ghost" href="preise.html">Preis für meine Firma berechnen</a></div>
     </div>
   </div>
 </section>
 
-<!-- FAQ -->
-<section class="block" id="faq">
-  <div class="wrap narrow">
-    <p class="eyebrow">FAQ</p>
-    <h2>Häufige Fragen zu iou.fm</h2>
-    <div style="margin-top:24px">
-      <details class="faq" open><summary>Wie zahle ich Shopify-Rückerstattungen per Überweisung aus?</summary><p>Gib in iou.fm die Bestellnummer ein – die App lädt Kunde und Betrag aus deinem Shop. Du ergänzt die IBAN, wählst die Erstattungsart und erstellst eine SEPA-Sammelüberweisung für alle offenen Erstattungen. Mit WooCommerce und Shopware geht das genauso.</p></details>
-      <details class="faq"><summary>Erstellt iou.fm E-Rechnungen?</summary><p>Ja. Jede Rechnung entsteht standardmäßig als ZUGFeRD-PDF nach EN 16931, für Behörden mit Leitweg-ID als XRechnung. Per Klick lässt du jede E-Rechnung beim amtlichen Prüfdienst der KoSIT prüfen.</p></details>
-      <details class="faq"><summary>Kann iou.fm eine SEPA-Datei (pain.001) erstellen?</summary><p>Ja. Aus beliebig vielen Zahlungen wird eine SEPA-Sammelüberweisung im Format pain.001. Du lädst sie in dein Online-Banking oder deine Banking-Software, zum Beispiel SFirm, StarMoney oder Profi cash, und gibst sie dort frei.</p></details>
-      <details class="faq"><summary>Wie überweise ich Gehälter aus dem DATEV-Lohn-PDF?</summary><p>Zieh die DATEV-Lohnabrechnung als PDF in iou.fm. Die App erkennt Namen, IBAN und Beträge und erstellt daraus eine Gehalts-Sammelüberweisung. Lohndaten bleiben auf deinem Rechner und werden nicht synchronisiert.</p></details>
-      <details class="faq"><summary>Wie kommen meine Belege zum Steuerberater?</summary><p>Du bekommst eine eigene Belegadresse. Was du dorthin weiterleitest, archiviert iou.fm unverändert mit Zeitstempel und SHA-256-Prüfsumme und schickt es auf Wunsch an deinen Steuerberater und an DATEV Unternehmen online.</p></details>
-      <details class="faq"><summary>Was ist EBICS und brauche ich das?</summary><p>EBICS ist der Standard, über den Firmen Zahlungsaufträge direkt an ihre Bank schicken. Mit dem Zusatzmodul (19,99 € netto im Monat) sendet iou.fm deine Sammelüberweisung ohne Datei-Upload an die Bank, freigeben musst du sie trotzdem selbst. Ohne EBICS lädst du einfach die SEPA-Datei hoch.</p></details>
-      <details class="faq"><summary>Wie sicher sind meine Daten?</summary><p>Deine Daten liegen Ende-zu-Ende verschlüsselt vor und sind nur mit deinem Passwort lesbar. Lohndaten verlassen deinen Rechner nie. Einzige Ausnahme: Belege, die per Mail an deine Belegadresse kommen, liegen auf unserem Server, weil sie dort eingehen.</p></details>
-      <details class="faq"><summary>Mit welchen Banken funktioniert iou.fm?</summary><p>Mit jeder Bank, die SEPA-Dateien annimmt. Für den Direktversand per EBICS brauchst du zusätzlich einen EBICS-Zugang deiner Bank.</p></details>
-      <details class="faq"><summary>Was kostet iou.fm?</summary><p>9,99 € netto im Monat Grundgebühr, alle Funktionen und unbegrenzt viele Nutzer inklusive. Dazu kommen pro Vorgang 0,30 € für die ersten 100 im Monat, 0,20 € bis 500, 0,10 € bis 2.000, 0,06 € bis 5.000 und 0,04 € darüber. Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht. Zusatzmodule: EBICS 19,99 €, Bankkonto-Abruf 4,99 € je Konto. Monatlich kündbar, die ersten 7 Tage kostenlos.</p></details>
-      <details class="faq"><summary>Läuft iou.fm auf Mac und Windows?</summary><p>Ja. iou.fm läuft auf macOS (Apple Silicon und Intel) und auf Windows 10 und 11. Updates installieren sich automatisch.</p></details>
-    </div>
-  </div>
-</section>
-
-<!-- DOWNLOAD (Logik unverändert) -->
-<section class="block tint" id="download">
-  <div class="wrap narrow">
-    <p class="eyebrow">Loslegen</p>
-    <h2>App laden und 7 Tage kostenlos testen</h2>
-    <p class="lead">Herunterladen, installieren, Firma anlegen. Updates kommen danach von selbst.</p>
-
-    <div class="downloads" id="downloads">
-      <div class="dl" id="dl-mac">
-        <div class="os">macOS</div>
-        <div class="hint">Apple Silicon und Intel</div>
-        <a class="btn" id="btn-mac" href="https://github.com/StefanTheSpider/iou.fm/releases/latest">Für Mac laden</a>
-      </div>
-      <div class="dl" id="dl-win">
-        <div class="os">Windows</div>
-        <div class="hint">Windows 10 und 11 (64 Bit)</div>
-        <a class="btn" id="btn-win" href="https://github.com/StefanTheSpider/iou.fm/releases/latest">Für Windows laden</a>
-      </div>
-    </div>
-    <p class="ver" id="ver">Version wird geladen …</p>
-
-    <div class="install">
-      <h3>So installierst du iou.fm</h3>
-      <div class="grid2">
-        <div>
-          <strong>macOS</strong>
-          <ol>
-            <li>Die <strong>.dmg</strong>-Datei öffnen und iou.fm in den Ordner „Programme“ ziehen.</li>
-            <li>iou.fm starten und die Frage „Aus dem Internet geladen – öffnen?“ mit <strong>Öffnen</strong> bestätigen. Die App ist von Apple geprüft.</li>
-          </ol>
-        </div>
-        <div>
-          <strong>Windows</strong>
-          <ol>
-            <li>Die Setup-Datei (<strong>.exe</strong>) starten.</li>
-            <li>Erscheint „Windows hat Ihren PC geschützt“, auf <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong> klicken.</li>
-            <li>Die Installation abschließen.</li>
-          </ol>
-        </div>
-      </div>
-      <p class="ver" style="text-align:left;margin-top:14px">Alle Funktionen Schritt für Schritt erklärt: <a href="anleitung.html">Bedienungsanleitung</a> · <a href="https://github.com/StefanTheSpider/iou.fm/releases" rel="noopener">Alle Versionen</a></p>
-    </div>
-  </div>
-</section>
-
-<section style="padding:84px 0">
-  <div class="wrap">
-    <div class="final">
-      <h2>Probier iou.fm aus – 7 Tage kostenlos</h2>
-      <p>Ohne Zahlungsdaten. Danach ab 9,99 € netto im Monat, monatlich kündbar.</p>
-      <div class="cta"><a class="btn-primary btn-gold" href="#download">App laden und testen</a><a class="btn-ghost" href="anleitung.html">Anleitung ansehen</a></div>
-    </div>
-  </div>
-</section>
+<section class="block"><div class="wrap narrow"><p class="eyebrow">FAQ</p><h2>Häufige Fragen zu iou.fm</h2><div style="margin-top:24px"><details class="faq" open><summary>Für wen ist iou.fm gemacht?</summary><p>Für Online-Händler und kleine Firmen, die Rechnungen schreiben, Geld per Überweisung auszahlen und ihre Belege zum Steuerberater bringen müssen. Shopify, WooCommerce und Shopware lassen sich anbinden, nötig ist ein Shop aber nicht.</p></details><details class="faq"><summary>Erstellt iou.fm E-Rechnungen?</summary><p>Ja. Jede Rechnung entsteht als ZUGFeRD-PDF nach EN 16931, für Behörden mit Leitweg-ID als XRechnung. Per Klick prüfst du sie beim amtlichen Prüfdienst der KoSIT.</p></details><details class="faq"><summary>Funktioniert das mit meiner Bank?</summary><p>Ja, mit jeder Bank, die SEPA-Dateien annimmt. Du lädst die Datei in dein Online-Banking oder deine Banking-Software. Mit dem Zusatzmodul EBICS geht sie direkt aus der App an die Bank.</p></details><details class="faq"><summary>Was kostet iou.fm?</summary><p>Ab 9,99 € netto im Monat, alle Funktionen und unbegrenzt viele Nutzer inklusive. Was es bei dir genau kostet, rechnest du auf der <a href="preise.html">Preisseite</a> in zehn Sekunden aus. Die ersten 7 Tage sind kostenlos, ohne Zahlungsdaten.</p></details><details class="faq"><summary>Wie sicher sind meine Daten?</summary><p>Deine Daten sind Ende-zu-Ende verschlüsselt und nur mit deinem Passwort lesbar. Gehaltsdaten und EBICS-Schlüssel verlassen deinen Rechner nie. Mehr auf der Seite <a href="sicherheit.html">Sicherheit</a>.</p></details><details class="faq"><summary>Läuft iou.fm auf Mac und Windows?</summary><p>Ja, auf macOS (Apple Silicon und Intel) und Windows 10 und 11. Die Mac-App ist von Apple geprüft. Updates installieren sich automatisch.</p></details><details class="faq"><summary>Können mehrere Leute gleichzeitig arbeiten?</summary><p>Ja, mit unbegrenzt vielen Nutzern. Mitarbeiter bereiten vor, nur ein Admin erstellt die SEPA-Datei. Änderungen gleichen sich von selbst zwischen allen Geräten ab.</p></details></div></div></section>
+<section style="padding:84px 0"><div class="wrap"><div class="final"><h2>Probier iou.fm aus – 7 Tage kostenlos</h2><p>Ohne Zahlungsdaten. Danach ab 9,99 € netto im Monat, monatlich kündbar.</p><div class="cta"><a class="btn-primary btn-gold" href="download.html">App laden und testen</a><a class="btn-ghost" href="preise.html">Preis ansehen</a></div></div></div></section>
 
 </main>
-
 <footer>
   <div class="wrap">
-    <div class="badges"><span>Ende-zu-Ende verschlüsselt</span><span>·</span><span>SEPA pain.001</span><span>·</span><span>E-Rechnung nach EN 16931</span><span>·</span><span>EBICS</span><span>·</span><span>macOS und Windows</span></div>
-    <p style="margin:0 0 8px"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="agb.html">AGB</a> · <a href="anleitung.html">Anleitung</a> · <a href="pricing.md">Preise als Text</a></p>
-    <p style="margin:0">iou.fm wird entwickelt von der <a href="https://www.fork-and-merge.com" rel="noopener">Fork &amp; Merge UG (haftungsbeschränkt)</a>, Hamburg.</p>
+    <div class="foot">
+      <div><a class="logo" href="index.html" style="display:inline">iou<span class="d">.</span>fm</a>
+        <p>Rechnungen schreiben, Geld auszahlen, Belege ablegen. Für macOS und Windows.</p>
+        <p><a href="download.html" style="display:inline;font-weight:800">7 Tage kostenlos testen →</a></p></div>
+      <div><h4>Funktionen</h4>
+        <a href="e-rechnung.html">Rechnungen &amp; E-Rechnung</a><a href="eingangsrechnungen.html">Lieferanten bezahlen</a>
+        <a href="erstattungen.html">Shop-Erstattungen</a><a href="gehaelter.html">Gehälter überweisen</a>
+        <a href="belege.html">Belege &amp; Steuerberater</a><a href="ebics.html">EBICS-Direktversand</a></div>
+      <div><h4>Shop-Anbindung</h4>
+        <a href="shopify.html">Shopify</a><a href="woocommerce.html">WooCommerce</a><a href="shopware.html">Shopware</a>
+        <a href="shop-anbindung.html">Alle Anbindungen</a></div>
+      <div><h4>iou.fm</h4>
+        <a href="preise.html">Preis</a><a href="sicherheit.html">Sicherheit</a><a href="download.html">Download</a>
+        <a href="anleitung.html">Anleitung</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a></div>
+    </div>
+    <p style="margin:0">iou.fm wird entwickelt von der <a href="https://www.fork-and-merge.com" rel="noopener">Fork &amp; Merge UG (haftungsbeschränkt)</a>, Hamburg. Angebot richtet sich an Unternehmen, Preise netto zzgl. USt.</p>
   </div>
 </footer>
-
 <script>
-  // ---- Erklärfilm: lädt erst beim Klick (spart Datenvolumen), mit Ton ----
-  (function(){
-    var box = document.querySelector('#film .film'); if (!box) return;
-    var cover = box.querySelector('.cover');
-    function play(){
-      if (box.querySelector('video')) { box.querySelector('video').play(); return; }
-      var big = window.matchMedia('(min-width: 1100px)').matches && (window.devicePixelRatio || 1) >= 1;
-      var v = document.createElement('video');
-      v.src = big ? 'media/iou-spot-1080.mp4' : 'media/iou-spot-720.mp4';
-      v.poster = 'media/spot-poster.jpg';
-      v.controls = true; v.playsInline = true; v.preload = 'auto';
-      v.setAttribute('aria-label', 'iou.fm in 60 Sekunden');
-      v.addEventListener('ended', function(){ v.poster = 'media/spot-endcard.jpg'; });
-      box.appendChild(v); cover.remove();
-      var p = v.play(); if (p && p.catch) p.catch(function(){});
-    }
-    cover.addEventListener('click', play);
-    document.querySelectorAll('[data-play]').forEach(function(a){
-      a.addEventListener('click', function(e){
-        e.preventDefault();
-        document.getElementById('film').scrollIntoView({behavior:'smooth', block:'center'});
-        play();
-      });
-    });
-  })();
-
-  // ---- Zeitersparnis-Rechner ----
-  (function(){
-    var RATE = 35;           // €/Std. Bürokosten (beispielhaft)
-    var MANUAL = 5;          // Min. pro Überweisung manuell (inkl. Prüfen)
-    var APP_BASE = 10;       // Min. Grundaufwand pro Stapel
-    var APP_PER = 0.1;       // Min. pro Position (Sichtprüfung)
-    var range = document.getElementById('range');
-    var count = document.getElementById('count');
-    var chips = document.querySelectorAll('.chip');
-    var nf = new Intl.NumberFormat('de-DE');
-    var fH = function(h){ return nf.format(Math.round(h*10)/10); };
-    function calc(n){
-      var manualH = (n*MANUAL)/60;
-      var appH = (APP_BASE + n*APP_PER)/60;
-      var saveMo = manualH - appH;
-      var saveYr = saveMo*12;
-      var money = saveMo*RATE*12;
-      var days = saveYr/8;
-      count.textContent = nf.format(n);
-      document.getElementById('rManual').textContent = fH(manualH) + ' h';
-      document.getElementById('rApp').textContent = fH(appH) + ' h';
-      document.getElementById('rSaveMo').textContent = fH(saveMo) + ' h';
-      document.getElementById('rSaveYr').textContent = fH(saveYr) + ' h';
-      document.getElementById('rDays').textContent = nf.format(Math.round(days));
-      document.getElementById('rMoney').textContent = '≈ ' + nf.format(Math.round(money/10)*10) + ' €';
-    }
-    range.addEventListener('input', function(){
-      var n = parseInt(range.value,10);
-      chips.forEach(function(c){ c.classList.toggle('active', parseInt(c.dataset.n,10)===n); });
-      calc(n);
-    });
-    chips.forEach(function(c){
-      c.addEventListener('click', function(){
-        var n = parseInt(c.dataset.n,10);
-        range.value = n;
-        chips.forEach(function(x){ x.classList.remove('active'); });
-        c.classList.add('active');
-        calc(n);
-      });
-    });
-    calc(250);
-  })();
-
-  // ---- Immer die neueste Release-Version + passende Dateien von GitHub holen ----
-  (function(){
-    var REPO = "StefanTheSpider/iou.fm";
-    var RELEASES = "https://github.com/" + REPO + "/releases/latest";
-    function osGuess(){
-      var p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent).toLowerCase();
-      if (p.indexOf("mac") > -1) return "mac";
-      if (p.indexOf("win") > -1) return "win";
-      return null;
-    }
-    (async function(){
-      var os = osGuess();
-      if (os === "mac") document.getElementById("dl-mac").classList.add("primary");
-      if (os === "win") document.getElementById("dl-win").classList.add("primary");
-      try {
-        var r = await fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { "Accept": "application/vnd.github+json" } });
-        if (!r.ok) throw new Error("api");
-        var rel = await r.json();
-        var assets = rel.assets || [];
-        var find = function(re){ var a = assets.find(function(x){ return re.test(x.name); }); return a ? a.browser_download_url : null; };
-        var mac = find(/universal\.dmg$/i) || find(/\.dmg$/i);
-        var win = find(/x64-setup\.exe$/i) || find(/\.exe$/i) || find(/\.msi$/i);
-        if (mac) document.getElementById("btn-mac").href = mac;
-        if (win) document.getElementById("btn-win").href = win;
-        var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString("de-DE") : "";
-        document.getElementById("ver").textContent = "Aktuelle Version " + (rel.tag_name || "") + (d ? " · " + d : "");
-      } catch (e) {
-        document.getElementById("ver").innerHTML = 'Aktuelle Version auf der <a href="' + RELEASES + '">Releases-Seite</a>.';
-      }
-    })();
-  })();
+(function(){
+  var b=document.querySelector('.burger'),m=document.getElementById('mnav');
+  if(b&&m)b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});
+  var box=document.querySelector('#film .film');
+  if(box){var cover=box.querySelector('.cover');
+    function play(){ if(box.querySelector('video')){box.querySelector('video').play();return;}
+      var big=window.matchMedia('(min-width: 1100px)').matches;
+      var v=document.createElement('video'); v.src=big?'media/iou-spot-1080.mp4':'media/iou-spot-720.mp4';
+      v.poster='media/spot-poster.jpg'; v.controls=true; v.playsInline=true; v.preload='auto';
+      v.setAttribute('aria-label','iou.fm in 60 Sekunden');
+      v.addEventListener('ended',function(){v.poster='media/spot-endcard.jpg';});
+      box.appendChild(v); cover.remove(); var p=v.play(); if(p&&p.catch)p.catch(function(){}); }
+    cover.addEventListener('click',play);
+    document.querySelectorAll('[data-play]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
+      document.getElementById('film').scrollIntoView({behavior:'smooth',block:'center'}); play();});});
+  }
+})();
+</script>
+<script>
+(function(){var r=document.getElementById('range');if(!r)return;var c=document.getElementById('count'),ch=document.querySelectorAll('#rechner .chip'),nf=new Intl.NumberFormat('de-DE');
+var f=function(h){return nf.format(Math.round(h*10)/10)+' h';};
+function u(n){var m=n*5/60,a=(10+n*0.1)/60,s=m-a;c.textContent=nf.format(n);
+document.getElementById('rManual').textContent=f(m);document.getElementById('rApp').textContent=f(a);document.getElementById('rSaveMo').textContent=f(s);
+document.getElementById('rSaveYr').textContent=f(s*12);document.getElementById('rDays').textContent=nf.format(Math.round(s*12/8));
+document.getElementById('rMoney').textContent='≈ '+nf.format(Math.round(s*35*12/10)*10)+' €';}
+r.addEventListener('input',function(){var n=parseInt(r.value,10);ch.forEach(function(x){x.classList.toggle('active',parseInt(x.dataset.n,10)===n);});u(n);});
+ch.forEach(function(x){x.addEventListener('click',function(){var n=parseInt(x.dataset.n,10);r.value=n;ch.forEach(function(y){y.classList.remove('active');});x.classList.add('active');u(n);});});u(250);})();
 </script>
 </body>
 </html>

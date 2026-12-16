@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast, toastError } from "../lib/toast.js";
-import { automatikVorbereiten } from "../lib/kreislauf/billbeeRegeln.js";
+import { automatikVorbereiten } from "../lib/kreislauf/standardRegeln.js";
 import { regelAusRezept } from "../lib/kreislauf/regeln.js";
 import * as A from "../lib/kreislauf/automatik.js";
 import { platzhalterUmstellen } from "../lib/kreislauf/platzhalterUmstellung.js";

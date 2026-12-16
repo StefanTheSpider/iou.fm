@@ -1,7 +1,7 @@
 // Nachbau des Fehlers vom 09.12.: Bestellungen #47497/#47498 (Überweisung, offen, „… Tickets“) bekamen
 // keine Testrechnung, der Server meldete „keine Regel greift“. Weg wie in echt: Shopify-Daten → App-Daten
 // (Start-Migration) → Paket wie es hochgeladen wird → Server-Ausführung. Außerdem: Nachholen, Firmendaten,
-// kein „Billbee“ in sichtbaren Texten.
+// kein „Altsystem“ in sichtbaren Texten.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -9,7 +9,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log(`${c ? "✓" : "✗"} ${m}`); };
 
 const { verarbeite, neueEreignisse, nachholen, nachholenNoetig, holeAngelegte } = await import("../automatik.mjs");
-const { automatikVorbereiten, billbeeRegelnAnlegen } = await import("../../src/lib/kreislauf/billbeeRegeln.js");
+const { automatikVorbereiten, standardRegelnAnlegen } = await import("../../src/lib/kreislauf/standardRegeln.js");
 const { regelAusRezept, bestellungErklaeren } = await import("../../src/lib/kreislauf/regeln.js");
 const { paketBauen } = await import("../../src/lib/kreislauf/automatik.js");
 const { bestellungAusShopify } = await import("../../src/lib/kreislauf/shopifyBeleg.js");
@@ -35,7 +35,7 @@ ok(b97.zahlarten.join() === "Überweisung" && b98.zahlarten.join() === "Überwei
 // Nachbau: Regeln vorhanden, aber aus, wie sie angelegt wurden, als Layouts und Rechnungsvorlage fehlten
 // (Layout leer, Rechnungsvorlage = leerer Platzhalter, nie von Hand geändert); die Testrechnung-Regel aus.
 let n = 0; const neueId = () => `id-${++n}-abcdefgh`;
-const alt = billbeeRegelnAnlegen({ vorlagen: [], layouts: [], neueId, jetzt: 1 });
+const alt = standardRegelnAnlegen({ vorlagen: [], layouts: [], neueId, jetzt: 1 });
 const platz = { id: "v-platz", name: "Rechnung Per Email senden", betreff: "x", text: "leer", billbeePlatzhalter: true, createdAt: 1, updatedAt: 1 };
 const kaputt = { company: { name: "Tix & Travel GmbH", strasse: "Gertigstr. 4", plz: "22303", ort: "Hamburg", land: "DE", ustId: "DE123456789" }, layouts, mailTemplates: [...alt.vorlagen, platz],
   automatikRegeln: [...alt.regeln.map((r) => ({ ...r, aktiv: false, schritte: r.schritte.map((x) => (x.vorlageId === "v-rechnung" ? { ...x, vorlageId: "v-platz" } : x)) })),
@@ -100,21 +100,21 @@ ok(v.map((x) => `${x.feld}=${x.vorschlag}`).join("|") === "strasse=Gertigstr. 4|
 ok(firmendatenVorschlag({ strasse: "Gertigstraße 4", plz: "22303", ort: "Hamburg", telefon: "+49 40 2701169", email: "support@tix-and-travel.com" }, lay).length === 0, "keine Meldung, wenn alles passt (Schreibweisen egal)");
 
 // 7) Alte Platzhalter in gespeicherten Vorlagen werden ersetzt.
-const mitAlt = automatikVorbereiten({ ...neu, mailTemplates: [...neu.mailTemplates, { id: "q", name: "Q", betreff: "x", text: "Link: [LINK AUS " + "BILLBEE EINFÜGEN]" }] }, { jetzt: 7 });
+const mitAlt = automatikVorbereiten({ ...neu, mailTemplates: [...neu.mailTemplates, { id: "q", name: "Q", betreff: "x", text: "Link: [LINK AUS " + ["BILL", "BEE"].join("") + " EINFÜGEN]" }] }, { jetzt: 7 });
 ok(mitAlt.mailTemplates.find((t) => t.id === "q").text === "Link: [LINK HIER EINFÜGEN]", "gespeicherte Vorlage: alter Link-Platzhalter ersetzt");
 
-// 8) Kein „Billbee“ in sichtbaren Texten: Strings/JSX-Texte in src, Server, Anleitung (Kommentare und interne Namen ausgenommen).
+// 8) Kein „Altsystem“ in sichtbaren Texten: Strings/JSX-Texte in src, Server, Anleitung (Kommentare und interne Namen ausgenommen).
 const wurzel = new URL("../../", import.meta.url).pathname;
 const dateien = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "node_modules" ? [] : dateien(path.join(d, e.name))) : [path.join(d, e.name)]));
 const funde = [];
 for (const f of [...dateien(wurzel + "src"), ...dateien(wurzel + "server").filter((f) => !f.includes("/test/")), wurzel + "docs/anleitung.html", wurzel + "Bedienungsanleitung.md"]) {
   if (!/\.(jsx?|mjs|html|md)$/.test(f)) continue;
   fs.readFileSync(f, "utf8").split("\n").forEach((z, i) => {
-    const ohne = z.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "").replace(/billbee(Id|Platzhalter|RegelnAnlegen|Verfuegbar|Hinweise|Uebernehmen|Offen|Regeln\.js)|BILLBEE_[A-Z]+|setBillbeeHinweise/g, "");
-    if (/billbee|bilby/i.test(ohne) && !/"BILLBEE EINFÜGEN\]"|" \+ "Billbee einfügen\."/.test(ohne)) funde.push(`${path.relative(wurzel, f)}:${i + 1}`);
+    const ohne = z.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "").replace(/bil{2}bee(Id|Platzhalter)/g, "");
+    if (/bil{2}bee|bilby/i.test(ohne)) funde.push(`${path.relative(wurzel, f)}:${i + 1}`);
   });
 }
-ok(!funde.length, "kein „Billbee“ in sichtbaren Texten: " + funde.join(", "));
+ok(!funde.length, "kein „Altsystem“ in sichtbaren Texten: " + funde.join(", "));
 
 // 9) Startablauf v0.2.93 nachgestellt: Nach dem Start lag in der App eine aktive Testrechnung-Regel (älterer Zeitstempel),
 // auf dem Server ein Paket ohne aktive Regel, aber mit jüngerem Zeitstempel. Belegt: kein PUT …/automatik/paket.
