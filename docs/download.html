@@ -54,9 +54,9 @@
     <div><strong>macOS</strong><ol><li>Die <strong>.dmg</strong>-Datei öffnen und iou.fm in den Ordner „Programme“ ziehen.</li><li>iou.fm starten und „Aus dem Internet geladen – öffnen?“ mit <strong>Öffnen</strong> bestätigen.</li></ol></div>
     <div><strong>Windows</strong><ol><li>Die Setup-Datei (<strong>.exe</strong>) starten.</li><li>Erscheint „Windows hat Ihren PC geschützt“, auf <strong>Weitere Informationen</strong> und <strong>Trotzdem ausführen</strong> klicken.</li><li>Die Installation abschließen.</li></ol></div>
   </div>
-  <p class="ver" style="text-align:left;margin-top:14px">Danach: <strong>„Neue Firma einrichten“</strong>, Admin-Konto anlegen, fertig. Alle Schritte erklärt die <a href="anleitung.html">Anleitung</a>.</p></div>
+  <p class="ver" style="text-align:left;margin-top:0.875rem">Danach: <strong>„Neue Firma einrichten“</strong>, Admin-Konto anlegen, fertig. Alle Schritte erklärt die <a href="anleitung.html">Anleitung</a>.</p></div>
 </div></section>
-<section style="padding:84px 0"><div class="wrap"><div class="final"><h2>Fragen vor dem Start?</h2><p>In der Anleitung ist jede Funktion Schritt für Schritt erklärt.</p><div class="cta"><a class="btn-primary btn-gold" href="download.html">App laden und testen</a><a class="btn-ghost" href="preise.html">Preis ansehen</a></div></div></div></section>
+<section><div class="wrap"><div class="final"><h2>Fragen vor dem Start?</h2><p>In der Anleitung ist jede Funktion Schritt für Schritt erklärt.</p><div class="cta"><a class="btn-primary btn-gold" href="download.html">App laden und testen</a><a class="btn-ghost" href="preise.html">Preis ansehen</a></div></div></div></section>
 
 </main>
 <footer>
@@ -86,7 +86,7 @@
   var box=document.querySelector('#film .film');
   if(box){var cover=box.querySelector('.cover');
     function play(){ if(box.querySelector('video')){box.querySelector('video').play();return;}
-      var big=window.matchMedia('(min-width: 1100px)').matches;
+      var big=window.matchMedia('(min-width: 70em)').matches;
       var v=document.createElement('video'); v.src=big?'media/iou-spot-1080.mp4':'media/iou-spot-720.mp4';
       v.poster='media/spot-poster.jpg'; v.controls=true; v.playsInline=true; v.preload='auto';
       v.setAttribute('aria-label','iou.fm in 60 Sekunden');

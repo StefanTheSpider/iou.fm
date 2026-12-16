@@ -12,7 +12,7 @@ DOCS = ROOT.parent / "docs"
 BASE = "https://iou.fork-and-merge.com/"
 RELEASES = "https://github.com/StefanTheSpider/iou.fm/releases/latest"
 
-CSS = (ROOT / "base.css").read_text() + (ROOT / "extra.css").read_text()
+CSS = (ROOT / "site.css").read_text()
 (DOCS / "assets").mkdir(exist_ok=True)
 (DOCS / "assets" / "site.css").write_text(CSS)
 
@@ -76,7 +76,7 @@ JS = """<script>
   var box=document.querySelector('#film .film');
   if(box){var cover=box.querySelector('.cover');
     function play(){ if(box.querySelector('video')){box.querySelector('video').play();return;}
-      var big=window.matchMedia('(min-width: 1100px)').matches;
+      var big=window.matchMedia('(min-width: 70em)').matches;
       var v=document.createElement('video'); v.src=big?'media/iou-spot-1080.mp4':'media/iou-spot-720.mp4';
       v.poster='media/spot-poster.jpg'; v.controls=true; v.playsInline=true; v.preload='auto';
       v.setAttribute('aria-label','iou.fm in 60 Sekunden');
@@ -113,7 +113,7 @@ def esc(s):
     return html.escape(s, quote=True)
 
 
-_SV = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>'
+_SV = '<svg viewBox="0 0 24 24" fill="none" stroke="#8F6F22" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>'
 ICONS = {
     "🧾": '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     "📥": '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5a3 3 0 0 0 6 0h5"/>',
@@ -184,6 +184,54 @@ def frame(img, alt):
     return f'<div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="media/{img}" width="1400" height="566" alt="{esc(alt)}" /></div>'
 
 
+def _chrome(title, tabs, on, inner):
+    t = "".join(f'<b class="{"on" if x == on else ""}">{x}</b>' for x in tabs)
+    return f'<div class="mock"><div class="top"><i></i><i></i><i></i><span class="t">iou<span>.</span>fm</span><div class="tabs">{t}</div></div><div class="body">{inner}</div></div>'
+
+
+def _row(on, name, sub, iban, amount, pill):
+    k, txt = pill
+    return f'<div class="mrow"><span class="bx{"" if on else " off"}">{"✓" if on else ""}</span><span class="n">{name}<small>{sub}</small></span><span class="ib">{iban}</span><span class="am">{amount}</span><span class="pill2 {k}">{txt}</span></div>'
+
+
+def mock_erstattungen():
+    rows = "".join([
+        _row(True, "Lena Hoffmann", "Bestellung #10482 · voll", "DE89 •••• 00", "189,00 €", ("ok", "IBAN ✓")),
+        _row(True, "Jonas Weber", "Bestellung #10477 · Stornogebühr 10 %", "DE02 •••• 51", "76,50 €", ("ok", "IBAN ✓")),
+        _row(True, "Sara Yilmaz", "Bestellung #10469 · fester Betrag", "AT61 •••• 3201", "40,00 €", ("ok", "IBAN ✓")),
+        _row(False, "Tim Krüger", "Bestellung #10431", "DE44 •••• 31", "112,30 €", ("warn", "schon erstattet")),
+    ])
+    inner = f'<h4>Erstattungen</h4><p class="sub">Aus dem Shop geladen · per Bestellnummer</p>{rows}<div class="mbar"><span class="s">ausgewählt<b>3</b></span><span class="s">Summe<b>305,50 €</b></span><span class="go">SEPA-Datei erstellen</span></div>'
+    return _chrome("Erstattungen", ["Start", "Erstattungen", "Archiv"], "Erstattungen", inner)
+
+
+def mock_eingang():
+    rows = "".join([
+        _row(True, "Papier &amp; Druck GmbH", "RE-2026-1184 · geprüft", "DE12 •••• 90", "1.240,00 €", ("ok", "freigegeben")),
+        _row(True, "Lager Nord KG", "LN-55721 · geprüft", "DE75 •••• 99", "3.580,20 €", ("ok", "freigegeben")),
+        _row(False, "Webhosting Süd", "WS-9912 · per E-Mail", "DE91 •••• 89", "49,90 €", ("gold", "zu prüfen")),
+        _row(False, "Spedition Ost", "SO-2026-077", "DE27 •••• 00", "860,00 €", ("warn", "schon bezahlt")),
+    ])
+    inner = f'<h4>Eingangsrechnungen</h4><p class="sub">2 Rechnungen warten auf deine Prüfung</p>{rows}<div class="mbar"><span class="s">freigegeben<b>2</b></span><span class="s">Summe<b>4.820,20 €</b></span><span class="go">SEPA-Datei erstellen</span></div>'
+    return _chrome("Eingang", ["Start", "Eingangsrechnungen", "Rechnungsarchiv"], "Eingangsrechnungen", inner)
+
+
+def mock_rechnung():
+    return """<div class="doc"><div class="hd"><span class="logo2">Deine Firma</span><span class="meta">Rechnung RE-2026-00042<br>Datum 16.12.2026<br>Bestellung #10482</span></div>
+<h5>Rechnung</h5><table><tbody><tr><td>2 × Konzertticket</td><td>158,00 €</td></tr><tr><td>Versand</td><td>4,90 €</td></tr><tr><td>Netto</td><td>136,89 €</td></tr><tr><td>USt. 19 %</td><td>26,01 €</td></tr><tr class="sum"><td>Gesamt</td><td>162,90 €</td></tr></tbody></table>
+<div class="pay"><span class="qr" aria-hidden="true"></span><span><b style="color:var(--ink)">Verwendungszweck – bitte genau so angeben</b><br>10482 / RE-2026-00042<br><span style="color:var(--muted)">QR-Code mit der Banking-App scannen</span></span></div>
+<div class="badges2"><span class="pill2 ok">ZUGFeRD · EN 16931</span><span class="pill2 ok">KoSIT: annehmbar</span><span class="pill2 gold">festgeschrieben</span></div></div>"""
+
+
+def mock_ebics():
+    inner = """<h4>Zahlungslauf bereit</h4><p class="sub">3 Erstattungen · 305,50 € · Ausführung 17.12.2026</p>
+<div class="mrow s3"><span class="bx">✓</span><span class="n">SEPA-Datei erstellt<small>pain.001 · 3 Zahlungen</small></span><span class="pill2 ok">fertig</span></div>
+<div class="mrow s3"><span class="bx">✓</span><span class="n">Per EBICS an die Bank<small>Auftrag übermittelt</small></span><span class="pill2 ok">gesendet</span></div>
+<div class="mrow s3"><span class="bx off"></span><span class="n">Freigabe bei der Bank<small>wie gewohnt mit TAN</small></span><span class="pill2 gold">du gibst frei</span></div>
+<div class="mbar"><span class="s">Bank<b>EBICS aktiv</b></span><span class="go">Per EBICS an Bank senden</span></div>"""
+    return _chrome("EBICS", ["Start", "Erstattungen", "Archiv"], "Erstattungen", inner)
+
+
 def phero(crumb, eyebrow, h1, lead, items, visual=None, second=None):
     vis = f'<div class="shot-wrap">{visual}</div>' if visual else ""
     solo = "" if visual else " solo"
@@ -207,7 +255,7 @@ def points_section(tag, h2, points, visual=None, rev=False, tint=False):
     vis = f'<div class="visual">{visual}</div>' if visual else ""
     cls = "row rev" if rev else "row"
     if not visual:
-        return f"""<section{' class="tint"' if tint else ''}><div class="wrap narrow"><span class="tag">{tag}</span><h2 style="margin-bottom:26px">{h2}</h2><div class="points">{pts}</div></div></section>"""
+        return f"""<section{' class="tint"' if tint else ''}><div class="wrap narrow"><span class="tag">{tag}</span><h2 style="margin-bottom:1.625rem">{h2}</h2><div class="points">{pts}</div></div></section>"""
     return f"""<section{' class="tint"' if tint else ''}><div class="wrap"><div class="{cls}">{vis}<div><span class="tag">{tag}</span><h2>{h2}</h2><div class="points">{pts}</div></div></div></div></section>"""
 
 
@@ -231,8 +279,8 @@ RECHNER = """<section class="tint" id="rechner"><div class="wrap narrow"><div cl
 <div class="calc"><div class="chips"><button class="chip" data-n="30">30</button><button class="chip active" data-n="250">250</button><button class="chip" data-n="500">500</button><button class="chip" data-n="1000">1000</button></div>
 <p class="countline"><b id="count">250</b> Überweisungen im Monat</p><input type="range" id="range" min="20" max="1000" step="10" value="250" aria-label="Anzahl Überweisungen pro Monat" />
 <div class="results"><div class="res"><div class="v muted" id="rManual">–</div><div class="k">von Hand (Std. im Monat)</div></div><div class="res"><div class="v good" id="rApp">–</div><div class="k">mit iou.fm (Std. im Monat)</div></div><div class="res"><div class="v gold" id="rSaveMo">–</div><div class="k">gespart im Monat</div></div><div class="res"><div class="v gold" id="rSaveYr">–</div><div class="k">gespart im Jahr (≈ <span id="rDays">–</span> Arbeitstage)</div></div></div>
-<p class="small" style="margin-top:16px">Annahme: 5 Minuten pro Überweisung von Hand inklusive Prüfen, mit iou.fm 10 Minuten pro Zahlungslauf plus 6 Sekunden Sichtprüfung je Position. Bei 35 € Bürokosten pro Stunde sind das <span id="rMoney" style="color:var(--gold-d);font-weight:800">–</span> im Jahr. Rechenbeispiel, keine Garantie.</p>
-<div class="cta" style="justify-content:center;margin-top:20px"><a class="btn-primary" href="download.html">Diese Zeit zurückholen – 7 Tage kostenlos</a></div></div></div></section>"""
+<p class="small" style="margin-top:1rem">Annahme: 5 Minuten pro Überweisung von Hand inklusive Prüfen, mit iou.fm 10 Minuten pro Zahlungslauf plus 6 Sekunden Sichtprüfung je Position. Bei 35 € Bürokosten pro Stunde sind das <span id="rMoney" style="color:var(--gold-d);font-weight:800">–</span> im Jahr. Rechenbeispiel, keine Garantie.</p>
+<div class="cta" style="justify-content:center;margin-top:1.25rem"><a class="btn-primary" href="download.html">Diese Zeit zurückholen – 7 Tage kostenlos</a></div></div></div></section>"""
 
 RECHNER_JS = """<script>
 (function(){var r=document.getElementById('range');if(!r)return;var c=document.getElementById('count'),ch=document.querySelectorAll('#rechner .chip'),nf=new Intl.NumberFormat('de-DE');
@@ -248,7 +296,7 @@ ch.forEach(function(x){x.addEventListener('click',function(){var n=parseInt(x.da
 
 def faq(items, h2="Häufige Fragen"):
     d = "".join(f'<details class="faq"{" open" if i == 0 else ""}><summary>{q}</summary><p>{a}</p></details>' for i, (q, a) in enumerate(items))
-    return f"""<section class="block"><div class="wrap narrow"><p class="eyebrow">FAQ</p><h2>{h2}</h2><div style="margin-top:24px">{d}</div></div></section>"""
+    return f"""<section class="block"><div class="wrap narrow"><p class="eyebrow">FAQ</p><h2>{h2}</h2><div style="margin-top:1.5rem">{d}</div></div></section>"""
 
 
 def faq_schema(items):
@@ -264,11 +312,11 @@ def related(exclude):
 
 
 def final(h2="Probier iou.fm aus – 7 Tage kostenlos", p="Ohne Zahlungsdaten. Danach ab 9,99 € netto im Monat, monatlich kündbar."):
-    return f"""<section style="padding:84px 0"><div class="wrap"><div class="final"><h2>{h2}</h2><p>{p}</p><div class="cta"><a class="btn-primary btn-gold" href="download.html">App laden und testen</a><a class="btn-ghost" href="preise.html">Preis ansehen</a></div></div></div></section>"""
+    return f"""<section><div class="wrap"><div class="final"><h2>{h2}</h2><p>{p}</p><div class="cta"><a class="btn-primary btn-gold" href="download.html">App laden und testen</a><a class="btn-ghost" href="preise.html">Preis ansehen</a></div></div></div></section>"""
 
 
 def notice_erechnung():
-    return """<section style="padding:56px 0 0"><div class="wrap"><div class="notice"><div><h3>Ab 1. Januar 2027 gilt die E-Rechnungspflicht</h3><p>Firmen mit mehr als 800.000 € Vorjahresumsatz müssen Rechnungen an andere Firmen dann als E-Rechnung ausstellen, ab 2028 alle. <b>Mit iou.fm ist jede Rechnung schon heute eine ZUGFeRD-E-Rechnung.</b></p></div><a class="btn-primary btn-gold" href="e-rechnung.html">Mehr zur E-Rechnung</a></div></div></section>"""
+    return """<section style="padding-bottom:0"><div class="wrap"><div class="notice"><div><h3>Ab 1. Januar 2027 gilt die E-Rechnungspflicht</h3><p>Firmen mit mehr als 800.000 € Vorjahresumsatz müssen Rechnungen an andere Firmen dann als E-Rechnung ausstellen, ab 2028 alle. <b>Mit iou.fm ist jede Rechnung schon heute eine ZUGFeRD-E-Rechnung.</b></p></div><a class="btn-primary btn-gold" href="e-rechnung.html">Mehr zur E-Rechnung</a></div></div></section>"""
 
 
 SOFTWARE = {"@type": "SoftwareApplication", "name": "iou.fm", "applicationCategory": "BusinessApplication",
@@ -305,10 +353,7 @@ home_body = f"""
       <p class="micro">{MICRO}</p>
     </div>
     <div class="shot-wrap">
-      {frame("s1.webp", "iou.fm: offene Shop-Erstattungen, aus Shopify geladen und bereit für die SEPA-Datei")}
-      <div class="chip c1"><b>✓</b> IBAN geprüft</div>
-      <div class="chip c2"><b>✓</b> E-Rechnung nach EN 16931</div>
-      <div class="chip c3"><b>✓</b> SEPA-Datei erstellt</div>
+      {mock_erstattungen()}
     </div>
   </div>
 </header>
@@ -386,7 +431,7 @@ home_body = f"""
       <p class="from">Preis</p>
       <div class="big">ab 9,99 €<small> / Monat</small></div>
       <p class="small">netto · alle Funktionen · unbegrenzt viele Nutzer · monatlich kündbar</p>
-      <div class="cta" style="justify-content:center;margin-top:22px"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a><a class="btn-ghost" href="preise.html">Preis für meine Firma berechnen</a></div>
+      <div class="cta" style="justify-content:center;margin-top:1.375rem"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a><a class="btn-ghost" href="preise.html">Preis für meine Firma berechnen</a></div>
     </div>
   </div>
 </section>
@@ -409,21 +454,21 @@ preis_body = f"""
     <p class="lead" style="margin-left:auto;margin-right:auto">Eine kleine Grundgebühr, alle Funktionen inklusive. Je weniger du machst, desto weniger zahlst du.</p>
   </div></div>
 </header>
-<section style="padding-top:10px">
+<section style="padding-top:.5rem">
   <div class="wrap narrow">
     <div class="pricebox">
       <p class="from">Wie viele Vorgänge hast du im Monat?</p>
-      <p class="countline" style="margin-top:8px"><b id="pc">100</b> Vorgänge</p>
+      <p class="countline" style="margin-top:0.5rem"><b id="pc">100</b> Vorgänge</p>
       <input type="range" id="pr" min="0" max="3000" step="10" value="100" aria-label="Vorgänge pro Monat" />
       <div class="est" id="pe">39,99 €<small> / Monat netto</small></div>
-      <p class="small" style="margin-top:8px">Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht.</p>
+      <p class="small" style="margin-top:0.5rem">Ein Vorgang ist eine festgeschriebene Rechnung, eine Zahlung in einer SEPA-Datei oder ein Beleg, der per Mail eingeht.</p>
       <div class="inc">
         {checks(["Alle Funktionen inklusive", "Unbegrenzt viele Nutzer", "Angebote, Entwürfe, Mahnungen und Exporte kostenlos", "Keine Einrichtungskosten"])}
         {checks(["7 Tage kostenlos testen", "Ohne Zahlungsdaten testen", "Monatlich kündbar", "Bezahlung per SEPA-Lastschrift"])}
       </div>
-      <div class="cta" style="justify-content:center;margin-top:26px"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a></div>
+      <div class="cta" style="justify-content:center;margin-top:1.625rem"><a class="btn-primary" href="download.html">7 Tage kostenlos testen</a></div>
     </div>
-    <div class="cards" style="grid-template-columns:1fr 1fr">
+    <div class="cards">
       <div class="card"><div class="ic">🏦</div><h3>Zusatzmodul EBICS</h3><p>Sammelüberweisungen direkt aus der App an deine Bank senden, ohne Datei-Upload. 19,99 € netto im Monat, jederzeit zu- oder abbuchbar.</p></div>
       <div class="card"><div class="ic">🔄</div><h3>Zusatzmodul Bankkonto-Abruf</h3><p>Kontoumsätze automatisch abrufen und Rechnungen zuordnen. 4,99 € netto im Monat je Konto. Ohne Modul liest du den Kontoauszug als Datei ein.</p></div>
     </div>
@@ -466,9 +511,10 @@ E_FAQ = [
 ]
 page("e-rechnung.html", "Rechnungen & E-Rechnung schreiben (ZUGFeRD, XRechnung) – iou.fm",
      "Angebote und Rechnungen als ZUGFeRD oder XRechnung schreiben, beim KoSIT-Prüfdienst prüfen, automatisch versenden, Zahlungen zuordnen und mahnen. iou.fm für Mac und Windows.",
-     phero("Rechnungen &amp; E-Rechnung", "Rechnungen &amp; E-Rechnung", "Jede Rechnung eine E-Rechnung. <span class=\"u\">Ohne Extra-Aufwand.</span>",
+     phero("Rechnungen &amp; E-Rechnung", "Rechnungen &amp; E-Rechnung", "Jede Rechnung eine E&#8209;Rechnung. <span class=\"u\">Ohne Mehraufwand.</span>",
            "Angebot schreiben, in eine Rechnung umwandeln, festschreiben, versenden. iou.fm erzeugt dabei automatisch die E-Rechnung, die ab 2027 Pflicht wird.",
-           ["ZUGFeRD-PDF nach EN 16931 als Standard, XRechnung für Behörden", "Prüfung beim amtlichen Prüfdienst der KoSIT per Klick", "Zahlungsabgleich, Mahnungen und Wenn-dann-Regeln inklusive"])
+           ["ZUGFeRD-PDF nach EN 16931 als Standard, XRechnung für Behörden", "Prüfung beim amtlichen Prüfdienst der KoSIT per Klick", "Zahlungsabgleich, Mahnungen und Wenn-dann-Regeln inklusive"],
+           mock_rechnung())
      + vn("Vorher → Nachher", "Was sich beim Rechnungen schreiben ändert", [
          ("Rechnungen in Word oder Excel zusammenbauen", "Positionen aus deiner Artikelliste, Summen je Steuersatz rechnet die App"),
          ("Nummern von Hand vergeben und Lücken riskieren", "Nummern kommen zentral und lückenlos, auch mit mehreren Geräten"),
@@ -500,7 +546,7 @@ page("eingangsrechnungen.html", "Lieferantenrechnungen bezahlen per SEPA-Sammel�
      phero("Lieferanten bezahlen", "Eingangsrechnungen", "Lieferanten bezahlen, <span class=\"u\">ohne IBANs abzutippen.</span>",
            "Rechnung weiterleiten, prüfen, freigeben. iou.fm macht aus allen freigegebenen Rechnungen eine SEPA-Datei und legt sie danach sauber ab.",
            ["Empfänger, IBAN, Betrag und Rechnungsnummer liest iou.fm selbst aus", "Nur Geprüftes wird bezahlt, mit Vier-Augen-Prinzip", "Belege des Laufs gehen automatisch an Kanzlei und DATEV"],
-           '<div class="photo"><img src="media/morning.webp" width="1400" height="781" alt="Aufgeräumter Arbeitsplatz am Morgen" /></div>')
+           mock_eingang())
      + vn("Vorher → Nachher", "Was du beim Bezahlen nicht mehr tun musst", [
          ("IBAN, Betrag und Rechnungsnummer aus jedem PDF abtippen", "iou.fm liest alles aus – bei E-Rechnungen exakt"),
          ("Jede Rechnung einzeln im Online-Banking anlegen", "Alle freigegebenen Rechnungen in einer SEPA-Datei"),
@@ -529,7 +575,7 @@ page("erstattungen.html", "Shop-Erstattungen per SEPA-Sammelüberweisung auszahl
      phero("Shop-Erstattungen", "Erstattungen", "Alle Erstattungen. <span class=\"u\">Eine Überweisung.</span>",
            "Statt jede Rückzahlung einzeln im Online-Banking zu tippen, sammelst du sie in iou.fm und zahlst sie mit einer SEPA-Datei aus.",
            ["Bestellnummer eingeben, Kunde und Betrag kommen aus dem Shop", "Voll, mit Stornogebühr oder als fester Betrag", "Warnung bei bereits erstatteten oder doppelten Bestellungen"],
-           frame("s1.webp", "Offene Shop-Erstattungen in iou.fm"), second=("▶ Film ansehen", "index.html#film"))
+           mock_erstattungen(), second=("▶ Film ansehen", "index.html#film"))
      + vn("Vorher → Nachher", "Erstattungen ohne Feierabend-Stress", [
          ("Kunde und Betrag aus dem Shop ins Banking kopieren", "Bestellnummer eingeben, iou.fm lädt Kunde und Betrag"),
          ("Stornogebühr von Hand ausrechnen", "Erstattungsart wählen, der Betrag stimmt automatisch"),
@@ -606,7 +652,7 @@ page("ebics.html", "EBICS: SEPA-Sammelüberweisungen direkt an die Bank senden �
      phero("Direkt an die Bank", "Zusatzmodul EBICS", "Direkt an die Bank. <span class=\"u\">Ohne Datei-Upload.</span>",
            "Mit EBICS schickt iou.fm deine Sammelüberweisung direkt an deine Bank. Du gibst sie dort nur noch frei.",
            ["Einmal einrichten, danach ein Klick pro Zahlungslauf", "Geführte Einrichtung mit Freischaltungsbrief aus der App", "EBICS-Schlüssel bleiben auf deinem Gerät"],
-           frame("s3.webp", "SEPA-Datei erstellen oder per EBICS an die Bank senden"))
+           mock_ebics())
      + vn("Vorher → Nachher", "Der kürzeste Weg zur Bank", [
          ("Datei speichern, Online-Banking öffnen, hochladen", "Ein Klick in iou.fm, der Auftrag liegt bei der Bank"),
          ("Dateien in Downloads verwechseln", "Der Auftrag geht direkt aus dem Zahlungslauf an die Bank")])
@@ -648,7 +694,8 @@ page("shopify.html", "Shopify Rechnungen automatisch erstellen (E-Rechnung) & Er
      "iou.fm erstellt zu jeder Shopify-Bestellung automatisch eine E-Rechnung, centgenau wie im Shop, zeigt alle Bestellungen mit Zahlstatus und zahlt Erstattungen per SEPA-Sammelüberweisung aus.",
      phero("Shopify", "Shopify", "Zu jeder Shopify-Bestellung <span class=\"u\">die richtige Rechnung.</span>",
            "Mit einem Klick verbunden. Danach entsteht zu jeder Bestellung automatisch eine E-Rechnung, die auf den Cent mit Shopify übereinstimmt.",
-           ["Verbinden mit einem Klick, ohne Token", "Wenn-dann-Regeln für Layout, Sprache und Versand", "Testbetrieb: erst Testrechnungen, dann echt"])
+           ["Verbinden mit einem Klick, ohne Token", "Wenn-dann-Regeln für Layout, Sprache und Versand", "Testbetrieb: erst Testrechnungen, dann echt"],
+           mock_rechnung())
      + vn("Vorher → Nachher", "Was Shopify-Händler sich sparen", [
          ("Zu jeder Bestellung eine Rechnung von Hand schreiben", "Die Rechnung entsteht automatisch, centgenau wie im Shop"),
          ("Rechnungen einzeln an Kunden mailen", "Eine Regel verschickt sie, mit deiner Vorlage"),
@@ -673,7 +720,7 @@ for slug, name in (("woocommerce", "WooCommerce"), ("shopware", "Shopware")):
          phero(name, name, f"{name}-Erstattungen <span class=\"u\">gesammelt auszahlen.</span>",
                f"Verbinde deinen {name}-Shop mit Lese-Rechten. Danach lädt iou.fm Kunde und Betrag per Bestellnummer und zahlt alle Erstattungen mit einer Überweisung aus.",
                ["Nur Lese-Rechte nötig", "Kunde und Betrag per Bestellnummer", "Warnung bei bereits erstatteten Bestellungen"],
-               frame("s1.webp", f"Erstattungen aus {name} in iou.fm"))
+               mock_erstattungen())
          + faq(FQ) + related("") + final(),
          schema(faq_schema(FQ)))
 
@@ -682,7 +729,7 @@ page("shop-anbindung.html", "Shop-Anbindung: Shopify, WooCommerce, Shopware – 
      phero("Shop-Anbindung", "Schnittstellen", "Passt zu dem, <span class=\"u\">was du schon nutzt.</span>",
            "Shop, Bank und Kanzlei: iou.fm arbeitet mit deinen Systemen zusammen.",
            ["Shopify, WooCommerce und Shopware", "Jede SEPA-Bank, EBICS als Zusatzmodul", "DATEV Unternehmen online und DATEV-Export"])
-     + """<section style="padding-top:20px"><div class="wrap"><div class="ints">
+     + """<section style="padding-top:1rem"><div class="wrap"><div class="ints">
       <div class="int"><h3>Shopsysteme</h3><ul><li><a href="shopify.html">Shopify</a><small>Rechnungs-Automatik, Bestellungen, Erstattungen</small></li><li><a href="woocommerce.html">WooCommerce</a><small>Erstattungen und Stornos</small></li><li><a href="shopware.html">Shopware</a><small>Erstattungen und Stornos</small></li></ul></div>
       <div class="int"><h3>Banken</h3><ul><li>Jede SEPA-Bank<small>SEPA-Datei zum Hochladen</small></li><li><a href="ebics.html">EBICS</a><small>z. B. Commerzbank, Sparkasse, Volksbank, DKB</small></li><li>Kontoumsätze<small>über finAPI oder als camt-Datei</small></li></ul></div>
       <div class="int"><h3>Buchhaltung</h3><ul><li><a href="belege.html">DATEV Unternehmen online</a><small>Belege automatisch übertragen</small></li><li>DATEV-Buchungsstapel<small>Export für die Kanzlei</small></li><li><a href="gehaelter.html">DATEV-Lohn-PDF</a><small>Löhne einlesen und auszahlen</small></li></ul></div>
@@ -708,7 +755,7 @@ dl_body = f"""
     <div><strong>macOS</strong><ol><li>Die <strong>.dmg</strong>-Datei öffnen und iou.fm in den Ordner „Programme“ ziehen.</li><li>iou.fm starten und „Aus dem Internet geladen – öffnen?“ mit <strong>Öffnen</strong> bestätigen.</li></ol></div>
     <div><strong>Windows</strong><ol><li>Die Setup-Datei (<strong>.exe</strong>) starten.</li><li>Erscheint „Windows hat Ihren PC geschützt“, auf <strong>Weitere Informationen</strong> und <strong>Trotzdem ausführen</strong> klicken.</li><li>Die Installation abschließen.</li></ol></div>
   </div>
-  <p class="ver" style="text-align:left;margin-top:14px">Danach: <strong>„Neue Firma einrichten“</strong>, Admin-Konto anlegen, fertig. Alle Schritte erklärt die <a href="anleitung.html">Anleitung</a>.</p></div>
+  <p class="ver" style="text-align:left;margin-top:0.875rem">Danach: <strong>„Neue Firma einrichten“</strong>, Admin-Konto anlegen, fertig. Alle Schritte erklärt die <a href="anleitung.html">Anleitung</a>.</p></div>
 </div></section>
 {final("Fragen vor dem Start?", "In der Anleitung ist jede Funktion Schritt für Schritt erklärt.")}
 """
