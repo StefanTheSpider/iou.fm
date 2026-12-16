@@ -36,7 +36,7 @@ ok(b97.zahlarten.join() === "Überweisung" && b98.zahlarten.join() === "Überwei
 // (Layout leer, Rechnungsvorlage = leerer Platzhalter, nie von Hand geändert); die Testrechnung-Regel aus.
 let n = 0; const neueId = () => `id-${++n}-abcdefgh`;
 const alt = standardRegelnAnlegen({ vorlagen: [], layouts: [], neueId, jetzt: 1 });
-const platz = { id: "v-platz", name: "Rechnung Per Email senden", betreff: "x", text: "leer", billbeePlatzhalter: true, createdAt: 1, updatedAt: 1 };
+const platz = { id: "v-platz", name: "Rechnung Per Email senden", betreff: "x", text: "leer", vorlagePlatzhalter: true, createdAt: 1, updatedAt: 1 };
 const kaputt = { company: { name: "Tix & Travel GmbH", strasse: "Gertigstr. 4", plz: "22303", ort: "Hamburg", land: "DE", ustId: "DE123456789" }, layouts, mailTemplates: [...alt.vorlagen, platz],
   automatikRegeln: [...alt.regeln.map((r) => ({ ...r, aktiv: false, schritte: r.schritte.map((x) => (x.vorlageId === "v-rechnung" ? { ...x, vorlageId: "v-platz" } : x)) })),
     { ...regelAusRezept("shopify-testrechnung"), aktiv: false, pos: -1, createdAt: 1, updatedAt: 1 }] };
@@ -56,7 +56,7 @@ ok(vorher.st.protokoll.some((p) => /Neue Shopify-Bestellung: keine Regel greift 
 
 // 2) Start-Migration repariert: Layout eingetragen, Rechnungsvorlage = eingebaute „Rechnung an Kunden“, Regeln an.
 const neu = automatikVorbereiten(kaputt, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 5 });
-const r = (id) => neu.automatikRegeln.find((x) => x.billbeeId === id);
+const r = (id) => neu.automatikRegeln.find((x) => x.standardId === id);
 ok(r(166819).aktiv && r(166819).schritte[0].layoutId === ticketsVorkasse, "„Layout Vorkasse Tickets“ repariert und an");
 ok(r(166827).aktiv && r(166827).schritte[1].vorlageId === "v-rechnung", "„Rechnung bei Vorkasse“ an, mit der eingebauten Rechnungsvorlage");
 ok(neu.automatikRegeln.find((x) => x.rezept === "shopify-testrechnung").aktiv, "Testrechnung-für-jede-Bestellung wieder an");
@@ -110,7 +110,7 @@ const funde = [];
 for (const f of [...dateien(wurzel + "src"), ...dateien(wurzel + "server").filter((f) => !f.includes("/test/")), wurzel + "docs/anleitung.html", wurzel + "Bedienungsanleitung.md"]) {
   if (!/\.(jsx?|mjs|html|md)$/.test(f)) continue;
   fs.readFileSync(f, "utf8").split("\n").forEach((z, i) => {
-    const ohne = z.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "").replace(/bil{2}bee(Id|Platzhalter)/g, "");
+    const ohne = z.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "");
     if (/bil{2}bee|bilby/i.test(ohne)) funde.push(`${path.relative(wurzel, f)}:${i + 1}`);
   });
 }
@@ -137,9 +137,9 @@ ok(!funde.length, "kein „Altsystem“ in sichtbaren Texten: " + funde.join(", 
 {
   const andere = [{ id: "a", name: "Rechnung Tickets bezahlt" }, { id: "b", name: "Tickets Vorkasse sofort fällig" }, { id: "c", name: "Rechnung noch nicht bezahlt Tickets 7 Tage" }, { id: "d", name: "Reise Vorkasse" }];
   const x = automatikVorbereiten({ company: {}, layouts: andere, mailTemplates: [], automatikRegeln: [] }, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 3 });
-  const lay = (id) => x.automatikRegeln.find((r) => r.billbeeId === id)?.schritte[0].layoutId;
+  const lay = (id) => x.automatikRegeln.find((r) => r.standardId === id)?.schritte[0].layoutId;
   ok(lay(166819) === "c" && lay(166834) === "d" && lay("bezahlt-tickets") === "a", `Stichwort-Suche: Tickets Vorkasse → c, Reise → d, Tickets bezahlt → a (${lay(166819)}, ${lay(166834)}, ${lay("bezahlt-tickets")})`);
-  ok(x.automatikRegeln.find((r) => r.billbeeId === 166819).aktiv, "damit ist „Layout Vorkasse Tickets“ an");
+  ok(x.automatikRegeln.find((r) => r.standardId === 166819).aktiv, "damit ist „Layout Vorkasse Tickets“ an");
 }
 
 // 11) Nie still „Standard-Layout“: Grund in der App und im Server-Protokoll.
@@ -178,9 +178,9 @@ ok(!funde.length, "kein „Altsystem“ in sichtbaren Texten: " + funde.join(", 
   // Server meldet 0 aktive Regeln → hochladen.
   ok(hochladenNoetig({ aktiv: true, testbetrieb: true, regelFp: regelFingerabdruck([]), regelnAktiv: 0 }, neu), "Server mit 0 aktiven Regeln → App lädt hoch");
   // Gelöschte Standardregel wird nicht wieder angelegt, gelöschte Testrechnung-Regel im Testbetrieb schon (ohne doppelte ID).
-  const del = { ...neu, automatikRegeln: neu.automatikRegeln.map((r) => (r.billbeeId === 166944 || r.id === "tt-regel-testrechnung" ? { ...r, deleted: true, updatedAt: 4000 } : r)) };
+  const del = { ...neu, automatikRegeln: neu.automatikRegeln.map((r) => (r.standardId === 166944 || r.id === "tt-regel-testrechnung" ? { ...r, deleted: true, updatedAt: 4000 } : r)) };
   const nach = automatikVorbereiten(del, { testRegel: regelAusRezept("shopify-testrechnung"), jetzt: 5000 });
-  ok(nach.automatikRegeln.filter((r) => r.billbeeId === 166944).every((r) => r.deleted), "von Hand gelöschte Standardregel bleibt gelöscht");
+  ok(nach.automatikRegeln.filter((r) => r.standardId === 166944).every((r) => r.deleted), "von Hand gelöschte Standardregel bleibt gelöscht");
   ok(nach.automatikRegeln.filter((r) => r.id === "tt-regel-testrechnung").length === 1 && nach.automatikRegeln.find((r) => r.id === "tt-regel-testrechnung").aktiv, "Testrechnung-Regel im Testbetrieb wieder da, genau einmal");
 }
 

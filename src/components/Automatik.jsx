@@ -126,8 +126,8 @@ export default function Automatik({ data, updateData, canEdit, session, blobs })
     setStandardHinweise(r.hinweise);
     toast(`${r.regeln.length} Standardregeln angelegt`);
   };
-  const standardOffen = STANDARD_REGELN.some((d) => !regeln.some((r) => r.billbeeId === d.billbeeId));
-  const speichereVorlage = ({ billbeePlatzhalter, ...v }) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
+  const standardOffen = STANDARD_REGELN.some((d) => !regeln.some((r) => r.standardId === d.standardId));
+  const speichereVorlage = ({ vorlagePlatzhalter, ...v }) => aendernUndSenden((d) => ({ ...d, mailTemplates: [...(d.mailTemplates || []).filter((x) => x.id !== v.id), { ...v, updatedAt: Date.now() }] }));
 
   if (offline) return <div className="card"><h2 style={{ marginTop: 0 }}>Automatik</h2><p>Die Automatik braucht ein Konto mit Cloud-Sync.</p></div>;
   if (edit) return <RegelEditor regel={edit} vorlagen={vorlagen} layouts={data.layouts || []} serien={data.numberSeries || []} session={session} kunden={data.customers || []} onClose={() => setEdit(null)} onSave={(r) => { speichereRegel(r); setEdit(null); toast("Regel gespeichert"); }} />;

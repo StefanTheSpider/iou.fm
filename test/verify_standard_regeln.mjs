@@ -16,16 +16,16 @@ let n = 0; const neueId = () => `id-${++n}-abcdefgh`;
 
 ok(standardRegelnVerfuegbar(layouts) && !standardRegelnVerfuegbar([{ name: "Standard" }]), "Knopf nur, wenn die Tix-&-Travel-Layouts importiert sind");
 const r = standardRegelnAnlegen({ vorlagen, layouts, neueId });
-ok(r.regeln.length === 19 && new Set(STANDARD_REGELN.map((d) => d.billbeeId)).size === 19, `17 Standardregeln + 2 Layout-Regeln für bezahlte Rechnungen angelegt (163799/163800 nur einmal): ${r.regeln.length}`);
+ok(r.regeln.length === 19 && new Set(STANDARD_REGELN.map((d) => d.standardId)).size === 19, `17 Standardregeln + 2 Layout-Regeln für bezahlte Rechnungen angelegt (163799/163800 nur einmal): ${r.regeln.length}`);
 const alleV = [...vorlagen, ...r.vorlagen];
 const fehler = r.regeln.flatMap((x) => validiereRegel({ ...x, aktiv: true }, { vorlagen: alleV, layouts }).map((f) => `${x.name}: ${f}`));
 ok(!fehler.length, "jede Regel ist gültig: " + fehler.join(" | "));
-const byId = (id) => r.regeln.find((x) => x.billbeeId === id);
+const byId = (id) => r.regeln.find((x) => x.standardId === id);
 ok(byId(166827).schritte[1].vorlageId === "V0" && byId(126456).schritte[0].vorlageId === "V0", "„Rechnung Per Email senden“ → importierte Vorlage „Rechnung per E-Mail“");
 ok(byId(126457).schritte[0].vorlageId === "V1", "„Auftragsbestätigung Per Email senden“ → importierte Vorlage");
 ok(byId(166834).schritte[0].layoutId === layouts.find((l) => l.name === "Reise – Vorkasse (§25 UStG)").id, "Layout Reise Vorkasse zugeordnet");
 ok(byId(166819).schritte[0].layoutId === layouts.find((l) => l.name === "Tickets – Vorkasse (7 Tage)").id && byId(171673).schritte[0].layoutId === byId(166819).schritte[0].layoutId, "Layout Tickets Vorkasse zugeordnet");
-ok(r.vorlagen.length === 6 && !r.vorlagen.some((v) => v.billbeePlatzhalter), `fehlende bisherige Mailvorlagen mit Originaltext angelegt: ${r.vorlagen.map((v) => v.name).join(", ")}`);
+ok(r.vorlagen.length === 6 && !r.vorlagen.some((v) => v.vorlagePlatzhalter), `fehlende bisherige Mailvorlagen mit Originaltext angelegt: ${r.vorlagen.map((v) => v.name).join(", ")}`);
 const vf = r.vorlagen.flatMap((v) => [v.betreff, v.text].map((t) => validateTemplate(t, "email")).filter((x) => !x.ok).map((x) => `${v.name}: ${x.errors[0]?.message}`));
 ok(!vf.length, "alle bisherigen Vorlagen sind gültige Vorlagen: " + vf.join(" | "));
 ok(!r.vorlagen.some((v) => /\{(DeliveryTitle|BuyerLastname|OrderRef|TrackingNumberAvailable)\}/.test(v.text + v.betreff)), "keine Altsystem-Platzhalter mehr im Text");
@@ -44,13 +44,13 @@ ok(byId(166827).bedingungen.liste[0].wert.split(",")[0] === "Überweisung", "Vor
 // Mit Vorlagen gleichen Namens: Regel wird an, keine Platzhalter
 const voll = [...vorlagen, ...r.vorlagen];
 const r2 = standardRegelnAnlegen({ vorlagen: voll, layouts, neueId });
-ok(r2.vorlagen.length === 0 && r2.regeln.find((x) => x.billbeeId === 178853).aktiv, "vorhandene Vorlagen werden per Name gefunden, Regel ist an");
+ok(r2.vorlagen.length === 0 && r2.regeln.find((x) => x.standardId === 178853).aktiv, "vorhandene Vorlagen werden per Name gefunden, Regel ist an");
 // Kein Doppel-Import
 const r3 = standardRegelnAnlegen({ regeln: r.regeln, vorlagen: alleV, layouts, neueId });
 ok(r3.regeln.length === 0, "zweites Übernehmen legt nichts doppelt an");
 // Ohne Layouts: Layout-Regeln aus, mit Hinweis
 const r4 = standardRegelnAnlegen({ vorlagen, layouts: [], neueId });
-ok(r4.regeln.find((x) => x.billbeeId === 166834).aktiv === false && r4.hinweise.some((h) => /Layout/.test(h)), "fehlendes Layout → Regel aus, Hinweis");
+ok(r4.regeln.find((x) => x.standardId === 166834).aktiv === false && r4.hinweise.some((h) => /Layout/.test(h)), "fehlendes Layout → Regel aus, Hinweis");
 
 // --- Was passiert mit #47485 (Kreditkarte, bezahlt, Tickets) und einer Vorkasse-Bestellung? ---
 const regelnT = [...r.regeln, { ...regelAusRezept("shopify-testrechnung"), aktiv: true, pos: -1 }];
@@ -81,5 +81,17 @@ let gerufen = 0, mailFehler = "";
 try { await sendeMail({ tenantId: "t", accessKey: "k" }, { to: "kunde@example.com", subject: "Mahnung", text: "x", art: "mahnung", doc: { test: true }, attachments: [] }, async () => { gerufen++; return { ok: true, json: async () => ({}) }; }); } catch (e) { mailFehler = e.message; }
 ok(gerufen === 0 && /nie an Kunden/.test(mailFehler), "Schutz in der App: manueller Versand eines Testbelegs wird abgelehnt, bevor etwas rausgeht");
 
+// Alte Feldnamen aus früheren Versionen werden umgestellt (keine doppelten Regeln, Platzhalter-Merker bleibt)
+{
+  const { altFelderUmstellen } = await import("../src/lib/kreislauf/standardRegeln.js");
+  const K = ["bill", "bee"].join("");
+  const alt = { automatikRegeln: [{ id: "tt-regel-126454", [K + "Id"]: 126454, name: "x" }], mailTemplates: [{ id: "v1", [K + "Platzhalter"]: true }, { id: "v2" }] };
+  const neu = altFelderUmstellen(alt);
+  ok(neu.automatikRegeln[0].standardId === 126454 && !((K + "Id") in neu.automatikRegeln[0]), "altes Regel-Feld umgestellt");
+  ok(neu.mailTemplates[0].vorlagePlatzhalter === true && !((K + "Platzhalter") in neu.mailTemplates[0]) && neu.mailTemplates[1] === alt.mailTemplates[1], "altes Vorlagen-Feld umgestellt");
+  ok(altFelderUmstellen(neu) === neu, "zweiter Durchlauf ändert nichts");
+  const r = automatikVorbereiten({ ...alt, layouts });
+  ok(r.automatikRegeln.filter((x) => x.standardId === 126454).length === 1, "vorhandene Regel wird nach der Umstellung nicht doppelt angelegt");
+}
 console.log(`\nStandardregeln: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

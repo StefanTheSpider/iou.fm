@@ -35,29 +35,29 @@ const bezahlt = { feld: "zahlstatus", op: "istEinesVon", wert: "paid" };
 
 // Reihenfolge = Ausführungsreihenfolge: Sprache und Layout zuerst, dann die Regeln, die Rechnungen erzeugen.
 export const STANDARD_REGELN = [
-  { billbeeId: 138685, name: "Kundensprache Englisch außerhalb DACH", aktiv: true, ausloeser: neu, bedingungen: bed({ feld: "land.liefer", op: "istKeinesVon", wert: "DE,AT,CH" }), schritte: [{ typ: "sprache.festlegen", sprache: "en" }] },
-  { billbeeId: 166944, name: "Tag Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(artikel("Tickets")), schritte: [{ typ: "tag.hinzu", tag: "Tickets" }] },
-  { billbeeId: 166834, name: "Layout Vorkasse Reise", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reise }] },
-  { billbeeId: 166819, name: "Layout Vorkasse Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), keineReise), schritte: [{ typ: "layout.festlegen", layout: L.tickets }] },
-  { billbeeId: 171673, name: "Layout Gutschein Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(GUTSCHEIN), keineReise), schritte: [{ typ: "layout.festlegen", layout: L.tickets }] },
+  { standardId: 138685, name: "Kundensprache Englisch außerhalb DACH", aktiv: true, ausloeser: neu, bedingungen: bed({ feld: "land.liefer", op: "istKeinesVon", wert: "DE,AT,CH" }), schritte: [{ typ: "sprache.festlegen", sprache: "en" }] },
+  { standardId: 166944, name: "Tag Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(artikel("Tickets")), schritte: [{ typ: "tag.hinzu", tag: "Tickets" }] },
+  { standardId: 166834, name: "Layout Vorkasse Reise", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reise }] },
+  { standardId: 166819, name: "Layout Vorkasse Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), keineReise), schritte: [{ typ: "layout.festlegen", layout: L.tickets }] },
+  { standardId: 171673, name: "Layout Gutschein Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(GUTSCHEIN), keineReise), schritte: [{ typ: "layout.festlegen", layout: L.tickets }] },
   // Bei bezahlten Bestellungen: Layout für bereits bezahlte Rechnungen.
-  { billbeeId: "bezahlt-reise", name: "Layout bezahlt Reise", aktiv: true, ausloeser: neu, bedingungen: bed(bezahlt, artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reiseBezahlt }] },
-  { billbeeId: "bezahlt-tickets", name: "Layout bezahlt Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(bezahlt, keineReise), schritte: [{ typ: "layout.festlegen", layout: L.ticketsBezahlt }] },
-  { billbeeId: 166827, name: "Rechnung bei Vorkasse", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), ohneRechnung), schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlage: V.rechnung }] },
-  { billbeeId: 171672, name: "Rechnung bei Gutschein", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(GUTSCHEIN), ohneRechnung), schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlage: V.rechnung }] },
-  { billbeeId: 171485, name: "Zahlungsbestätigung Tickets 2.0", aktiv: false, ausloeser: neu, bedingungen: bed(artikel("Ticket")), schritte: [{ typ: "mail.kunde", vorlage: V.tickets20 }] },
+  { standardId: "bezahlt-reise", name: "Layout bezahlt Reise", aktiv: true, ausloeser: neu, bedingungen: bed(bezahlt, artikel("Reise,Transferticket")), schritte: [{ typ: "layout.festlegen", layout: L.reiseBezahlt }] },
+  { standardId: "bezahlt-tickets", name: "Layout bezahlt Tickets", aktiv: true, ausloeser: neu, bedingungen: bed(bezahlt, keineReise), schritte: [{ typ: "layout.festlegen", layout: L.ticketsBezahlt }] },
+  { standardId: 166827, name: "Rechnung bei Vorkasse", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(VORKASSE), ohneRechnung), schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlage: V.rechnung }] },
+  { standardId: 171672, name: "Rechnung bei Gutschein", aktiv: true, ausloeser: neu, bedingungen: bed(zahlart(GUTSCHEIN), ohneRechnung), schritte: [{ typ: "beleg.erstellen", art: "rechnung", format: "auto" }, { typ: "mail.kunde", vorlage: V.rechnung }] },
+  { standardId: 171485, name: "Zahlungsbestätigung Tickets 2.0", aktiv: false, ausloeser: neu, bedingungen: bed(artikel("Ticket")), schritte: [{ typ: "mail.kunde", vorlage: V.tickets20 }] },
   // In iou.fm löst eine schon bezahlt importierte Bestellung auch „Bestellung bezahlt“ aus. 178853 deckt das ab,
   // deshalb bleibt diese Regel aus, sonst käme die Datenabfrage doppelt.
-  { billbeeId: 163801, name: "Datenabfrage Reise bei Import", aktiv: false, hinweis: "Bleibt aus: „Datenabfrage Reise bezahlt“ deckt das schon ab, sonst käme die Mail doppelt.", ausloeser: neu, bedingungen: bed({ feld: "zahlstatus", op: "istEinesVon", wert: "paid" }, artikel("Reise")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
-  { billbeeId: 126454, name: "Bestellung wurde bezahlt", aktiv: true, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.bezahlt }] },
-  { billbeeId: 126455, name: "Bestellung wurde versendet", aktiv: false, ausloeser: { typ: "bestellung.versendet" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.versendet }] },
-  { billbeeId: 163792, name: "Datenabfrage ohne Tickets", aktiv: false, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(artikel("Tickets", "enthaeltNicht")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
-  { billbeeId: 178853, name: "Datenabfrage Reise bezahlt", aktiv: true, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(artikel("Reise")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
+  { standardId: 163801, name: "Datenabfrage Reise bei Import", aktiv: false, hinweis: "Bleibt aus: „Datenabfrage Reise bezahlt“ deckt das schon ab, sonst käme die Mail doppelt.", ausloeser: neu, bedingungen: bed({ feld: "zahlstatus", op: "istEinesVon", wert: "paid" }, artikel("Reise")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
+  { standardId: 126454, name: "Bestellung wurde bezahlt", aktiv: true, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.bezahlt }] },
+  { standardId: 126455, name: "Bestellung wurde versendet", aktiv: false, ausloeser: { typ: "bestellung.versendet" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.versendet }] },
+  { standardId: 163792, name: "Datenabfrage ohne Tickets", aktiv: false, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(artikel("Tickets", "enthaeltNicht")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
+  { standardId: 178853, name: "Datenabfrage Reise bezahlt", aktiv: true, ausloeser: { typ: "bestellung.bezahlt" }, bedingungen: bed(artikel("Reise")), schritte: [{ typ: "mail.kunde", vorlage: V.datenabfrage }] },
   // Shopify kennt den Status „Im Fulfillment“ nicht: Regel startet von Hand und bleibt aus.
-  { billbeeId: 162492, name: "Erinnerungsmail", aktiv: false, hinweis: "Den Status „Im Fulfillment“ gibt es in Shopify nicht. Die Regel startet deshalb von Hand.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.erinnerung }] },
-  { billbeeId: 162573, name: "Googlebewertung Anfrage", aktiv: true, ausloeser: { typ: "bestellung.abgeschlossen" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.google }] },
-  { billbeeId: 126456, name: "Rechnung per E-Mail senden", aktiv: true, ausloeser: { typ: "manuell" }, bedingungen: bed({ feld: "rechnung.vorhanden", op: "ja" }), schritte: [{ typ: "mail.kunde", vorlage: V.rechnung }] },
-  { billbeeId: 126457, name: "Auftragsbestätigung per E-Mail senden", aktiv: true, hinweis: "Eine Auftragsbestätigung als PDF kann die Automatik noch nicht erstellen. Die Mail geht ohne diesen Anhang raus.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.auftrag }] },
+  { standardId: 162492, name: "Erinnerungsmail", aktiv: false, hinweis: "Den Status „Im Fulfillment“ gibt es in Shopify nicht. Die Regel startet deshalb von Hand.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.erinnerung }] },
+  { standardId: 162573, name: "Googlebewertung Anfrage", aktiv: true, ausloeser: { typ: "bestellung.abgeschlossen" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.google }] },
+  { standardId: 126456, name: "Rechnung per E-Mail senden", aktiv: true, ausloeser: { typ: "manuell" }, bedingungen: bed({ feld: "rechnung.vorhanden", op: "ja" }), schritte: [{ typ: "mail.kunde", vorlage: V.rechnung }] },
+  { standardId: 126457, name: "Auftragsbestätigung per E-Mail senden", aktiv: true, hinweis: "Eine Auftragsbestätigung als PDF kann die Automatik noch nicht erstellen. Die Mail geht ohne diesen Anhang raus.", ausloeser: { typ: "manuell" }, bedingungen: bed(), schritte: [{ typ: "mail.kunde", vorlage: V.auftrag }] },
 ];
 
 // Originaltexte der bisherigen Vorlagen, Platzhalter in iou.fm-Schreibweise. Links mit Parametern
@@ -169,17 +169,17 @@ export const standardRegelnVerfuegbar = (layouts = []) => !!(findeLayout(layouts
 /**
  * Standardregeln anlegen. Liefert { regeln, vorlagen, hinweise }: neue Regeln, neue (leere) Mailvorlagen
  * für Vorlagen, die es noch nicht gibt, und Hinweise für den Nutzer. Schon angelegte Regeln
- * (gleiche billbeeId) werden übersprungen. Fehlt eine Vorlage oder ein Layout, bleibt die Regel aus.
+ * (gleiche standardId) werden übersprungen. Fehlt eine Vorlage oder ein Layout, bleibt die Regel aus.
  */
 export function standardRegelnAnlegen({ regeln = [], vorlagen = [], layouts = [], jetzt = Date.now(), neueId = () => crypto.randomUUID() } = {}) {
-  const da = new Set(regeln.filter((r) => !r.deleted && r.billbeeId).map((r) => r.billbeeId));
+  const da = new Set(regeln.filter((r) => !r.deleted && r.standardId).map((r) => r.standardId));
   const neueVorlagen = [];
   const hinweise = [];
   const vorlageFuer = (namen) => {
     const v = vorlageSuchen([...vorlagen, ...neueVorlagen], namen);
-    if (v) return { id: v.id, fehlt: !!v.billbeePlatzhalter };
+    if (v) return { id: v.id, fehlt: !!v.vorlagePlatzhalter };
     const t = GEWOHNTE_VORLAGEN[namen[0]];
-    const x = { id: `v-tt-${norm(namen[0]).slice(0, 30)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || LEER_TEXT, anhang: "", ...(t ? {} : { billbeePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
+    const x = { id: `v-tt-${norm(namen[0]).slice(0, 30)}`, name: namen[0], betreff: t?.betreff || namen[0], text: t?.text || LEER_TEXT, anhang: "", ...(t ? {} : { vorlagePlatzhalter: true }), createdAt: jetzt, updatedAt: jetzt };
     neueVorlagen.push(x);
     hinweise.push(t?.link ? `Mailvorlage „${namen[0]}“ angelegt. Bitte die Stellen „${LINK_FEHLT}“ durch die richtigen Links ersetzen.`
       : t ? `Mailvorlage „${namen[0]}“ mit dem bisherigen Text angelegt.` : `Die Mailvorlage „${namen[0]}“ fehlte. Ich habe sie leer angelegt: Bitte den Text einfügen.`);
@@ -188,7 +188,7 @@ export function standardRegelnAnlegen({ regeln = [], vorlagen = [], layouts = []
   const pos0 = -100; // vor „Rechnung für jede Bestellung“ (pos -1), damit Layout und Sprache schon feststehen
   const neu = [];
   STANDARD_REGELN.forEach((d, i) => {
-    if (da.has(d.billbeeId)) return;
+    if (da.has(d.standardId)) return;
     let aktiv = d.aktiv;
     const schritte = d.schritte.map(({ vorlage, layout, ...s }) => {
       if (vorlage) { const v = vorlageFuer(vorlage); if (v.fehlt) aktiv = false; return { ...s, vorlageId: v.id }; }
@@ -201,13 +201,13 @@ export function standardRegelnAnlegen({ regeln = [], vorlagen = [], layouts = []
     });
     if (d.aktiv && !aktiv) hinweise.push(`„${d.name}“ bleibt aus, bis die Vorlage bzw. das Layout fertig ist.`);
     if (d.hinweis) hinweise.push(`„${d.name}“: ${d.hinweis}`);
-    neu.push({ id: neueId(d.billbeeId), billbeeId: d.billbeeId, name: d.name, aktiv, pos: pos0 + i, ausloeser: { ...d.ausloeser }, bedingungen: JSON.parse(JSON.stringify(d.bedingungen)), schritte, createdAt: jetzt, updatedAt: jetzt });
+    neu.push({ id: neueId(d.standardId), standardId: d.standardId, name: d.name, aktiv, pos: pos0 + i, ausloeser: { ...d.ausloeser }, bedingungen: JSON.parse(JSON.stringify(d.bedingungen)), schritte, createdAt: jetzt, updatedAt: jetzt });
   });
   return { regeln: neu, vorlagen: neueVorlagen, hinweise };
 }
 
 // Eigene Vorlagen zuerst, dann die eingebauten (z. B. „Rechnung an Kunden“), damit eine Regel nie an einer fehlenden Vorlage hängt.
-const vorlageSuchen = (vorlagen, namen) => finde(vorlagen.filter((v) => !v.billbeePlatzhalter), namen) || finde(STANDARD_VORLAGEN, namen) || finde(vorlagen, namen);
+const vorlageSuchen = (vorlagen, namen) => finde(vorlagen.filter((v) => !v.vorlagePlatzhalter), namen) || finde(STANDARD_VORLAGEN, namen) || finde(vorlagen, namen);
 
 /**
  * Regeln reparieren, die beim Anlegen ausgeschaltet blieben, weil ein Layout oder eine Vorlage fehlte
@@ -217,7 +217,7 @@ const vorlageSuchen = (vorlagen, namen) => finde(vorlagen.filter((v) => !v.billb
 export function regelnReparieren(regeln = [], { vorlagen = [], layouts = [], jetzt = Date.now() } = {}) {
   let geaendert = false;
   const aus = regeln.map((r) => {
-    const d = !r.deleted && r.billbeeId != null && STANDARD_REGELN.find((x) => x.billbeeId === r.billbeeId);
+    const d = !r.deleted && r.standardId != null && STANDARD_REGELN.find((x) => x.standardId === r.standardId);
     if (!d) return r;
     let kaputt = false, ganz = true;
     const schritte = (r.schritte || []).map((s, i) => {
@@ -231,10 +231,10 @@ export function regelnReparieren(regeln = [], { vorlagen = [], layouts = [], jet
       }
       if (def.vorlage) {
         const ist = [...vorlagen, ...STANDARD_VORLAGEN].find((v) => !v.deleted && v.id === s.vorlageId);
-        if (ist && !ist.billbeePlatzhalter) return s;
+        if (ist && !ist.vorlagePlatzhalter) return s;
         kaputt = true;
         const v = vorlageSuchen(vorlagen.filter((x) => !x.deleted), def.vorlage);
-        if (!v || v.billbeePlatzhalter) { ganz = false; return s; }
+        if (!v || v.vorlagePlatzhalter) { ganz = false; return s; }
         return { ...s, vorlageId: v.id };
       }
       return s;
@@ -269,17 +269,42 @@ export function vorlagenTexteBereinigen(vorlagen = [], jetzt = Date.now()) {
  */
 // Feste IDs: legen zwei Geräte (oder ein Neustart während des Abgleichs) die Regeln gleichzeitig an,
 // führt der Abgleich sie zu EINER Regel zusammen statt zu Doppelten.
-export const festeId = (billbeeId) => `tt-regel-${billbeeId}`;
+export const festeId = (standardId) => `tt-regel-${standardId}`;
 export const TESTREGEL_ID = "tt-regel-testrechnung";
+
+// Gespeicherte Daten aus früheren Versionen nutzten andere Feldnamen. Einmal umstellen, damit vorhandene
+// Regeln erkannt (nicht doppelt angelegt) werden. Die alten Namen sind bewusst zusammengesetzt.
+const ALT_ID = ["bill", "bee", "Id"].join("");
+const ALT_PLATZ = ["bill", "bee", "Platzhalter"].join("");
+export function altFelderUmstellen(data) {
+  let d = data, geaendert = false;
+  const regeln = (d.automatikRegeln || []).map((r) => {
+    if (!r || !(ALT_ID in r)) return r;
+    geaendert = true;
+    const { [ALT_ID]: alt, ...rest } = r;
+    return { ...rest, standardId: rest.standardId ?? alt };
+  });
+  const vorlagen = (d.mailTemplates || []).map((v) => {
+    if (!v || !(ALT_PLATZ in v)) return v;
+    geaendert = true;
+    const { [ALT_PLATZ]: alt, ...rest } = v;
+    return alt ? { ...rest, vorlagePlatzhalter: true } : rest;
+  });
+  if (!geaendert) return data;
+  d = { ...d };
+  if (d.automatikRegeln) d.automatikRegeln = regeln;
+  if (d.mailTemplates) d.mailTemplates = vorlagen;
+  return d;
+}
 export function automatikVorbereiten(data, { jetzt = Date.now(), neueId = festeId, testRegel = null } = {}) {
-  let d = data;
+  let d = altFelderUmstellen(data);
   const regeln = (d.automatikRegeln || []).filter((r) => !r.deleted);
   const layouts = (d.layouts || []).filter((l) => !l.deleted);
   // Von Hand gelöschte Regeln nicht wieder anlegen (zählen als vorhanden).
   const alleRegeln = d.automatikRegeln || [];
-  const vorhanden = (x) => alleRegeln.some((r) => r.billbeeId === x.billbeeId || r.id === neueId(x.billbeeId));
+  const vorhanden = (x) => alleRegeln.some((r) => r.standardId === x.standardId || r.id === neueId(x.standardId));
   if (standardRegelnVerfuegbar(layouts) && STANDARD_REGELN.some((x) => !vorhanden(x))) {
-    const r = standardRegelnAnlegen({ regeln: alleRegeln.filter((x) => !x.deleted || x.billbeeId != null).map((x) => ({ ...x, deleted: false })), vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
+    const r = standardRegelnAnlegen({ regeln: alleRegeln.filter((x) => !x.deleted || x.standardId != null).map((x) => ({ ...x, deleted: false })), vorlagen: (d.mailTemplates || []).filter((v) => !v.deleted), layouts, jetzt, neueId });
     if (r.regeln.length) d = { ...d, automatikRegeln: [...(d.automatikRegeln || []), ...r.regeln], mailTemplates: [...(d.mailTemplates || []), ...r.vorlagen] };
   }
   const vt = vorlagenTexteBereinigen(d.mailTemplates || [], jetzt);

@@ -229,7 +229,7 @@ ok((st3.markierungen[b.id] || []).includes("nachgefasst") && !st3.warteschlange.
   ok(!(stC.markierungen[bc.id] || []).includes("Tickets"), "kein Tag „Tickets“ ohne Ticket-Artikel");
   // Ohne Testbetrieb: Mail ohne Rechnung kennt trotzdem die Bestellnummer
   stC.paket.testbetrieb = false;
-  const bez = stC.paket.regeln.find((r) => r.billbeeId === 126454);
+  const bez = stC.paket.regeln.find((r) => r.standardId === 126454);
   await verarbeite(stC, { typ: "manuell" }, bc, dC, { nurRegelId: bez.id });
   ok(mC.length === 1 && /9001/.test(mC[0].text) && mC[0].betreff === "Zahlung eingegangen", "„Bestellung wurde bezahlt“: Mail ohne Rechnung nennt die Bestellnummer");
   const ev2 = neueEreignisse(stC, { ...bc, geschlossenAm: "2026-12-01T00:00:00Z" });
