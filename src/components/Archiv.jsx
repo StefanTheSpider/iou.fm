@@ -67,9 +67,14 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
   async function resendBelege(b) {
     if (!onSendRechnungBelege) return;
     setSendBusy(b.id); setDl("");
-    try { const res = await onSendRechnungBelege(b.id); setDl(`✓ ${res?.sent || ""} Beleg(e) aus „${b.filename}" an DATEV/Steuerberater gesendet.`); }
+    try {
+      const res = await onSendRechnungBelege(b.id);
+      const an = (res?.to || []).filter(Boolean);
+      const fehler = (res?.fehler || []).filter(Boolean);
+      setDl(`✓ ${res?.sent || ""} Beleg(e) aus „${b.filename}" verschickt${an.length ? ` an ${an.join(", ")}` : ""} (vom Mailserver angenommen).${fehler.length ? ` ⚠️ Nicht gesendet: ${fehler.join(" · ")}` : ""}`);
+    }
     catch (e) { setDl("⚠️ " + (e.message || "Versand fehlgeschlagen.")); }
-    finally { setSendBusy(""); setTimeout(() => setDl(""), 6000); }
+    finally { setSendBusy(""); setTimeout(() => setDl(""), 15000); }
   }
 
   const accountList = useMemo(() => [...new Set(batches.map((b) => b.accountLabel).filter(Boolean))], [batches]);

@@ -527,14 +527,23 @@ export default function App() {
   const datevFwdBusy = useRef(false);
   const forwardInboxToDatev = useCallback(async () => {
     const s = sessionRef.current; const d = s?.data || {};
-    if (!s?.tenantId || s.currentUser?.support || datevFwdBusy.current || !postfachAktiv(d) || !d.config?.datevForwardSince) return;
-    datevFwdBusy.current = true;
+    // Läuft ein Durchgang noch (z. B. hängender Mailserver), höchstens 3 Minuten warten – sonst bliebe die Weiterleitung für immer stehen.
+    if (!s?.tenantId || s.currentUser?.support || !postfachAktiv(d)) return;
+    if (datevFwdBusy.current && Date.now() - datevFwdBusy.current < 180000) return;
+    datevFwdBusy.current = Date.now();
     try {
       const c = await getInbox(s);
       if (!c.autoForward || !c.datevEmail) return;
+      // Startzeitpunkt fehlt (z. B. Haken/Adresse gesetzt, bevor das Postfach verbunden war, oder auf einem
+      // anderen Gerät gespeichert): jetzt setzen statt still nichts zu tun. Ab dann gehen neue Belege an DATEV.
+      if (!d.config?.datevForwardSince) {
+        updateData((dd) => (dd.config?.datevForwardSince ? dd : { ...dd, config: { ...(dd.config || {}), datevForwardSince: new Date().toISOString() } }), true);
+        toast("📤 Automatische DATEV-Weiterleitung ist aktiv: neu eingehende Belege gehen ab jetzt an DATEV.");
+        return;
+      }
       const r = await eingangAnDatev({ konto: d.mailKonto, datevEmail: c.datevEmail, since: d.config.datevForwardSince, sentIds: d.datevSentIds || [], mailbox: inbox });
       if (r.erledigt.length) updateData((dd) => ({ ...dd, datevSentIds: Array.from(new Set([...(dd.datevSentIds || []), ...r.erledigt])).slice(-5000) }), true);
-      if (r.gesendet) toast(`📤 ${r.gesendet} Beleg${r.gesendet === 1 ? "" : "e"} an DATEV gesendet.`);
+      if (r.gesendet) toast(`📤 ${r.gesendet} Beleg${r.gesendet === 1 ? "" : "e"} an DATEV verschickt (vom Mailserver angenommen).`);
       if (r.fehler.length) toastError("DATEV-Weiterleitung: " + r.fehler[0]);
     } catch { /* offline → beim nächsten Mal */ }
     finally { datevFwdBusy.current = false; }
