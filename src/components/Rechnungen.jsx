@@ -6,10 +6,12 @@ import { buildSepaXml, downloadXml } from "../lib/sepa.js";
 import { extractInvoice } from "../lib/invoicePdf.js";
 import { fetchMailInvoices } from "../lib/mailInvoices.js";
 import EbicsSendButton from "./EbicsSendButton.jsx";
-import { toastError } from "../lib/toast.js";
+import { toast, toastError } from "../lib/toast.js";
 import { announceSepaCreated } from "../lib/billing.js";
 import { BereitsBezahltError, konfliktText, rechnungsCents } from "../lib/zahlregister.js";
 import { istSepaUeberweisung, parseSepaUeberweisung, ordneZu } from "../lib/sepaAbgleich.js";
+import { rechnungVerweis, rechnungPdfLaden, pdfSpeichern, proformaKandidaten, hatPdf } from "../lib/rechnungPdf.js";
+import { ablageEingerichtet, ablageSchreiben, ablageVerschieben, ablageOeffnen, ablageTeile, eingangTeile } from "../lib/ablage.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const deDate = (iso) => (iso ? String(iso).split("-").reverse().join(".") : "—");
@@ -43,6 +45,7 @@ function bufToB64(buf) {
 // Rechnungs-Modul: PDFs einlesen -> Zahlungsdaten prüfen -> eine SEPA-Datei.
 // Standard ohne KI: E-Rechnung/Heuristik + Lieferanten-Gedächtnis + Review.
 export default function Rechnungen({ data, updateData, canPay = true, userName = "", ebicsAllowed = false, onSendBelege = null, onUploadBelege = null, onSendRechnungBelege = null, mailbox = null, onRegisterPaid = null }) {
+  const ablage = data.config?.ablage || null;   // Zielordner (Dropbox/Drive/…), vom Admin einmal festgelegt
   const accounts = data.accounts || [];
   const rows = data.invoices || [];
   const creditors = data.creditors || {};          // IBAN -> { name, bic }
@@ -62,6 +65,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [sepaBusy, setSepaBusy] = useState(false);   // zentrale Buchung läuft
   const [abgleich, setAbgleich] = useState(null);    // eingelesene SEPA-Datei → Vorschlag
+  const [bezahltFuer, setBezahltFuer] = useState(null); // Rechnung, für die „Bereits bezahlt“ geöffnet ist
   const [confirmDel, setConfirmDel] = useState(null);
   const [warn, setWarn] = useState(null);           // Doppelzahlungs-Warnung
   const [fStatus, setFStatus] = useState("offen");
@@ -127,6 +131,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       id: batchId, kind: "rechnung", createdAt: today(), execDate: a.datei.execDate || today(), createdBy: userName, importiert: true,
       accountLabel: "aus eingereichter SEPA-Datei", count: a.treffer.length, sumCents: sum, filename: a.filename, xml: a.xml,
       payments: a.treffer.map(({ payment: p, r }) => ({ name: p.name || r.creditorName, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, invoiceNumber: r.invoiceNumber, note: r.note })),
+      rechnungen: rowsList.map(rechnungVerweis),
     };
     setSepaBusy(true);
     const gebucht = await zentralBuchen(batchId, rowsList, "import", batch);
@@ -143,6 +148,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     setError("");
     setSaved(`✓ ${rowsList.length} Rechnung${rowsList.length === 1 ? "" : "en"} aus „${a.filename}" als bezahlt archiviert – auf allen Geräten. Keine neue SEPA-Datei erstellt.`);
     belegeNachLauf(batchId, rowsList);
+    ablegen(rowsList, a.datei.execDate || today(), batchId);
   }
 
   async function addFiles(fileList) {
@@ -152,7 +158,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     // Bereits vorhandene Rechnungen (Dublettenprüfung), wird im Lauf ergänzt.
     const seen = new Set((rows || []).map(rowKey).filter((k) => k !== "||0"));
     let dup = 0; let ignored = 0;
-    const neueZeilen = [];
+    const neueZeilen = []; let pdfFehler = 0;
     try {
       for (const file of Array.from(fileList || [])) {
         // Unterstützt: PDF (inkl. ZUGFeRD) und reine XRechnung-XML. Alles andere: zählen & melden.
@@ -194,9 +200,18 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
           ...(ex.validation ? { eValidation: { ok: ex.validation.ok, label: ex.validation.label, errors: ex.validation.errors.slice(0, 20), warnings: ex.validation.warnings.slice(0, 20), profile: ex.validation.profile } } : {}),
           ...(ex.einvoice ? { eInvoice: { syntax: ex.einvoice.syntax, profile: ex.einvoice.profile, typeCode: ex.einvoice.typeCode, issueDate: ex.einvoice.issueDate, currency: ex.einvoice.currency, seller: ex.einvoice.seller, buyer: ex.einvoice.buyer, lines: ex.einvoice.lines.slice(0, 500), taxes: ex.einvoice.taxes, totals: ex.einvoice.totals, period: ex.einvoice.period, payment: { ...ex.einvoice.payment } } } : {}),
           createdBy: userName || "—", createdByRole: canPay ? "admin" : "user", createdAt: today(),
+          ...((ex.proforma || /pro\s*-?\s*forma/i.test(file.name)) ? { proforma: true } : {}),
         };
         if (keyMeaningful(invoiceNumber, iban)) seen.add(key);
-        try { const ab = await file.arrayBuffer(); pdfStore.current.set(row.id, { filename: row.fileName, content: bufToB64(ab) }); } catch { /* egal */ }
+        try {
+          const ab = await file.arrayBuffer();
+          pdfStore.current.set(row.id, { filename: row.fileName, content: bufToB64(ab) });
+          // PDF sofort in den gemeinsamen Ablage-Ordner (Unterordner „Eingang“) → jeder Rechner findet es dort.
+          if (ablageEingerichtet(ablage)) {
+            try { row.ablagePfad = await ablageSchreiben(ablage, eingangTeile(row, today()), new Uint8Array(ab)); }
+            catch { pdfFehler++; }
+          }
+        } catch { /* egal */ }
         neueZeilen.push(row);
         if (ex.paidHint) setWarn({ row, reason: "paid_ext" });
         else if (ex.noIban) setWarn({ row, reason: "noiban" });
@@ -207,6 +222,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       // ungespeichert auf diesem einen Rechner, und die Kollegen sehen sie nicht.
       const notes = [];
       if (dup) notes.push(`${dup} bereits vorhandene Rechnung(en) übersprungen (gleiche Nr. + IBAN + Betrag)`);
+      if (pdfFehler) notes.push(`${pdfFehler} PDF(s) konnten nicht im Ablage-Ordner gespeichert werden (Ordner auf diesem Rechner erreichbar?) – sie liegen vorerst nur in dieser Sitzung`);
       if (ignored) notes.push(`${ignored} Datei(en) ignoriert – es werden nur PDF und XRechnung-XML unterstützt`);
       if (notes.length) setError(notes.join(" · ") + ".");
     } finally {
@@ -351,6 +367,10 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     for (const r of rowsList) {
       const mem = pdfStore.current.get(r.id);
       if (mem) { out.push({ row: r, file: mem }); continue; }
+      if (r.ablagePfad && ablageEingerichtet(ablage)) {
+        try { const { ablageLesen } = await import("../lib/ablage.js"); const bytes = await ablageLesen(ablage, r.ablagePfad); out.push({ row: r, file: { filename: r.fileName || "Rechnung.pdf", content: bufToB64(bytes) } }); continue; }
+        catch { /* weiter mit Mail-Archiv */ }
+      }
       if (!mailbox || !r.belegId) continue;
       try {
         const files = await mailbox.files(r.belegId);
@@ -440,6 +460,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       id: batchId, kind: "rechnung", createdAt: today(), execDate, createdBy: userName,
       accountLabel: account.label, count: payments.length, sumCents: sum, filename, xml,
       payments: payments.map((p) => ({ name: p.name, iban: p.iban, amountCents: p.amountCents, purpose: p.purpose, invoiceNumber: p.invoiceNumber, note: p.note })),
+      rechnungen: eligibleRows.map(rechnungVerweis),
     };
 
     // 1) ZUERST zentral archivieren (inkl. verschlüsseltem Lauf). Klappt das nicht → KEINE Datei.
@@ -466,8 +487,83 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     setSaved(`✓ „${filename}" gespeichert (Ordner „Downloads"). ${payments.length} Rechnung${payments.length === 1 ? "" : "en"}, Summe ${formatEur(sum)} – auf allen Geräten als bezahlt archiviert.`);
     setLastSepa({ xml, filename, batchId });
 
-    // 3) Belege zum Lauf ablegen und an DATEV/Steuerberater.
+    // 3) Belege zum Lauf ablegen und an DATEV/Steuerberater, PDFs in den Ablage-Ordner (Monat der Zahlung).
     belegeNachLauf(batchId, eligibleRows);
+    ablegen(eligibleRows, execDate || today(), batchId);
+  }
+
+  // Bezahlte Rechnungen im Ablage-Ordner ablegen: <Jahr>/<Jahr-Monat>/<Datum>_<Lieferant>_<Nr>.pdf.
+  // Aus „Eingang“ verschieben, sonst aus dieser Sitzung bzw. dem Mail-Eingang schreiben. Wirft nie.
+  async function ablegen(rowsList, datum, batchId, proforma = null) {
+    if (!ablageEingerichtet(ablage) || !rowsList.length) return;
+    const pfade = {}; let fehler = 0;
+    for (const r of rowsList) {
+      const nach = ablageTeile(r, datum, proforma);
+      try {
+        if (r.ablagePfad && /^Eingang\//.test(r.ablagePfad)) pfade[r.id] = await ablageVerschieben(ablage, r.ablagePfad, nach);
+        else if (!r.ablagePfad) {
+          const [f] = await belegeZu([r]);
+          if (f) pfade[r.id] = await ablageSchreiben(ablage, nach, f.file.content); else fehler++;
+        }
+      } catch { fehler++; }
+    }
+    const ids = Object.keys(pfade);
+    if (ids.length) {
+      updateData((dd) => ({
+        ...dd,
+        invoices: (dd.invoices || []).map((x) => (pfade[x.id] ? { ...x, ablagePfad: pfade[x.id], updatedAt: Date.now() } : x)),
+        batches: (dd.batches || []).map((b) => (b.id === batchId ? { ...b, rechnungen: (b.rechnungen || []).map((v) => (pfade[v.id] ? { ...v, ablagePfad: pfade[v.id] } : v)) } : b)),
+      }), true);
+    }
+    if (fehler) toastError(`${fehler} Rechnung(en) konnten nicht im Ablage-Ordner abgelegt werden (PDF nicht auf diesem Rechner oder Ordner nicht erreichbar).`);
+  }
+
+  // Archiv-Eintrag für Rechnungen, die OHNE SEPA-Datei als bezahlt abgelegt werden.
+  function ohneSepaBatch(batchId, rowsList, proforma) {
+    const sum = rowsList.reduce((n, r) => n + rechnungsCents(r), 0);
+    return {
+      id: batchId, kind: "rechnung", createdAt: today(), execDate: today(), createdBy: userName, ohneDatei: true, bereitsBezahlt: true,
+      accountLabel: proforma ? `bezahlt über Proforma ${proforma.invoiceNumber || proforma.fileName || ""}`.trim() : "bereits bezahlt (ohne SEPA-Datei)",
+      count: rowsList.length, sumCents: sum, filename: "", xml: "",
+      payments: rowsList.map((r) => ({ name: r.creditorName, iban: cleanIban(r.iban || ""), amountCents: rechnungsCents(r), purpose: "bereits bezahlt", invoiceNumber: r.invoiceNumber, note: r.note })),
+      rechnungen: rowsList.map(rechnungVerweis),
+      ...(proforma ? { proforma: { ...rechnungVerweis(proforma), batchId: proforma.batchId || "" } } : {}),
+    };
+  }
+
+  // „Bereits bezahlt“ für EINE Rechnung: prüfen + als bezahlt ablegen in einem Schritt, optional mit
+  // Zuordnung zur Proforma, über die bezahlt wurde. Danach: Rechnungsarchiv + DATEV/Steuerberater.
+  async function bereitsBezahlt(r, proforma) {
+    if (sepaBusy) return false;
+    const batchId = crypto.randomUUID();
+    const batch = ohneSepaBatch(batchId, [r], proforma);
+    setSepaBusy(true);
+    const gebucht = await zentralBuchen(batchId, [r], "manuell", batch);
+    setSepaBusy(false);
+    if (!gebucht) return false;
+    const now = Date.now();
+    updateData((dd) => ({
+      ...dd,
+      invoices: (dd.invoices || []).map((x) => {
+        if (x.id === r.id) return { ...x, checked: true, checkedBy: x.checkedBy || userName || "—", checkedAt: x.checkedAt || today(), status: "erledigt", erledigtAm: today(), bereitsBezahlt: true, selected: false, batchId, bezahltVon: userName, proformaId: proforma?.id || null, updatedAt: now };
+        if (proforma && x.id === proforma.id) return { ...x, endrechnungId: r.id, updatedAt: now };
+        return x;
+      }),
+      batches: [batch, ...(dd.batches || []).filter((b) => b.id !== batchId)],
+    }), true);
+    setError("");
+    setSaved(`✓ „${r.creditorName || "Rechnung"}${r.invoiceNumber ? " " + r.invoiceNumber : ""}" als bereits bezahlt ins Rechnungsarchiv gelegt${proforma ? ` (über Proforma ${proforma.invoiceNumber || proforma.fileName || ""})` : ""}.`);
+    belegeNachLauf(batchId, [r]);
+    ablegen([r], today(), batchId, proforma);
+    return true;
+  }
+
+  async function pdfOeffnen(r) {
+    try {
+      if (r.ablagePfad && ablageEingerichtet(ablage)) { await ablageOeffnen(ablage, r.ablagePfad); return; }
+      pdfSpeichern(await rechnungPdfLaden(r, { mailbox, lokal: pdfStore.current.get(r.id) })); toast("PDF im Ordner „Downloads“ gespeichert.");
+    }
+    catch (e) { toastError(e.message || "PDF konnte nicht geladen werden."); }
   }
 
   // Bereits anderweitig bezahlt (z. B. SEPA-Datei schon bei der Bank eingereicht, aber der Status kam nicht an):
@@ -477,8 +573,9 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     if (!eligible.length) { fail("Keine Rechnungen ausgewählt."); return; }
     const rowsList = eligible.map((c) => c.r);
     const batchId = crypto.randomUUID();
+    const batch = ohneSepaBatch(batchId, rowsList, null);
     setSepaBusy(true);
-    const gebucht = await zentralBuchen(batchId, rowsList, "manuell");
+    const gebucht = await zentralBuchen(batchId, rowsList, "manuell", batch);
     setSepaBusy(false);
     setConfirmPaid(false);
     if (!gebucht) return;
@@ -487,10 +584,12 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     updateData((dd) => ({
       ...dd,
       invoices: (dd.invoices || []).map((r) => ids.has(r.id) ? { ...r, status: "erledigt", erledigtAm: today(), manuellBezahlt: true, selected: false, batchId, bezahltVon: userName, updatedAt: now } : r),
+      batches: [batch, ...(dd.batches || []).filter((b) => b.id !== batchId)],
     }), true);
     setError("");
     setSaved(`✓ ${ids.size} Rechnung${ids.size === 1 ? "" : "en"} als bezahlt markiert und auf allen Geräten ins Archiv verschoben (keine SEPA-Datei erstellt).`);
     belegeNachLauf(batchId, rowsList);
+    ablegen(rowsList, today(), batchId);
   }
 
   // Nach erfolgreichem EBICS-Versand: Belege dieses Laufs automatisch an Steuerberater.
@@ -593,8 +692,11 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
                 {r.eValidation.ok ? "EN 16931 ✓" : `EN 16931: ${r.eValidation.errors.length} Fehler`}
               </span>
             )}
+            {r.proforma && <span className="pill" style={{ background: "rgba(201,162,75,.18)", color: "var(--amber)" }} title="Proforma / Vorab-Rechnung: wird vorab bezahlt, die endgültige Rechnung kommt später">Proforma</span>}
             {r.invoiceNumber && <span className="note">Nr. {r.invoiceNumber}</span>}
             {r.createdBy && <span className="note">· erfasst von {r.createdBy}</span>}
+            {r.bereitsBezahlt && <span className="pill ok">bereits bezahlt{r.proformaId ? " · über Proforma" : ""}</span>}
+            {r.endrechnungId && <span className="pill ok">Endrechnung zugeordnet</span>}
             <div className="spacer" />
             <span className="refund-amount ok">{formatEur(cents)}</span>
             {r.status === "offen" && (
@@ -605,7 +707,9 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
                   : <span className="pill warn">ungeprüft</span>
             )}
             <span className={`pill ${r.status === "offen" ? "warn" : "ok"}`}>{r.status}</span>
-            <button className="btn ghost small" onClick={() => setConfirmDel(r.id)}>✕</button>
+            {(hatPdf(r) || pdfStore.current.has(r.id)) && <button className="btn ghost small" onClick={() => pdfOeffnen(r)} title="PDF dieser Rechnung herunterladen">📄 PDF</button>}
+            {r.status === "offen" && mayReview && <button className="btn small" disabled={sepaBusy} onClick={() => setBezahltFuer(r)} title="Rechnung ist schon bezahlt: wird geprüft, ins Rechnungsarchiv gelegt und an DATEV/Steuerberater gesendet – keine Überweisung">Bereits bezahlt…</button>}
+            {r.status === "offen" && <button className="btn ghost small" onClick={() => setConfirmDel(r.id)}>✕</button>}
           </div>
           {flagged && (
             <div style={{ margin: "10px 0 0", padding: "11px 14px", background: "var(--red-bg)", border: "1.5px solid var(--red)", borderRadius: 10, color: "var(--red)", fontWeight: 700, textAlign: "center" }}>
@@ -629,6 +733,14 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
               <BufferedInput type="text" value={r.invoiceNumber} onCommit={(v) => patchRow(r.id, { invoiceNumber: v })} /></label>
             <label className="field col-full"><span>Verwendungszweck</span>
               <BufferedInput type="text" value={r.purpose} onCommit={(v) => patchRow(r.id, { purpose: v })} /></label>
+            {r.status !== "erledigt" || !r.endrechnungId ? (
+              <label className="field" style={{ maxWidth: 170 }}><span>Proforma?</span>
+                <select value={r.proforma ? "ja" : "nein"} disabled={!mayReview} onChange={(e) => patchRow(r.id, { proforma: e.target.value === "ja" })}>
+                  <option value="nein">Nein</option><option value="ja">Ja – Vorab-Rechnung</option>
+                </select>
+                <span className="note" style={{ fontSize: 11 }}>Die endgültige Rechnung wird ihr später zugeordnet.</span>
+              </label>
+            ) : null}
             {r.status === "offen" && (
               <label className="field"><span>Geprüft &amp; freigegeben?</span>
                 <select value={r.checked ? "ja" : "nein"} disabled={!mayReview}
@@ -653,6 +765,8 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
       {visible.length === 0 && <div className="card muted" style={{ textAlign: "center", padding: 28 }}>Noch keine Rechnungen – lade oben PDFs.</div>}
 
       {showModal && <SepaModal accounts={accounts} count={eligible.length} sumCents={sumEligible} defaultDate={defaultExecDate()} onClose={() => setShowModal(false)} onCreate={createSepa} busy={sepaBusy} />}
+      {bezahltFuer && <BezahltModal r={bezahltFuer} alle={rows} busy={sepaBusy} onCancel={() => setBezahltFuer(null)}
+        onConfirm={async (proforma) => { const ok = await bereitsBezahlt(bezahltFuer, proforma); if (ok) setBezahltFuer(null); }} />}
       {abgleich && <AbgleichModal a={abgleich} busy={sepaBusy} onCancel={() => setAbgleich(null)} onConfirm={abgleichBestaetigen} />}
       {confirmDel && <ConfirmModal name={(rows.find((x) => x.id === confirmDel)?.creditorName) || "diese Rechnung"} onCancel={() => setConfirmDel(null)} onConfirm={() => removeRow(confirmDel)} />}
       {warn && <DuplicateModal row={warn.row} reason={warn.reason} onClose={() => setWarn(null)} onRemove={() => { removeRow(warn.row.id); setWarn(null); }} onForwardOnly={onSendBelege ? () => forwardOnlyToDatev(warn.row) : null} />}
@@ -750,6 +864,52 @@ function AbgleichModal({ a, busy, onCancel, onConfirm }) {
           <div className="spacer" />
           {n > 0 && <button className="btn" disabled={busy} onClick={onConfirm}>{busy ? "Buche …" : `${n} als bezahlt archivieren`}</button>}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// „Bereits bezahlt“: Prüfen + Ablegen in einem Schritt. Optional der Proforma zuordnen, über die bezahlt wurde.
+function BezahltModal({ r, alle, busy, onCancel, onConfirm }) {
+  const kand = proformaKandidaten(r, alle);
+  const vorschlag = kand.filter((k) => k.gleicherBetrag);
+  const [wahl, setWahl] = useState(vorschlag.length === 1 ? vorschlag[0].r.id : (kand.length ? "" : "keine"));
+  const betrag = Math.round(parseFloat(String(r.amount || "0").replace(",", ".")) * 100) || 0;
+  const fehlt = !String(r.creditorName || "").trim() ? "Lieferant fehlt" : !(betrag > 0) ? "Betrag fehlt" : "";
+  const gewaehlt = kand.find((k) => k.r.id === wahl) || null;
+  const eur = (c) => (c / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 70, padding: 20 }} onClick={onCancel}>
+      <div className="card" style={{ width: 620, maxWidth: "94vw", maxHeight: "88vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ marginTop: 0 }}>Bereits bezahlt</h2>
+        <p className="note" style={{ marginTop: 0 }}><strong>{r.creditorName || "—"}</strong>{r.invoiceNumber ? ` · Nr. ${r.invoiceNumber}` : ""} · {eur(betrag)}</p>
+        <p>Die Rechnung wird <strong>als geprüft markiert</strong>, ins <strong>Rechnungsarchiv</strong> gelegt und an DATEV/Steuerberater gesendet. Sie kommt <strong>nicht</strong> in eine Überweisung.</p>
+        {fehlt && <p className="error-text">Bitte zuerst ergänzen: {fehlt}.</p>}
+        <p style={{ marginBottom: 6 }}><strong>Wurde sie über eine Proforma-/Vorab-Rechnung bezahlt?</strong></p>
+        {kand.length === 0 && <p className="note" style={{ marginTop: 0 }}>Für diesen Lieferanten gibt es keine bezahlte Rechnung ohne Zuordnung.</p>}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {kand.slice(0, 12).map(({ r: x, gleicherBetrag, differenz }) => (
+            <label key={x.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: 10, cursor: "pointer", background: wahl === x.id ? "var(--raised)" : "transparent" }}>
+              <input type="radio" name="proforma" checked={wahl === x.id} onChange={() => setWahl(x.id)} style={{ marginTop: 3 }} />
+              <span>
+                <strong>{x.proforma ? "Proforma " : ""}{x.invoiceNumber || x.fileName || "ohne Nummer"}</strong> · {eur(Math.round(parseFloat(String(x.amount || "0").replace(",", ".")) * 100) || 0)}
+                {x.erledigtAm ? <span className="note" style={{ margin: 0 }}> · bezahlt am {String(x.erledigtAm).split("-").reverse().join(".")}</span> : null}
+                <br /><span className="note" style={{ margin: 0, color: gleicherBetrag ? "var(--green)" : "var(--amber)" }}>{gleicherBetrag ? "✓ Betrag stimmt überein" : `Betrag weicht ab: ${differenz > 0 ? "+" : ""}${eur(differenz)}`}</span>
+              </span>
+            </label>
+          ))}
+          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 10px", border: "1px solid var(--border)", borderRadius: 10, cursor: "pointer", background: wahl === "keine" ? "var(--raised)" : "transparent" }}>
+            <input type="radio" name="proforma" checked={wahl === "keine"} onChange={() => setWahl("keine")} style={{ marginTop: 3 }} />
+            <span><strong>Ohne Proforma</strong><br /><span className="note" style={{ margin: 0 }}>Anders bezahlt, z. B. Karte, PayPal, Lastschrift oder direkt im Online-Banking.</span></span>
+          </label>
+        </div>
+        {gewaehlt && !gewaehlt.gleicherBetrag && <p className="note" style={{ color: "var(--amber)" }}>Hinweis: Proforma und Rechnung haben unterschiedliche Beträge. Bitte prüfen, ob noch eine Restzahlung offen ist oder eine Gutschrift kommt.</p>}
+        <div className="toolbar" style={{ marginBottom: 0 }}>
+          <button className="btn ghost" onClick={onCancel}>Abbrechen</button>
+          <div className="spacer" />
+          <button className="btn" disabled={busy || !!fehlt || !wahl} onClick={() => onConfirm(gewaehlt ? gewaehlt.r : null)}>{busy ? "Lege ab …" : "Geprüft & als bezahlt ablegen"}</button>
+        </div>
+        {!wahl && <p className="note" style={{ marginBottom: 0 }}>Bitte eine Proforma wählen oder „Ohne Proforma“.</p>}
       </div>
     </div>
   );

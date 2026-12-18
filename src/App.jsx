@@ -815,7 +815,7 @@ export default function App() {
             {aktTab === "stornos" && <Stornos feed={feed} canPay={isAdmin} onRefresh={refreshFeed} busy={feedBusy} />}
             {aktTab === "steuerexport" && isAdmin && <SteuerberaterExport data={data} session={demoMode ? null : session} feed={feed} blobs={kreislaufBlobs} inbox={demoMode ? null : inbox} isAdmin={isAdmin} firmenname={session.company || ""} />}
             {aktTab === "archiv" && <Archiv data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
-            {aktTab === "rechnungsarchiv" && isAdmin && <Archiv nur="rechnung" data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} />}
+            {aktTab === "rechnungsarchiv" && isAdmin && <Archiv nur="rechnung" data={data} canPay={isAdmin} onSendRechnungBelege={demoMode ? null : sendRechnungBelegeRouted} mailbox={demoMode ? null : inbox} />}
             {aktTab === "belege" && <Belege data={data} updateData={effUpdateData} inbox={demoMode ? null : inbox} canPay={isAdmin} />}
             {aktTab === "bestellungen" && <Bestellungen session={demoMode ? null : session} data={data} updateData={effUpdateData} blobs={kreislaufBlobs} kreislaufOn={kreislaufOn} onOeffnen={entwurfOeffnen} extras={(license?.extras || []).filter((e) => e.an).map((e) => e.id)} />}
             {aktTab === "extras" && isAdmin && <Extras session={demoMode ? null : session} license={demoMode ? null : license} refreshLicense={refreshLicense} isOwner={isOwner && !demoMode} firma={data.company || {}} userName={session.currentUser.username} />}

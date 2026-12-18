@@ -1,6 +1,8 @@
 import { useState, useMemo, Fragment } from "react";
 import { formatEur } from "../lib/money.js";
 import { downloadXml } from "../lib/sepa.js";
+import { rechnungPdfLaden, pdfSpeichern, hatPdf } from "../lib/rechnungPdf.js";
+import { ablageEingerichtet, ablageOeffnen } from "../lib/ablage.js";
 import { flatten, toCsv, toDatev, kindLabel, downloadText } from "../lib/datevExport.js";
 
 const deDate = (iso) => (iso ? String(iso).split("-").reverse().join(".") : "—");
@@ -46,7 +48,7 @@ function highlight(text, q) {
 // Historie aller erzeugten SEPA-Dateien (Löhne, Erstattungen, Sammelüberweisung)
 // mit Filtern + Export für die Buchhaltung (DATEV / CSV). Mitarbeiter sehen nur,
 // was wann überwiesen wurde; Export & erneuter Download sind Admin-Aktionen.
-export default function Archiv({ data, canPay = false, onSendRechnungBelege = null, nur = null }) {
+export default function Archiv({ data, canPay = false, onSendRechnungBelege = null, nur = null, mailbox = null }) {
   // Zwei Archive: das allgemeine (Erstattungen/Sammelüberweisungen) und das eigene Rechnungsarchiv
   // (nur = "rechnung", nur Admins). Löhne tauchen NIE in einem Archiv auf.
   const nurRechnung = nur === "rechnung";
@@ -59,6 +61,15 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
   const [openId, setOpenId] = useState(null);
   const [dl, setDl] = useState("");
   const [sendBusy, setSendBusy] = useState("");
+  async function pdfLaden(r) {
+    try {
+      const ablage = data.config?.ablage;
+      if (r.ablagePfad && ablageEingerichtet(ablage)) { await ablageOeffnen(ablage, r.ablagePfad); return; }
+      pdfSpeichern(await rechnungPdfLaden(r, { mailbox })); setDl(`✓ „${r.fileName || "Rechnung"}" gespeichert (Ordner „Downloads").`);
+    }
+    catch (e) { setDl("⚠️ " + (e.message || "PDF konnte nicht geladen werden.")); }
+    setTimeout(() => setDl(""), 8000);
+  }
   function reDownload(b) {
     downloadXml(b.xml, b.filename);
     setDl(`✓ „${b.filename}" wurde gespeichert (Ordner „Downloads").`);
@@ -161,12 +172,27 @@ export default function Archiv({ data, canPay = false, onSendRechnungBelege = nu
                   <td><span className="pill" style={{ background: c.bg, color: c.fg }}>{kindLabel(b.kind)}</span></td>
                   <td style={{ whiteSpace: "normal", minWidth: 120 }}>{b.accountLabel}</td><td>{b.count}</td>
                   <td className="amount">{formatEur(b.sumCents)}</td>
-                  <td className="muted" style={{ whiteSpace: "normal", wordBreak: "break-word", minWidth: 140 }}>{highlight(b.filename, ql)}</td>
+                  <td className="muted" style={{ whiteSpace: "normal", wordBreak: "break-word", minWidth: 140 }}>{b.ohneDatei ? <span className="pill ok">bereits bezahlt · ohne SEPA-Datei</span> : highlight(b.filename, ql)}{b.proforma && <div className="note" style={{ margin: "4px 0 0" }}>über Proforma {b.proforma.invoiceNumber || b.proforma.fileName}</div>}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {canPay && b.xml && <button className="btn ghost small" onClick={(e) => { e.stopPropagation(); reDownload(b); }}>erneut laden</button>}
                     {canPay && b.kind === "rechnung" && onSendRechnungBelege && <button className="btn ghost small" style={{ marginLeft: 6 }} disabled={sendBusy === b.id} onClick={(e) => { e.stopPropagation(); resendBelege(b); }}>{sendBusy === b.id ? "Sende…" : "An DATEV/Steuerberater senden"}</button>}
                   </td>
                 </tr>
+                {isOpen && (b.rechnungen || []).length > 0 && (
+                  <tr style={{ background: "var(--bg)" }}>
+                    <td style={{ borderLeft: `4px solid ${c.bd}` }}></td>
+                    <td colSpan={8} style={{ whiteSpace: "normal" }}>
+                      <span className="muted" style={{ marginRight: 8 }}>Rechnungs-PDFs:</span>
+                      {[...(b.proforma ? [{ ...b.proforma, istProforma: true }] : []), ...b.rechnungen].map((r) => (
+                        <button key={(r.istProforma ? "p-" : "") + r.id} className="btn ghost small" style={{ margin: "2px 6px 2px 0" }} disabled={!hatPdf(r)}
+                          title={hatPdf(r) ? "PDF öffnen" : "PDF liegt nur auf dem Rechner, der die Rechnung eingelesen hat"}
+                          onClick={(e) => { e.stopPropagation(); pdfLaden(r); }}>
+                          📄 {r.istProforma ? "Proforma " : ""}{r.creditorName || ""} {r.invoiceNumber || r.fileName || ""}
+                        </button>
+                      ))}
+                    </td>
+                  </tr>
+                )}
                 {isOpen && (b.payments || []).map((p, i) => {
                   const ml = refundModeLabel(p);
                   const hit = isHit(p);

@@ -1,6 +1,9 @@
 // iou.fm – Tauri-Einstieg. HTTP-Plugin (Shopify/EZB ohne CORS), Process- und
 // Updater-Plugin (Auto-Update), sowie biometrisches Entsperren (Touch ID / Windows Hello).
 
+// Rechnungs-Ablage im eigenen Ordner (siehe ablage.rs).
+mod ablage;
+
 // ===== Biometrisches Entsperren ============================================
 // Nach dem ersten Passwort-Login wird ein Entsperr-Schlüssel lokal abgelegt
 // (geschützte Datei im App-Datenordner, nur fürs eigene Benutzerkonto lesbar).
@@ -119,6 +122,55 @@ fn open_external(url: String) -> Result<(), String> {
     #[cfg(all(unix, not(target_os = "macos")))]
     let spawned = std::process::Command::new("xdg-open").arg(&url).spawn();
     spawned.map(|_| ()).map_err(|e| e.to_string())
+}
+
+// ===== Rechnungs-Ablage im eigenen Ordner (Dropbox, Google Drive, OneDrive, iCloud, Netzlaufwerk) =====
+#[derive(serde::Serialize)]
+struct AblageInfo { anbieter: String, relativ: String, absolut: String }
+
+fn ablage_basis(anbieter: &str, relativ: &str, absolut: &str) -> Result<std::path::PathBuf, String> {
+    ablage::aufloesen(anbieter, relativ, absolut).ok_or_else(|| "Der Ablage-Ordner wurde auf diesem Rechner nicht gefunden. Ist Dropbox/Google Drive/OneDrive hier installiert und synchronisiert?".to_string())
+}
+
+#[tauri::command]
+fn ablage_waehlen() -> Option<AblageInfo> {
+    let p = ablage::ordner_waehlen()?;
+    let e = ablage::einordnen(&p);
+    Some(AblageInfo { anbieter: e.anbieter, relativ: e.relativ, absolut: e.absolut })
+}
+
+#[tauri::command]
+fn ablage_aufloesen(anbieter: String, relativ: String, absolut: String) -> Option<String> {
+    ablage::aufloesen(&anbieter, &relativ, &absolut).map(|p| p.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn ablage_schreiben(anbieter: String, relativ: String, absolut: String, teile: Vec<String>, daten: String) -> Result<String, String> {
+    use base64::Engine;
+    let basis = ablage_basis(&anbieter, &relativ, &absolut)?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(daten.as_bytes()).map_err(|e| e.to_string())?;
+    ablage::schreiben(&basis, &teile, &bytes)
+}
+
+#[tauri::command]
+fn ablage_verschieben(anbieter: String, relativ: String, absolut: String, von: String, nach: Vec<String>) -> Result<String, String> {
+    let basis = ablage_basis(&anbieter, &relativ, &absolut)?;
+    ablage::verschieben(&basis, &von, &nach)
+}
+
+#[tauri::command]
+fn ablage_lesen(anbieter: String, relativ: String, absolut: String, datei: String) -> Result<String, String> {
+    use base64::Engine;
+    let basis = ablage_basis(&anbieter, &relativ, &absolut)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(ablage::lesen(&basis, &datei)?))
+}
+
+#[tauri::command]
+fn ablage_oeffnen(anbieter: String, relativ: String, absolut: String, datei: String) -> Result<(), String> {
+    let basis = ablage_basis(&anbieter, &relativ, &absolut)?;
+    let p = ablage::pfad(&basis, &datei)?;
+    if !p.exists() { return Err("Die Datei liegt nicht mehr im Ablage-Ordner.".into()); }
+    ablage::oeffnen(&p)
 }
 
 // ===== Beleg-PDF (Typst, Crate `kreislauf-pdf`) ==============================
@@ -275,7 +327,7 @@ pub fn run() {
     }
 
     builder
-        .invoke_handler(tauri::generate_handler![bio_available, bio_has, bio_enable, bio_unlock, bio_disable, open_external, pdf_render, pdf_preview, pdf_fonts, mail_verbinden, mail_testen, mail_senden])
+        .invoke_handler(tauri::generate_handler![bio_available, bio_has, bio_enable, bio_unlock, bio_disable, open_external, pdf_render, pdf_preview, pdf_fonts, mail_verbinden, mail_testen, mail_senden, ablage_waehlen, ablage_aufloesen, ablage_schreiben, ablage_verschieben, ablage_lesen, ablage_oeffnen])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten von iou.fm");
 }

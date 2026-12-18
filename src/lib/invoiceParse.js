@@ -206,6 +206,8 @@ export function parseInvoice(input, opts = {}) {
     ibans: ibans.length ? ibans : allIbans,
     noIban: allIbans.length === 0,
     paidHint: paidHint,
+    // Proforma / Vorauszahlungs- oder Anzahlungsrechnung: wird vorab bezahlt, die endgültige Rechnung kommt später.
+    proforma: /pro\s*-?\s*forma|vorauszahlungsrechnung|anzahlungsrechnung|abschlagsrechnung/i.test(num),
     bic: findBic(num),
     amountCents: findAmountCents(num),
     invoiceNumber: findInvoiceNumber(num),

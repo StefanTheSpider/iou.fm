@@ -2,6 +2,7 @@ import { useState, useEffect, Fragment } from "react";
 import { postfachAktiv, postfachVerbinden, postfachManuell, postfachSenden, gueltig, istDatevAdresse, bytesToB64 } from "../lib/postfach.js";
 import { testBetreff, testText, testPdf } from "../lib/kreislauf/testMail.js";
 import TestMailKnopf from "./TestMailKnopf.jsx";
+import { ablageWaehlen, ablageAufloesen, ANBIETER } from "../lib/ablage.js";
 
 // ALTER Weg (Versand über Resend von belege-<token>@iou-tech.com + Cloudflare-Empfang der
 // DATEV-Bestätigung) bleibt AUS: DATEV lehnt ihn ab, weil Resend/SES den Umschlag-Absender
@@ -23,6 +24,25 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
   const [detail, setDetail] = useState(null); // { id, files: [{name,size,type}] }
   const [dlBusy, setDlBusy] = useState("");    // gerade ladende Datei (Name)
   const [busy, setBusy] = useState("");
+  // Ablage-Ordner für bezahlte Rechnungen (Dropbox/Drive/OneDrive/iCloud/Ordner) – einmal für alle Rechner.
+  const ablage = data?.config?.ablage || null;
+  const [ablageOrt, setAblageOrt] = useState(undefined); // Pfad auf DIESEM Rechner, null = nicht gefunden
+  useEffect(() => {
+    let weg = false;
+    if (!ablage) { setAblageOrt(undefined); return; }
+    ablageAufloesen(ablage).then((p) => { if (!weg) setAblageOrt(p || null); }).catch(() => { if (!weg) setAblageOrt(null); });
+    return () => { weg = true; };
+  }, [ablage?.anbieter, ablage?.relativ, ablage?.absolut]);
+  async function ablageFestlegen() {
+    try {
+      const info = await ablageWaehlen();
+      if (!info) return;
+      updateData((d) => ({ ...d, config: { ...(d.config || {}), ablage: { ...info, gesetztAm: new Date().toISOString() } } }), true);
+      setMsg(info.anbieter === "pfad"
+        ? `✓ Ablage-Ordner festgelegt: ${info.absolut}. Hinweis: Das ist kein Cloud-Ordner – andere Rechner finden ihn nur unter genau diesem Pfad.`
+        : `✓ Ablage-Ordner festgelegt (${ANBIETER[info.anbieter]}: ${info.relativ || "Hauptordner"}). Alle Rechner mit ${ANBIETER[info.anbieter]} nutzen ihn automatisch.`);
+    } catch (e) { setErr("Ordner konnte nicht gewählt werden: " + (e?.message || e)); }
+  }
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   // Eigenes Postfach (nur E-Mail + Passwort; Server wird automatisch erkannt).
@@ -179,6 +199,24 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
                 <button className="btn ghost" onClick={copySender}>Kopieren</button>
               </div>
             </label>
+          )}
+
+          <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Ablage-Ordner für Rechnungen <span className="muted" style={{ fontWeight: 400 }}>· einmal für alle Rechner</span></h3>
+          {ablage ? (
+            <>
+              <p className="note" style={{ marginTop: 0 }}>
+                ✓ {ANBIETER[ablage.anbieter] || "Ordner"}: <strong>{ablage.anbieter === "pfad" ? ablage.absolut : (ablage.relativ || "Hauptordner")}</strong>.
+                {" "}Eingelesene Rechnungen liegen dort im Unterordner „Eingang“, bezahlte in <code>Jahr/Jahr-Monat</code> (z. B. <code>2026/2026-12_Dezember</code>), Monat = Zahlungsdatum.
+              </p>
+              {ablageOrt === null && <p className="note" style={{ color: "var(--amber)", marginTop: 0 }}>⚠️ Auf diesem Rechner nicht gefunden. Ist {ANBIETER[ablage.anbieter] || "der Ordner"} hier installiert, angemeldet und synchronisiert?</p>}
+              {ablageOrt && <p className="note" style={{ marginTop: 0 }}>Auf diesem Rechner: <code>{ablageOrt}</code></p>}
+              {updateData && <div className="toolbar" style={{ marginTop: 0 }}><button className="btn ghost small" onClick={ablageFestlegen}>Ordner ändern …</button></div>}
+            </>
+          ) : (
+            <>
+              <p className="note" style={{ marginTop: 0 }}>Lege einen Ordner fest, am besten in Dropbox, Google Drive, OneDrive oder iCloud. iou.fm legt dort jede Rechnung ab – bezahlte sortiert nach Jahr und Monat. Alle Rechner der Firma nutzen denselben Ordner; die PDFs liegen nicht auf dem iou.fm-Server.</p>
+              {isTauri() && updateData ? <button className="btn small" onClick={ablageFestlegen}>Ordner wählen …</button> : <p className="note">Nur in der installierten App möglich.</p>}
+            </>
           )}
 
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Dein Absender-Postfach <span className="muted" style={{ fontWeight: 400 }}>· nötig für DATEV</span></h3>
