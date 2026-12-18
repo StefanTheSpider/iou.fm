@@ -27,8 +27,9 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
   const [err, setErr] = useState("");
   // Eigenes Postfach (nur E-Mail + Passwort; Server wird automatisch erkannt).
   const [pf, setPf] = useState({ email: "", passwort: "", host: "", port: "465", manuell: false });
-  const konto = data?.mailKonto || null;
+  const konto = data?.mailKonto?.email ? data.mailKonto : null;
   const pfAktiv = postfachAktiv(data);
+  const serverPf = cfg?.serverPostfach || null;   // auf dem Server hinterlegtes Postfach (für alle Geräte)
 
   useEffect(() => { (async () => { try { setCfg(await inbox.get()); } catch (e) { setErr("Belege-Einstellungen konnten nicht geladen werden: " + (e.message || "")); } })(); }, [inbox]);
   if (!inbox) return null;
@@ -67,7 +68,8 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
     } finally { setBusy(""); }
   }
   function disconnectMailbox() {
-    updateData((d) => { const n = { ...d }; delete n.mailKonto; return n; }, true);
+    // Merker statt Löschen: so erfährt auch der Server beim nächsten Abgleich, dass das Postfach getrennt ist.
+    updateData((d) => ({ ...d, mailKonto: { getrennt: true, at: new Date().toISOString() } }), true);
     setMsg("Postfach getrennt. Belege an den Steuerberater gehen wieder über iou.fm, DATEV ist aus.");
   }
   async function testMailbox() {
@@ -180,11 +182,14 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           )}
 
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Dein Absender-Postfach <span className="muted" style={{ fontWeight: 400 }}>· nötig für DATEV</span></h3>
+          {serverPf && !pfAktiv && (
+            <p className="note" style={{ marginTop: 0 }}>✓ Hinterlegt für alle Geräte: <strong>{serverPf.email}</strong> <span className="muted">({serverPf.host})</span>. Der iou.fm-Server verschickt Belege an Steuerberater und DATEV von dieser Adresse – auch wenn keine App geöffnet ist. Auf diesem Rechner musst du nichts einrichten.</p>
+          )}
           {!isTauri() ? (
-            <p className="note" style={{ marginTop: 0 }}>Das eigene Postfach kannst du nur in der installierten iou.fm-App verbinden.</p>
+            !serverPf && <p className="note" style={{ marginTop: 0 }}>Das Postfach kannst du nur in der installierten iou.fm-App verbinden.</p>
           ) : pfAktiv ? (
             <>
-              <p className="note" style={{ marginTop: 0 }}>✓ Verbunden: <strong>{konto.email}</strong> <span className="muted">({konto.host})</span>. Belege an Steuerberater und DATEV werden von dieser Adresse gesendet.</p>
+              <p className="note" style={{ marginTop: 0 }}>✓ Verbunden: <strong>{konto.email}</strong> <span className="muted">({konto.host})</span>. Belege an Steuerberater und DATEV werden von dieser Adresse gesendet – über den iou.fm-Server für alle Geräte, auch wenn keine App geöffnet ist.{serverPf?.email?.toLowerCase() === konto.email.toLowerCase() ? " Auf dem Server hinterlegt ✓" : " Wird gerade auf dem Server hinterlegt …"}</p>
               <div className="toolbar" style={{ marginTop: 0 }}>
                 <button className="btn ghost small" disabled={busy === "pftest"} onClick={testMailbox}>{busy === "pftest" ? "Sende…" : "Test-Mail an mich"}</button>
                 <button className="btn ghost small" onClick={disconnectMailbox}>Trennen</button>
@@ -192,7 +197,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
             </>
           ) : (
             <>
-              <p className="note" style={{ marginTop: 0 }}>Melde dich mit der E-Mail-Adresse an, von der Belege verschickt werden sollen (z. B. buchhaltung@deine-firma.de) – wie in einem Mailprogramm. Das Passwort bleibt nur auf diesem Gerät.</p>
+              <p className="note" style={{ marginTop: 0 }}>{serverPf ? "Anderes Postfach verbinden: " : ""}Melde dich mit der E-Mail-Adresse an, von der Belege verschickt werden sollen (z. B. buchhaltung@deine-firma.de) – wie in einem Mailprogramm. Das Passwort wird verschlüsselt auf dem iou.fm-Server hinterlegt, damit Belege von jedem Gerät und auch bei geschlossener App rausgehen.</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input type="email" placeholder="E-Mail-Adresse" value={pf.email} onChange={(e) => setPf({ ...pf, email: e.target.value })} style={{ flex: "1 1 220px" }} autoComplete="username" />
                 <input type="password" placeholder="Passwort" value={pf.passwort} onChange={(e) => setPf({ ...pf, passwort: e.target.value })} style={{ flex: "1 1 160px" }} autoComplete="current-password" onKeyDown={(e) => { if (e.key === "Enter") connectMailbox(); }} />
@@ -216,12 +221,12 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Empfänger (Steuerberater)</h3>
           <label className="field" style={{ display: "block" }}><span>Steuerberater-E-Mail</span>
             <input type="email" style={{ width: "100%" }} value={cfg.belegEmail || ""} onChange={(e) => set({ belegEmail: e.target.value })} placeholder="kanzlei@example.de" title={cfg.belegEmail || ""} /></label>
-          {pfAktiv && (
+          {(pfAktiv || serverPf) && (
             <>
               <label className="field" style={{ display: "block", marginTop: 8 }}><span>DATEV-Upload-Adresse für Rechnungseingang <span className="muted" style={{ fontWeight: 400 }}>· Unternehmen online, optional · endet auf @uploadmail.datev.de</span></span>
                 <input type="email" style={{ width: "100%" }} value={cfg.datevEmail || ""} onChange={(e) => set({ datevEmail: e.target.value })} placeholder="…@uploadmail.datev.de" title={cfg.datevEmail || ""} /></label>
               <p className="note" style={{ marginTop: 0 }}>
-                Einmalig in DATEV Unternehmen online: <em>Belege → Einstellungen → Upload Mail</em> → <strong>{konto.email}</strong> als Absender hinzufügen
+                Einmalig in DATEV Unternehmen online: <em>Belege → Einstellungen → Upload Mail</em> → <strong>{(konto || serverPf)?.email}</strong> als Absender hinzufügen
                 und den Link in der Bestätigungsmail anklicken (kommt in dein normales Postfach). Die dort angezeigte Ziel-Adresse für <em>Rechnungseingang</em> hier eintragen.
               </p>
               {cfg.datevEmail && !istDatevAdresse(cfg.datevEmail) && (
@@ -241,7 +246,7 @@ export default function BelegePostfach({ inbox, data = null, updateData = null, 
           <h3 style={{ margin: "16px 0 6px", fontSize: 14 }}>Automatisch an die Empfänger senden</h3>
           <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <input type="checkbox" checked={!!cfg.autoForward} onChange={(e) => set({ autoForward: e.target.checked })} />
-            <span><strong>Eingehende Belege</strong> – per E-Mail empfangene Belege gehen direkt an die Empfänger oben{pfAktiv && cfg.datevEmail ? " (an DATEV, solange die App geöffnet ist)" : ""}. <span className="muted">(Speichern nicht vergessen.)</span></span>
+            <span><strong>Eingehende Belege</strong> – per E-Mail empfangene Belege gehen direkt an die Empfänger oben{(pfAktiv || serverPf) && cfg.datevEmail ? " (auch an DATEV – der Server leitet sofort weiter, auch wenn keine App geöffnet ist)" : ""}. <span className="muted">(Speichern nicht vergessen.)</span></span>
           </label>
           {rechnungOn && updateData && (
             <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>

@@ -239,6 +239,90 @@ function Kunden({ data, updateData }) {
   );
 }
 
+// ------------------------------------------------- Kunde im Beleg suchen/anlegen ---
+// Tippen statt Scrollen: sucht in Name, Firma, Kundennummer, Ort und E-Mail. Gibt es den Kunden
+// nicht, legt man ihn direkt hier an (kurzes Formular) – ohne den Beleg zu verlassen.
+const kundeText = (k) => [kundeName(k), k.nr, k.ort, k.email].filter(Boolean).join(" ").toLowerCase();
+function KundenSuche({ customers, kunde, onPick, onNeu, disabled }) {
+  const [q, setQ] = useState("");
+  const [offen, setOffen] = useState(false);
+  const [aktiv, setAktiv] = useState(0);
+  const [neu, setNeu] = useState(null);
+  const worte = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const treffer = customers.filter((k) => !k.deleted && worte.every((w) => kundeText(k).includes(w)))
+    .sort((a, b) => kundeName(a).localeCompare(kundeName(b))).slice(0, 30);
+  const waehle = (k) => { onPick(k); setQ(""); setOffen(false); };
+  const neuStarten = () => {
+    const t = q.trim();
+    const teile = t.split(/\s+/);
+    const firmaWahrscheinlich = /\b(gmbh|ug|ag|kg|ohg|gbr|e\.?k\.?|ltd|inc|verein|e\.?v\.?)\b/i.test(t) || teile.length !== 2;
+    setNeu({ ...LEER_KUNDE, typ: firmaWahrscheinlich ? "B2B" : "B2C", firma: firmaWahrscheinlich ? t : "", vorname: firmaWahrscheinlich ? "" : teile[0] || "", nachname: firmaWahrscheinlich ? "" : teile[1] || "" });
+    setOffen(false);
+  };
+  const neuSpeichern = () => {
+    if (!kundeName(neu) || kundeName(neu) === "—") return toastError("Bitte Firma oder Namen eintragen.");
+    onNeu(neu); setNeu(null); setQ("");
+  };
+  const onKey = (e) => {
+    const n = treffer.length + (q.trim() ? 1 : 0);
+    if (e.key === "ArrowDown") { e.preventDefault(); setOffen(true); setAktiv((a) => Math.min(a + 1, n - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setAktiv((a) => Math.max(a - 1, 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); if (aktiv < treffer.length) treffer[aktiv] && waehle(treffer[aktiv]); else if (q.trim()) neuStarten(); }
+    else if (e.key === "Escape") setOffen(false);
+  };
+  const N = (k, label, props = {}) => <label className="field"><span>{label}</span><input value={neu[k] ?? ""} onChange={(e) => setNeu({ ...neu, [k]: e.target.value })} {...props} /></label>;
+
+  if (disabled) return <label className="field"><span>Kunde *</span><input value={kunde ? `${kundeName(kunde)}${kunde.nr ? ` (${kunde.nr})` : ""}` : ""} disabled /></label>;
+  return (
+    <div className="field" style={{ position: "relative" }}>
+      <span>Kunde *</span>
+      {kunde && !offen && !q ? (
+        <div className="toolbar" style={{ margin: 0, gap: 8, flexWrap: "nowrap" }}>
+          <input readOnly value={`${kundeName(kunde)}${kunde.nr ? ` (${kunde.nr})` : ""}${kunde.ort ? ` · ${kunde.ort}` : ""}`} onFocus={() => { setOffen(true); setAktiv(0); }} style={{ flex: 1 }} />
+          <button type="button" className="btn ghost small" onClick={() => { setOffen(true); setAktiv(0); }}>Ändern</button>
+        </div>
+      ) : (
+        <input autoFocus={!!kunde} value={q} placeholder="Name, Firma, Kundennummer oder E-Mail tippen …"
+          onChange={(e) => { setQ(e.target.value); setOffen(true); setAktiv(0); }} onFocus={() => setOffen(true)}
+          onBlur={() => setTimeout(() => setOffen(false), 150)} onKeyDown={onKey} />
+      )}
+      {offen && !neu && (
+        <div role="listbox" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 40, marginTop: 4, background: "var(--raised, #1b1f27)", border: "1px solid var(--border)", borderRadius: 12, boxShadow: "0 12px 30px rgba(0,0,0,.35)", maxHeight: "18rem", overflowY: "auto", padding: 4 }}>
+          {treffer.map((k, i) => (
+            <button type="button" key={k.id} role="option" aria-selected={i === aktiv} onMouseDown={(e) => { e.preventDefault(); waehle(k); }}
+              style={{ display: "block", width: "100%", textAlign: "left", background: i === aktiv ? "var(--hover, rgba(255,255,255,.06))" : "transparent", border: 0, borderRadius: 8, padding: "8px 10px", color: "inherit", cursor: "pointer", font: "inherit" }}>
+              <strong>{kundeName(k)}</strong> <span className="note" style={{ margin: 0 }}>{[k.nr, k.ort, k.email].filter(Boolean).join(" · ")}</span>
+            </button>
+          ))}
+          {!treffer.length && <div className="note" style={{ padding: "8px 10px", margin: 0 }}>{customers.length ? "Kein Kunde gefunden." : "Noch keine Kunden angelegt."}</div>}
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); neuStarten(); }}
+            style={{ display: "block", width: "100%", textAlign: "left", background: aktiv === treffer.length ? "var(--hover, rgba(255,255,255,.06))" : "transparent", border: 0, borderTop: "1px solid var(--border)", borderRadius: 8, padding: "9px 10px", color: "var(--accent, #3ddc97)", cursor: "pointer", font: "inherit", fontWeight: 700 }}>
+            + {q.trim() ? `„${q.trim()}“ als neuen Kunden anlegen` : "Neuen Kunden anlegen"}
+          </button>
+        </div>
+      )}
+      {neu && (
+        <div className="card" style={{ background: "var(--raised)", marginTop: 8 }}>
+          <strong>Neuer Kunde</strong>
+          <div className="row">
+            <label className="field"><span>Art</span><select value={neu.typ} onChange={(e) => setNeu({ ...neu, typ: e.target.value })}>
+              <option value="B2B">Firmenkunde</option><option value="B2C">Privatkunde</option><option value="Behoerde">Behörde (Leitweg-ID)</option></select></label>
+            {neu.typ !== "B2C" && N("firma", "Firma")}
+          </div>
+          <div className="row">
+            <label className="field"><span>Anrede</span><select value={neu.anrede} onChange={(e) => setNeu({ ...neu, anrede: e.target.value })}><option value="">—</option><option>Frau</option><option>Herr</option></select></label>
+            {N("vorname", "Vorname")}{N("nachname", "Nachname")}
+          </div>
+          <div className="row">{N("strasse", "Straße und Hausnummer")}{N("plz", "PLZ")}{N("ort", "Ort")}{N("land", "Land (DE, AT …)")}</div>
+          <div className="row">{N("email", "E-Mail")}{neu.typ === "Behoerde" && N("leitwegId", "Leitweg-ID *")}{neu.typ !== "B2C" && N("ustId", "USt-IdNr.")}</div>
+          <div className="toolbar" style={{ marginBottom: 0 }}><button type="button" className="btn small" onClick={neuSpeichern}>Kunde anlegen und übernehmen</button><button type="button" className="btn ghost small" onClick={() => setNeu(null)}>Abbrechen</button></div>
+          <p className="note" style={{ marginBottom: 0 }}>Der Kunde wird auch unter „Kunden“ gespeichert. Weitere Angaben (Zahlungsziel, Rechnungsformat, IBAN) kannst du dort später ergänzen.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- Artikel ---
 function Artikel({ data, updateData }) {
   const list = data.articles || [];
@@ -530,10 +614,14 @@ function Editor({ doc, data, saveDoc, onClose, onDelete, onNextNumber, openDoc, 
       </div>
       {d.test && <p className="note" style={{ color: "var(--amber)" }}>Testrechnung aus dem eigenen Nummernkreis TEST. Sie wird nie an den Kunden versendet, nicht gemahnt, nicht im Zahlungsabgleich gezählt und nicht an DATEV gegeben.</p>}
       <div className="row">
-        <label className="field"><span>Kunde *</span>
-          <select value={d.kundeId || ""} onChange={(e) => pickKunde(e.target.value)} disabled={locked}>
-            <option value="">— wählen —</option>{customers.map((k) => <option key={k.id} value={k.id}>{kundeName(k)} ({k.nr})</option>)}
-          </select></label>
+        <KundenSuche customers={customers} kunde={d.kunde} disabled={locked}
+          onPick={(k) => pickKunde(k.id)}
+          onNeu={(k) => {
+            const rec = { ...k, nr: k.nr || `K-${1000 + customers.length + 1}`, id: uid(), updatedAt: Date.now() };
+            updateData((dd) => ({ ...dd, customers: [...(dd.customers || []), rec] }), true);
+            set({ kundeId: rec.id, kunde: rec, zahlungszielTage: rec.zahlungszielTage ?? d.zahlungszielTage });
+            toast(`Kunde „${kundeName(rec)}“ angelegt`);
+          }} />
         <label className="field"><span>Datum</span><input type="date" value={d.datum} onChange={(e) => set({ datum: e.target.value })} disabled={locked} /></label>
         <label className="field"><span>Leistung von *</span><input type="date" value={d.leistungVon || ""} onChange={(e) => set({ leistungVon: e.target.value })} disabled={locked} /></label>
         <label className="field"><span>bis (optional)</span><input type="date" value={d.leistungBis || ""} onChange={(e) => set({ leistungBis: e.target.value })} disabled={locked} /></label>

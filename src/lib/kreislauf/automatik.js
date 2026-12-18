@@ -139,7 +139,8 @@ export async function paketBauen(data = {}, getBlob) {
   return {
     firma: data.company || {}, layouts, bilder, numberSeries: data.numberSeries || [],
     vorlagen: alleVorlagen(data), regeln: (data.automatikRegeln || []).filter((r) => !r.deleted), kunden,
-    mailKonto: data.mailKonto || null, zahlungszielTage: data.company?.zahlungszielTage ?? 0,
+    // Postfach nur mitschicken, wenn dieses Gerät eins hat (oder es getrennt wurde) – sonst behält der Server seins.
+    ...(data.mailKonto ? { mailKonto: data.mailKonto } : {}), zahlungszielTage: data.company?.zahlungszielTage ?? 0,
     testbetrieb: testbetriebAn(data.company), stammFp: stammFingerabdruck(data),
   };
 }
@@ -154,6 +155,10 @@ export function hochladenNoetig(status, data = {}) {
   const lokal = data.automatikRegeln || [];
   // Firma/Layouts/Vorlagen geändert (z. B. Verwendungszweck-Einstellung)? Nur prüfen, wenn der Server den Wert kennt.
   if (status.stammFp !== undefined && status.stammFp !== stammFingerabdruck(data)) return true;
+  // Postfach auf diesem Gerät neu verbunden oder getrennt, Server kennt es anders → hochladen.
+  const pf = data.mailKonto;
+  if (pf?.getrennt && status.postfach) return true;
+  if (pf?.email && pf?.passwort && String(status.postfach?.email || "").toLowerCase() !== String(pf.email).toLowerCase()) return true;
   if (status.regelFp) return regelFingerabdruck(lokal) !== status.regelFp;
   // Älterer Server ohne Fingerabdruck: nach Zeitstempel.
   return Math.max(0, ...lokal.map((r) => Number(r.updatedAt) || 0)) > (Number(status.regelStand) || 0);

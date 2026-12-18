@@ -36,6 +36,7 @@ import { handleAutomatik, handleShopifyWebhook, automatikTakt } from "./automati
 import { dateiGesperrt } from "../src/lib/kreislauf/documents.js";
 import { handleDatev } from "./datev.mjs";
 import { handleZahlregister } from "./zahlregister.mjs";
+import { versendeBelege, postfachKonto } from "./belegversand.mjs";
 import { handleFinapi } from "./finapi.mjs";
 import { handleExtras } from "./extras.mjs";
 import { emailToPdf } from "./emailpdf.mjs";
@@ -547,6 +548,22 @@ function vorgangZaehlen(id, { kind, identifier, value = 1 }) {
   });
 }
 
+// Belege versenden: über das Postfach des Kunden (Server-SMTP, an Steuerberater + DATEV), sonst Resend (nur Steuerberater).
+async function belegeSenden(t, files, betreff, text) {
+  if (!t.senderToken) { t.senderToken = newInboxToken(); await writeTenant(t); }
+  return versendeBelege(automatikH(), t, { files, betreff, text }, {
+    resend: (to, attachments, b, x) => {
+      if (!RESEND_API_KEY) throw new Error("mail_not_configured");
+      return sendAttachmentsViaResend({ apiKey: RESEND_API_KEY, from: tenantFromHeader(t), to, subject: b || `Rechnungsbelege – ${t.company || "iou.fm"}`, text: x || `Anbei ${attachments.length} Beleg(e).\n\nAutomatisch gesendet von iou.fm.`, attachments });
+    },
+  });
+}
+function belegAntwort(send, res, r) {
+  if (r.keinEmpfaenger) return send(res, 400, { error: "no_recipient" });
+  if (!r.ok) return send(res, 502, { error: "mail_failed", detail: r.fehler.join(" · "), fehler: r.fehler });
+  return send(res, 200, { ok: true, sent: r.sent, to: r.to, fehler: r.fehler, weg: r.weg });
+}
+
 const automatikH = () => {
   const h = { validId, readTenant, tenantKeyOk, bearer, send, body, withLock, readJson, writeJson, DATA_DIR,
     enc: encToken, dec: decToken, shopifyZugang, findTenantByShop, publicUrl: PUBLIC_URL,
@@ -865,36 +882,24 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // POST /api/tenants/:id/invoices/send-belege – Rechnungs-PDFs an Steuerberater/DATEV mailen.
+        // POST /api/tenants/:id/invoices/send-belege – Rechnungs-PDFs an Steuerberater/DATEV mailen.
     if (parts[0] === "api" && parts[1] === "tenants" && parts[3] === "invoices" && parts[4] === "send-belege" && req.method === "POST") {
       const id = parts[2];
       if (!validId(id)) return send(res, 404, { error: "not_found" });
       const t = await readTenant(id);
       if (!t) return send(res, 404, { error: "not_found" });
       if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
-      if (!RESEND_API_KEY) return send(res, 503, { error: "mail_not_configured" });
       const b = await body(req); if (b.__err) return send(res, 400, { error: b.__err });
-      // Sicherheit: Empfänger NUR aus der serverseitigen Belege-Config (Steuerberater).
-      // Kein vom Client gesetztes `to` zulassen (sonst Versand an Fremdadressen über die
-      // verifizierte Tenant-Domain möglich). DATEV-Direktversand vorerst deaktiviert.
-      const to = [t.inbox?.belegEmail].map((x) => String(x || "").trim()).filter(Boolean);
+      // Sicherheit: Empfänger NUR aus der serverseitigen Belege-Config (Steuerberater, DATEV).
+      // Kein vom Client gesetztes `to` zulassen (sonst Versand an Fremdadressen).
       const files = (Array.isArray(b.files) ? b.files : [])
         .filter((f) => f && f.filename && f.content)
         .slice(0, 50)
         .map((f) => ({ filename: String(f.filename).slice(0, 120), content: String(f.content) }))
         .filter((f) => !dateiGesperrt(f.filename)); // Schutz: Test-/Entwurfsbelege nie an die Buchhaltung
-      if (!to.length) return send(res, 400, { error: "no_recipient" });
       if (!files.length) return send(res, 400, { error: "no_files" });
-      if (!t.senderToken) { t.senderToken = newInboxToken(); await writeTenant(t); } // eindeutige Absenderadresse
-      try {
-        await sendAttachmentsViaResend({
-          apiKey: RESEND_API_KEY, from: tenantFromHeader(t), to,
-          subject: String(b.subject || `Rechnungsbelege – ${t.company || "iou.fm"}`),
-          text: String(b.text || `Anbei ${files.length} Rechnungsbeleg(e).\n\nAutomatisch gesendet von iou.fm.`),
-          attachments: files,
-        });
-        return send(res, 200, { ok: true, sent: files.length, to });
-      } catch (e) { return send(res, 502, { error: "mail_failed", detail: e.message }); }
+      const r = await belegeSenden(t, files, String(b.subject || `Rechnungsbelege – ${t.company || "iou.fm"}`), b.text ? String(b.text) : "");
+      return belegAntwort(send, res, r);
     }
 
     // POST /api/tenants/:id/rechnung-belege/:batchId – Rechnungs-PDFs eines SEPA-Laufs ablegen
@@ -942,9 +947,6 @@ const server = http.createServer(async (req, res) => {
       const t = await readTenant(id);
       if (!t) return send(res, 404, { error: "not_found" });
       if (!tenantKeyOk(bearer(req), t)) return send(res, 401, { error: "unauthorized" });
-      if (!RESEND_API_KEY) return send(res, 503, { error: "mail_not_configured" });
-      const to = [t.inbox?.belegEmail].map((x) => String(x || "").trim()).filter(Boolean); // DATEV vorerst aus
-      if (!to.length) return send(res, 400, { error: "no_recipient" });
       const dir = path.join(DATA_DIR, "rechnungsbelege", id, batchId);
       let names = [];
       try { names = await fs.readdir(dir); } catch { /* keine Ablage */ }
@@ -953,16 +955,8 @@ const server = http.createServer(async (req, res) => {
       for (const n of names) {
         try { const buf = await fs.readFile(path.join(dir, n)); attachments.push({ filename: n, content: buf.toString("base64") }); } catch { /* egal */ }
       }
-      if (!t.senderToken) { t.senderToken = newInboxToken(); await writeTenant(t); }
-      try {
-        await sendAttachmentsViaResend({
-          apiKey: RESEND_API_KEY, from: tenantFromHeader(t), to,
-          subject: `Rechnungsbelege – ${t.company || "iou.fm"}`,
-          text: `Anbei ${attachments.length} Rechnungsbeleg(e) aus iou.fm.`,
-          attachments,
-        });
-        return send(res, 200, { ok: true, sent: attachments.length, to });
-      } catch (e) { return send(res, 502, { error: "mail_failed", detail: e.message }); }
+      const r = await belegeSenden(t, attachments, `Rechnungsbelege (${attachments.length})`, `Anbei ${attachments.length} Rechnungsbeleg(e) aus iou.fm.`);
+      return belegAntwort(send, res, r);
     }
 
     // ===== BELEGE PER E-MAIL (Inbox + Archiv + Weiterleitung) ================
@@ -993,6 +987,8 @@ const server = http.createServer(async (req, res) => {
         datevConfirmAt: t.datevConfirm?.receivedAt || null,
         // DATEV-Rückmeldungen (Erfolg/Fehler) zu gesendeten Belegen – neueste zuerst.
         datevNotices: (t.datevNotices || []).slice(0, 10),
+        // Postfach, über das der SERVER Belege verschickt (für alle Geräte) – ohne Passwort.
+        serverPostfach: await (async () => { const k = await postfachKonto(automatikH(), t.tenantId); return k ? { email: k.email, host: k.host } : null; })(),
       });
     }
 
@@ -1161,7 +1157,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       t.belege = t.belege || [];
-      t.belege.unshift({ id: beId, from: String(fromAddr || "").slice(0, 200), subject: String(subject || "").slice(0, 300), date: date || null, receivedAt: new Date().toISOString(), sha256: sha, attachments: attNames });
+      // weiterleitung: der Server schickt den Beleg selbst weiter → die App darf ihn nicht nochmal schicken.
+      const willForward = !!t.inbox?.autoForward;
+      t.belege.unshift({ id: beId, from: String(fromAddr || "").slice(0, 200), subject: String(subject || "").slice(0, 300), date: date || null, receivedAt: new Date().toISOString(), sha256: sha, attachments: attNames, ...(willForward ? { weiterleitung: { status: "laeuft", at: new Date().toISOString() } } : {}) });
       t.belege = t.belege.slice(0, 1000);
       if (!t.senderToken) t.senderToken = newInboxToken(); // eindeutige Absenderadresse
       await writeTenant(t);
@@ -1171,17 +1169,18 @@ const server = http.createServer(async (req, res) => {
       // Auto-Weiterleitung an DATEV/Steuerberater: PDF-Anhänge bevorzugt, sonst das gerenderte
       // Body-PDF (+ etwaige Bild-Anhänge). Nur als letzter Fallback die .eml.
       let forwarded = false;
-      if (t.inbox?.autoForward && RESEND_API_KEY) {
-        const to = [t.inbox.belegEmail].map((x) => String(x || "").trim()).filter(Boolean); // DATEV vorerst aus
+      if (willForward) {
         const files = pdfAttFiles.length
           ? [...pdfAttFiles, ...imgAttFiles]
           : (bodyPdfFile ? [bodyPdfFile, ...imgAttFiles] : (rawBuf.length ? [{ filename: beId + ".eml", content: rawB64 }] : []));
-        if (to.length && files.length) {
-          try {
-            await sendAttachmentsViaResend({ apiKey: RESEND_API_KEY, from: tenantFromHeader(t), to, subject: `Beleg: ${subject || "(ohne Betreff)"}`, text: `Automatisch von iou.fm weitergeleiteter Beleg (Eingang: ${new Date().toISOString()}).`, attachments: files });
-            forwarded = true;
-          } catch { /* Zustellung später erneut versuchbar */ }
-        }
+        const r = files.length ? await belegeSenden(t, files, `Beleg: ${subject || "(ohne Betreff)"}`, `Automatisch von iou.fm weitergeleiteter Beleg von ${String(fromAddr || "unbekannt").slice(0, 120)}.`) : { ok: false, to: [], fehler: ["keine Dateien"] };
+        forwarded = !!r.ok;
+        // Ergebnis am Beleg festhalten (frisch lesen, damit parallele Änderungen nicht verloren gehen).
+        try {
+          const t2 = await readTenant(t.tenantId);
+          const be = (t2?.belege || []).find((x) => x.id === beId);
+          if (be) { be.weiterleitung = { status: r.ok ? "ok" : "fehler", at: new Date().toISOString(), to: r.to, weg: r.weg, fehler: (r.fehler || []).slice(0, 3), keinEmpfaenger: !!r.keinEmpfaenger }; await writeTenant(t2); }
+        } catch { /* egal */ }
       }
       return send(res, 200, { ok: true, stored: beId, forwarded, bodyPdf: !!bodyPdfFile });
     }

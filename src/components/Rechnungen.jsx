@@ -152,6 +152,7 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
     // Bereits vorhandene Rechnungen (Dublettenprüfung), wird im Lauf ergänzt.
     const seen = new Set((rows || []).map(rowKey).filter((k) => k !== "||0"));
     let dup = 0; let ignored = 0;
+    const neueZeilen = [];
     try {
       for (const file of Array.from(fileList || [])) {
         // Unterstützt: PDF (inkl. ZUGFeRD) und reine XRechnung-XML. Alles andere: zählen & melden.
@@ -196,18 +197,23 @@ export default function Rechnungen({ data, updateData, canPay = true, userName =
         };
         if (keyMeaningful(invoiceNumber, iban)) seen.add(key);
         try { const ab = await file.arrayBuffer(); pdfStore.current.set(row.id, { filename: row.fileName, content: bufToB64(ab) }); } catch { /* egal */ }
-        // eslint-disable-next-line no-loop-func
-        setInvoices((rs) => [row, ...rs]);
+        neueZeilen.push(row);
         if (ex.paidHint) setWarn({ row, reason: "paid_ext" });
         else if (ex.noIban) setWarn({ row, reason: "noiban" });
         else if (invoiceNumber && paidSet.has(invoiceNumber.toLowerCase())) setWarn({ row, reason: "paid" });
         else if (ex.amountCents && creditorName && paidPairs.has(`${creditorName.toLowerCase().trim()}|${ex.amountCents}`)) setWarn({ row, reason: "paidPair" });
       }
+      // Sofort speichern und an alle Geräte übertragen – sonst liegen reingezogene Rechnungen nur
+      // ungespeichert auf diesem einen Rechner, und die Kollegen sehen sie nicht.
       const notes = [];
       if (dup) notes.push(`${dup} bereits vorhandene Rechnung(en) übersprungen (gleiche Nr. + IBAN + Betrag)`);
       if (ignored) notes.push(`${ignored} Datei(en) ignoriert – es werden nur PDF und XRechnung-XML unterstützt`);
       if (notes.length) setError(notes.join(" · ") + ".");
-    } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
+    } finally {
+      // Auch bei einem Fehler mittendrin: alles bis dahin Gelesene speichern.
+      if (neueZeilen.length) { const rows = neueZeilen.slice().reverse(); updateData((d) => ({ ...d, invoices: [...rows, ...(d.invoices || [])] }), true); }
+      setBusy(false); if (fileRef.current) fileRef.current.value = "";
+    }
   }
 
   // Eingegangene Rechnungen (per E-Mail an die belege-Adresse weitergeleitet) aus dem

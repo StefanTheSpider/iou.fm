@@ -6,7 +6,8 @@
 // die er in DATEV freigibt. Die DATEV-Bestätigungsmail landet in seinem normalen Postfach.
 //
 // Der Kunde gibt nur E-Mail + Passwort ein; den Server erkennt die App selbst (Rust: iou-mail).
-// Das Konto (inkl. Passwort) liegt NUR lokal in `data.mailKonto` (nicht in SHARED_KEYS, nie im Hub).
+// Das Konto (inkl. Passwort) liegt in `data.mailKonto` auf dem Gerät, das es verbunden hat, und wird mit dem
+// Automatik-Paket verschlüsselt auf dem Server hinterlegt – der Server verschickt damit für ALLE Geräte.
 
 const isTauri = () => typeof window !== "undefined" && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
 async function tauriInvoke(cmd, args) {
@@ -123,7 +124,7 @@ export async function eingangAnDatev({ konto, datevEmail, since, sentIds = [], m
   if (!konto || !gueltig(datevEmail) || !since || !mailbox) return { erledigt: [], gesendet: 0, fehler: [] };
   const done = new Set(sentIds);
   const offen = ((await mailbox.belege()) || [])
-    .filter((b) => b && b.id && !done.has(b.id) && String(b.receivedAt || "") >= since)
+    .filter((b) => b && b.id && !done.has(b.id) && !['ok', 'laeuft'].includes(b.weiterleitung?.status) && String(b.receivedAt || "") >= since)
     .sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)))
     .slice(0, max);
   const erledigt = []; const fehler = []; let gesendet = 0;

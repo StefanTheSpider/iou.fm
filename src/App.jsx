@@ -541,6 +541,8 @@ export default function App() {
         toast("📤 Automatische DATEV-Weiterleitung ist aktiv: neu eingehende Belege gehen ab jetzt an DATEV.");
         return;
       }
+      // Leitet der Server schon selbst weiter (Postfach dort hinterlegt), macht die App nichts – sonst käme alles doppelt.
+      if (c.serverPostfach) return;
       const r = await eingangAnDatev({ konto: d.mailKonto, datevEmail: c.datevEmail, since: d.config.datevForwardSince, sentIds: d.datevSentIds || [], mailbox: inbox });
       if (r.erledigt.length) updateData((dd) => ({ ...dd, datevSentIds: Array.from(new Set([...(dd.datevSentIds || []), ...r.erledigt])).slice(-5000) }), true);
       if (r.gesendet) toast(`📤 ${r.gesendet} Beleg${r.gesendet === 1 ? "" : "e"} an DATEV verschickt (vom Mailserver angenommen).`);

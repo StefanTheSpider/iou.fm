@@ -61,7 +61,7 @@ export default function Rechnungspruefung({ data, updateData }) {
       mode: "full", feePct: "30", fixed: "", purpose,
       status: "offen", erledigtAm: null, batchId: null, selected: true,
     };
-    updateData((d) => ({ ...d, refunds: [row, ...(d.refunds || [])] }));
+    updateData((d) => ({ ...d, refunds: [row, ...(d.refunds || [])] }), true); // sofort speichern → auf allen Geräten sichtbar
     setInfo(`Übernommen: ${formatEur(totals.approvedCents)} für ${name.trim()} → im Sammelüberweisungs-/Erstattungs-Tab zur Auszahlung bereit.`);
     setInvNr(""); setLines([emptyLine()]);
     } catch (e) {

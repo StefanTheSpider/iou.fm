@@ -682,6 +682,10 @@ export async function handleAutomatik(req, res, parts, h) {
       const st = (await lade(h, id)) || leer();
       const alt = st.paket?.mailKonto;
       if (p.mailKonto && !p.mailKonto.passwort && alt?.email === p.mailKonto.email) p.mailKonto.passwort = alt.passwort;
+      // Postfach liegt EINMAL auf dem Server für alle Geräte: Ein Gerät ohne eigenes Postfach (null/fehlt)
+      // überschreibt es nicht. Nur ausdrückliches Trennen ({ getrennt: true }) entfernt es.
+      if (p.mailKonto?.getrennt) p.mailKonto = null;
+      else if (!p.mailKonto?.email) p.mailKonto = alt || null;
       st.paketAm = iso();
       st.nachgeholt = null; // neuer Regel-Stand: fehlende Testrechnungen erneut nachholen
 

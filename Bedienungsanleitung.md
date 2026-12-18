@@ -135,7 +135,7 @@ Im Rechnungstext deines Layouts setzt du denselben Text mit dem Platzhalter `{Pa
 - **Leistungen & Artikel:** Bezeichnung, Langtext, Einheit, Netto-Preis, Steuer. Der Haken „Arbeitslohn" sorgt dafür, dass bei Privatkunden der Lohnanteil nach § 35a EStG ausgewiesen wird.
 
 **Angebot schreiben und in eine Rechnung umwandeln**
-1. **+ Angebot** (oder direkt **+ Rechnung**), Kunden wählen.
+1. **+ Angebot** (oder direkt **+ Rechnung**). Im Feld **Kunde** einfach tippen – Name, Firma, Kundennummer, Ort oder E-Mail – und den Treffer anklicken (oder mit den Pfeiltasten wählen und Enter drücken). Gibt es den Kunden noch nicht, klickst du auf **„… als neuen Kunden anlegen“**, füllst das kurze Formular aus und klickst **„Kunde anlegen und übernehmen“**. Er wird auch unter **Kunden** gespeichert.
 2. Positionen über **+ Leistung aus Liste …**, **+ Freie Position** oder **+ Titel** (Zwischenüberschrift) hinzufügen. Positionen lassen sich als **Alternativ** oder **Bedarf** markieren, sie zählen dann nicht zur Summe.
 3. Rabatt je Position oder für den ganzen Beleg, Zahlungsziel und Skonto eintragen. Die Summen rechnet die App je Steuersatz.
 4. Texte vor und nach den Positionen schreiben. Über **{ } Platzhalter** fügst du Felder wie `{CustomerSalutation}` oder `{DueDate}` ein. Tippfehler zeigt die App sofort an („Meintest du …").
@@ -624,12 +624,12 @@ Du bekommst eine persönliche Weiterleitungs-Adresse (Stammdaten → „Belege p
 
 Ich möchte, dass Belege direkt in **DATEV Unternehmen online** landen → so geht's:
 
-1. **Postfach verbinden** (nur in der installierten App): Stammdaten → „Belege & Buchhaltung" → „Dein Absender-Postfach". E-Mail-Adresse und Passwort eingeben (z. B. buchhaltung@deine-firma.de) und **„Postfach verbinden"** klicken. Den Mailserver findet die App selbst – wie ein Mailprogramm. Das Passwort bleibt nur auf diesem Gerät.
+1. **Postfach verbinden** (nur in der installierten App): Stammdaten → „Belege & Buchhaltung" → „Dein Absender-Postfach". E-Mail-Adresse und Passwort eingeben (z. B. buchhaltung@deine-firma.de) und **„Postfach verbinden"** klicken. Den Mailserver findet die App selbst – wie ein Mailprogramm. Das musst du **nur einmal für die ganze Firma** machen, auf einem einzigen Rechner: Das Postfach wird verschlüsselt auf dem iou.fm-Server hinterlegt, und alle Geräte nutzen es. Die anderen Rechner zeigen dann „Hinterlegt für alle Geräte“.
    - Gmail, Outlook.com, iCloud: statt des normalen Passworts ein **App-Passwort** nehmen.
    - Klappt das automatische Verbinden nicht, auf **„Server selbst eintragen"** klicken (z. B. smtp.ionos.de, Port 465).
 2. **In DATEV freigeben (einmalig):** In DATEV Unternehmen online unter *Belege → Einstellungen → Upload Mail* deine Adresse als Absender hinzufügen. DATEV schickt eine Bestätigungsmail **in dein normales Postfach** – den Link darin anklicken.
 3. **DATEV-Adresse eintragen:** Die DATEV-Zieladresse für *Rechnungseingang* (endet auf `@uploadmail.datev.de`) in iou.fm ins Feld „DATEV-Upload-Adresse" kopieren und **speichern**.
-4. Fertig. Ab jetzt gehen Belege von **deiner** Adresse an Steuerberater **und** DATEV: beim Senden aus dem Rechnungen-Tab, aus dem Archiv und nach dem SEPA-Lauf. Ist „Eingehende Belege" angehakt, schickt die App neu eingegangene Belege automatisch an DATEV, solange sie geöffnet ist.
+4. Fertig. Ab jetzt gehen Belege von **deiner** Adresse an Steuerberater **und** DATEV: beim Senden aus dem Rechnungen-Tab, aus dem Archiv und nach dem SEPA-Lauf. Ist „Eingehende Belege" angehakt, leitet der iou.fm-Server jeden neu eingegangenen Beleg sofort an Steuerberater und DATEV weiter – auch wenn auf keinem Rechner iou.fm geöffnet ist. Steht kein Steuerberater drin, geht er nur an DATEV.
 
 **Test:** Mit **„Test-Mail an mich"** prüfst du, ob das Postfach sendet. Mit **„Test-Belegversand"** (unter „Automatisch an die Empfänger senden") schickst du eine Beleg-E-Mail mit einem Testbeleg als PDF, genau so, wie sie an Steuerberater und DATEV ginge. Das klappt auch ohne eigenes Postfach. **„Trennen"** löst die Verbindung wieder.
 
