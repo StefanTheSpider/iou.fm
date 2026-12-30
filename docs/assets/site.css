@@ -267,3 +267,15 @@ footer{padding-block:2.9rem;color:var(--muted);font-size:.9rem}
 .badges2{display:flex;gap:.4em;flex-wrap:wrap;margin-top:.75em}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Handy: Link an den Rechner schicken */
+.handy{background:#fff;border:var(--hair) solid var(--gold);border-radius:1.25rem;padding:1.5rem;text-align:center;margin-top:1.5rem}
+.handy h2{font-size:1.35rem}.handy p{color:var(--muted);margin:.5rem 0 1rem}.handy .ok{color:var(--green);font-weight:700;margin:.75rem 0 0;overflow-wrap:anywhere}.handy .ok:empty{display:none}
+.handy .wege{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center}
+[hidden]{display:none!important}
+
+/* Einwilligung Werbemessung */
+.messung{position:fixed;inset:auto 0 0;margin:0 auto 1rem;width:min(94%,44rem);z-index:50;background:#fff;border:var(--hair) solid var(--line2);border-radius:1.1rem;box-shadow:var(--shadow);padding:1.1rem 1.25rem}
+.messung p{margin:0 0 .9rem;font-size:.925rem}.messung a{text-decoration:underline}
+.messung .wahl{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.messung button,.handy button{font-family:inherit}

@@ -15,6 +15,7 @@ RELEASES = "https://github.com/StefanTheSpider/iou.fm/releases/latest"
 CSS = (ROOT / "site.css").read_text()
 (DOCS / "assets").mkdir(exist_ok=True)
 (DOCS / "assets" / "site.css").write_text(CSS)
+(DOCS / "assets" / "messung.js").write_text((ROOT / "messung.js").read_text())
 
 # --------------------------------------------------------------------------- Navigation
 FUNKTIONEN = [
@@ -63,7 +64,8 @@ FOOTER = f"""<footer>
         <a href="shop-anbindung.html">Alle Anbindungen</a></div>
       <div><h4>iou.fm</h4>
         <a href="preise.html">Preis</a><a href="sicherheit.html">Sicherheit</a><a href="download.html">Download</a>
-        <a href="anleitung.html">Anleitung</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a></div>
+        <a href="anleitung.html">Anleitung</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a>
+        <a href="#" data-messung>Cookie-Einstellungen</a></div>
     </div>
     <p style="margin:0">iou.fm wird entwickelt von der <a href="https://www.fork-and-merge.com" rel="noopener">Fork &amp; Merge UG (haftungsbeschränkt)</a>, Hamburg. Angebot richtet sich an Unternehmen, Preise netto zzgl. USt.</p>
   </div>
@@ -95,6 +97,24 @@ DOWNLOAD_JS = """<script>
   var p=((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||navigator.userAgent).toLowerCase();
   if(p.indexOf("mac")>-1)document.getElementById("dl-mac").classList.add("primary");
   if(p.indexOf("win")>-1)document.getElementById("dl-win").classList.add("primary");
+  ["mac","win"].forEach(function(o){document.getElementById("btn-"+o).addEventListener("click",function(){window.iouLead&&window.iouLead("download-"+o);});});
+  // Handy und Tablet: iou.fm läuft dort nicht, also den Link an den Rechner schicken.
+  var handy=/android|iphone|ipad|ipod/i.test(navigator.userAgent)||(p.indexOf("mac")>-1&&navigator.maxTouchPoints>1);
+  if(handy){
+    var url="https://iou.fork-and-merge.com/download.html", text="iou.fm für Mac und Windows laden: "+url;
+    var teilen=document.getElementById("teilen"), ok=document.getElementById("handy-ok");
+    var fertig=function(t,weg){ok.textContent=t;window.iouLead&&window.iouLead(weg);};
+    document.getElementById("handy").hidden=false;
+    document.getElementById("dl-mac").classList.remove("primary");
+    document.getElementById("mailen").href="mailto:?subject="+encodeURIComponent("iou.fm am Rechner laden")+"&body="+encodeURIComponent(text);
+    document.getElementById("mailen").addEventListener("click",function(){window.iouLead&&window.iouLead("link-mail");});
+    if(navigator.share){teilen.hidden=false;teilen.addEventListener("click",function(){
+      navigator.share({title:"iou.fm",text:"iou.fm für Mac und Windows laden",url:url}).then(function(){fertig("Link geteilt.","link-teilen");}).catch(function(){});});}
+    document.getElementById("kopieren").addEventListener("click",function(){
+      var nein=function(){ok.textContent="Kopieren geht hier nicht. Die Adresse: "+url;};
+      if(!navigator.clipboard)return nein();
+      navigator.clipboard.writeText(url).then(function(){fertig("Link kopiert.","link-kopieren");},nein);});
+  }
   fetch("https://api.github.com/repos/"+REPO+"/releases/latest",{headers:{"Accept":"application/vnd.github+json"}})
    .then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(rel){
      var a=rel.assets||[];var f=function(re){var x=a.find(function(y){return re.test(y.name);});return x?x.browser_download_url:null;};
@@ -160,6 +180,7 @@ def page(fname, title, desc, body, schema=None, extra_js=""):
 </main>
 {FOOTER}
 {JS}
+<script src="assets/messung.js"></script>
 {extra_js}
 </body>
 </html>
@@ -746,6 +767,12 @@ dl_body = f"""
   <p class="lead" style="margin-left:auto;margin-right:auto">Herunterladen, installieren, Firma anlegen. Ohne Zahlungsdaten. Updates kommen danach von selbst.</p>
 </div></div></header>
 <section style="padding-top:0"><div class="wrap narrow">
+  <div class="handy" id="handy" hidden>
+    <h2>Schick dir den Link an deinen Rechner</h2>
+    <p>iou.fm läuft auf Mac und Windows. Öffne den Link dort und starte deine 7 Tage.</p>
+    <div class="wege"><a class="btn-primary" id="mailen" href="mailto:">Per E-Mail an mich</a><button type="button" class="btn-ghost" id="teilen" hidden>Teilen</button><button type="button" class="btn-ghost" id="kopieren">Link kopieren</button></div>
+    <p class="ok" id="handy-ok" role="status"></p>
+  </div>
   <div class="downloads" id="downloads">
     <div class="dl" id="dl-mac"><div class="os">macOS</div><div class="hint">Apple Silicon und Intel · von Apple geprüft</div><a class="btn" id="btn-mac" href="{RELEASES}">Für Mac laden</a></div>
     <div class="dl" id="dl-win"><div class="os">Windows</div><div class="hint">Windows 10 und 11 (64 Bit)</div><a class="btn" id="btn-win" href="{RELEASES}">Für Windows laden</a></div>
