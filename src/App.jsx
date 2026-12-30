@@ -32,6 +32,7 @@ import { merken, aufrufer, geaenderteBereiche, protokollText } from "./lib/aende
 import { getFeed, getFulfillments, triggerSync, saveIntegration, getIntegration, shopifyOAuthStart, getAccountant, saveAccountant, sendAccountantNow, pushAppRefunds, sendInvoiceBelege, getInbox, saveInbox, getBelege, getBelegFiles, openBelegFile, fetchBelegFileBytes, uploadRechnungBelege, sendRechnungBelege, getRechnungBelegeFiles } from "./lib/feed.js";
 import { postfachAktiv, belegeVersenden, eingangAnDatev } from "./lib/postfach.js";
 import { invoke } from "@tauri-apps/api/core";
+import { warteAufAbo } from "./lib/aboWarten.js";
 import { getLicense, startCheckout, openPortal, setSeatPacks, claimOwner, licenseAllowsEbics, getOwnerCustomers, setAddons, reportSepaUsage } from "./lib/billing.js";
 
 import { openExternal } from "./lib/openExternal.js";
@@ -129,21 +130,51 @@ export default function App() {
     return () => window.removeEventListener("iou:sepa-created", onSepa);
   }, []);
 
+  // Beim Zurückkommen ins Fenster (z. B. von der Bezahlseite oder dem Kundenportal) sofort neu
+  // laden. Bei Fehlern bleibt der letzte Stand stehen; höchstens alle 3 s.
+  useEffect(() => {
+    let zuletzt = 0;
+    const nachladen = async () => {
+      const s = sessionRef.current;
+      if (document.visibilityState === "hidden" || !s?.tenantId || s.currentUser?.support) return;
+      if (Date.now() - zuletzt < 3000) return;
+      zuletzt = Date.now();
+      try {
+        const lic = await getLicense(s);
+        if (lic && sessionRef.current?.tenantId === s.tenantId) setLicense(lic);
+      } catch { /* still */ }
+    };
+    window.addEventListener("focus", nachladen);
+    document.addEventListener("visibilitychange", nachladen);
+    return () => { window.removeEventListener("focus", nachladen); document.removeEventListener("visibilitychange", nachladen); };
+  }, []);
+
+  // Nach dem Öffnen der Bezahlseite auf die Freischaltung warten (Banner, Paywall und Stammdaten).
+  const aboStoppRef = useRef(null);
+  const aufAboWarten = useCallback(() => {
+    aboStoppRef.current?.();
+    const tenantId = sessionRef.current?.tenantId;
+    aboStoppRef.current = warteAufAbo({
+      laden: () => getLicense(sessionRef.current),
+      weiter: () => {
+        const gleich = !!tenantId && sessionRef.current?.tenantId === tenantId;
+        if (!gleich) setBillingBusy("");
+        return gleich;
+      },
+      onStatus: setLicense,
+      onFertig: () => { setBillingBusy(""); setShowPaywall(false); },
+      onLangsam: () => setBillingBusy(""),
+    });
+  }, []);
+  useEffect(() => () => aboStoppRef.current?.(), []);
+
   // Abo abschließen: Stripe-Bezahlseite öffnen und auf Freischaltung warten.
   async function subscribe(plan = "usage", addons) {
     setBillingErr(""); setBillingBusy("checkout");
     try {
       const { url } = await startCheckout(sessionRef.current, plan, undefined, addons);
       await openExternal(url);
-      const started = Date.now();
-      const poll = setInterval(async () => {
-        try {
-          const lic = await getLicense(sessionRef.current);
-          if (lic) setLicense(lic);
-          if (lic?.active && (lic.status === "active" || lic.hasSubscription)) { clearInterval(poll); setBillingBusy(""); setShowPaywall(false); }
-        } catch { /* weiter */ }
-        if (Date.now() - started > 5 * 60 * 1000) { clearInterval(poll); setBillingBusy(""); }
-      }, 4000);
+      aufAboWarten();
     } catch (e) { setBillingErr(e.message || "Fehler."); setBillingBusy(""); }
   }
   async function manageBilling() {
@@ -600,7 +631,8 @@ export default function App() {
     customers: () => getOwnerCustomers(sessionRef.current),
     open: openExternal,
     refresh: refreshLicense,
-  }), [refreshLicense]);
+    warten: aufAboWarten,
+  }), [refreshLicense, aufAboWarten]);
 
   const UpdateBanner = () => update ? (
     <div className="update-banner">

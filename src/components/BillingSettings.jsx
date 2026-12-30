@@ -37,7 +37,7 @@ export default function BillingSettings({ billing, license, tenantId = "" }) {
     setMsg(firstChargeAt
       ? `Bezahlseite geöffnet. Die Lastschrift wird jetzt hinterlegt, abgebucht wird erst ab ${fmtDay(firstChargeAt)}.`
       : "Bezahlseite geöffnet – nach Abschluss aktualisiert sich der Status automatisch.");
-    setTimeout(() => billing.refresh(), 12000);
+    billing.warten();
   });
   const portal = () => go("portal", async () => {
     const { url } = await billing.portal();
