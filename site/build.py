@@ -41,11 +41,11 @@ def nav():
       <a class="hideS" href="shop-anbindung.html">Shop-Anbindung</a>
       <a class="hideS" href="preise.html">Preis</a>
       <a class="hideS" href="anleitung.html">Anleitung</a>
-      <a class="btn-primary" href="download.html">Kostenlos testen</a>
+      <a class="btn-primary" id="nav-laden" href="download.html">Download</a>
     </div>
     <button class="burger" type="button" aria-expanded="false" aria-controls="mnav">Menü</button>
   </div>
-  <div class="mnav" id="mnav">{mob}<div class="sep"></div><a href="shop-anbindung.html">Shop-Anbindung</a><a href="preise.html">Preis</a><a href="anleitung.html">Anleitung</a><a href="download.html">Kostenlos testen</a></div>
+  <div class="mnav" id="mnav">{mob}<div class="sep"></div><a href="shop-anbindung.html">Shop-Anbindung</a><a href="preise.html">Preis</a><a href="anleitung.html">Anleitung</a><a href="download.html">Download</a></div>
 </nav>"""
 
 
@@ -73,6 +73,10 @@ FOOTER = f"""<footer>
 
 JS = """<script>
 (function(){
+  // Rechner erkennen: Download-Knöpfe laden mit einem Klick gleich die passende Version.
+  var ua=navigator.userAgent, os=/android|iphone|ipad|ipod/i.test(ua)||(/mac/i.test(ua)&&navigator.maxTouchPoints>1)?"":/mac/i.test(ua)?"mac":/windows/i.test(ua)?"win":"";
+  if(os){document.querySelectorAll('a.btn-primary[href="download.html"]').forEach(function(a){a.href="download.html#"+os;});
+    var n=document.getElementById("nav-laden");if(n)n.textContent=os==="mac"?"Für Mac laden":"Für Windows laden";}
   var b=document.querySelector('.burger'),m=document.getElementById('mnav');
   if(b&&m)b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});
   var box=document.querySelector('#film .film');
@@ -115,11 +119,23 @@ DOWNLOAD_JS = """<script>
       if(!navigator.clipboard)return nein();
       navigator.clipboard.writeText(url).then(function(){fertig("Link kopiert.","link-kopieren");},nein);});
   }
+  // Mit #mac oder #win startet der Download von selbst, einmal je Klick.
+  var geladen=false, starten=function(){
+    var o=(location.hash.match(/^#(mac|win)$/)||[])[1];
+    if(!o||!geladen||handy)return;
+    var ziel=document.getElementById("btn-"+o), s=document.getElementById("start");
+    history.replaceState(null,"",location.pathname+location.search);
+    document.getElementById("start-link").href=ziel.href;s.hidden=false;
+    window.iouLead&&window.iouLead("download-"+o);
+    location.href=ziel.href;
+  };
+  window.addEventListener("hashchange",starten);
   fetch("https://api.github.com/repos/"+REPO+"/releases/latest",{headers:{"Accept":"application/vnd.github+json"}})
    .then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(rel){
      var a=rel.assets||[];var f=function(re){var x=a.find(function(y){return re.test(y.name);});return x?x.browser_download_url:null;};
      var mac=f(/universal\\.dmg$/i)||f(/\\.dmg$/i), win=f(/x64-setup\\.exe$/i)||f(/\\.exe$/i)||f(/\\.msi$/i);
      if(mac)document.getElementById("btn-mac").href=mac; if(win)document.getElementById("btn-win").href=win;
+     geladen=!!(mac&&win);starten();
      var d=rel.published_at?new Date(rel.published_at).toLocaleDateString("de-DE"):"";
      document.getElementById("ver").textContent="Aktuelle Version "+(rel.tag_name||"")+(d?" · "+d:"");
    }).catch(function(){document.getElementById("ver").innerHTML='Aktuelle Version auf der <a href="https://github.com/'+REPO+'/releases/latest">Releases-Seite</a>.';});
@@ -773,6 +789,7 @@ dl_body = f"""
     <div class="wege"><a class="btn-primary" id="mailen" href="mailto:">Per E-Mail an mich</a><button type="button" class="btn-ghost" id="teilen" hidden>Teilen</button><button type="button" class="btn-ghost" id="kopieren">Link kopieren</button></div>
     <p class="ok" id="handy-ok" role="status"></p>
   </div>
+  <p class="start" id="start" role="status" hidden>Dein Download startet. Falls nicht, <a id="start-link" href="{RELEASES}">hier klicken</a>.</p>
   <div class="downloads" id="downloads">
     <div class="dl" id="dl-mac"><div class="os">macOS</div><div class="hint">Apple Silicon und Intel · von Apple geprüft</div><a class="btn" id="btn-mac" href="{RELEASES}">Für Mac laden</a></div>
     <div class="dl" id="dl-win"><div class="os">Windows</div><div class="hint">Windows 10 und 11 (64 Bit)</div><a class="btn" id="btn-win" href="{RELEASES}">Für Windows laden</a></div>

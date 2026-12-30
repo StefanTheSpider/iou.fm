@@ -30,11 +30,11 @@
       <a class="hideS" href="shop-anbindung.html">Shop-Anbindung</a>
       <a class="hideS" href="preise.html">Preis</a>
       <a class="hideS" href="anleitung.html">Anleitung</a>
-      <a class="btn-primary" href="download.html">Kostenlos testen</a>
+      <a class="btn-primary" id="nav-laden" href="download.html">Download</a>
     </div>
     <button class="burger" type="button" aria-expanded="false" aria-controls="mnav">Menü</button>
   </div>
-  <div class="mnav" id="mnav"><a href="e-rechnung.html">Rechnungen & E-Rechnung</a><a href="eingangsrechnungen.html">Lieferanten bezahlen</a><a href="erstattungen.html">Shop-Erstattungen</a><a href="gehaelter.html">Gehälter überweisen</a><a href="belege.html">Belege & Steuerberater</a><a href="ebics.html">Direkt an die Bank</a><a href="shopify.html">Shopify</a><a href="sicherheit.html">Sicherheit</a><div class="sep"></div><a href="shop-anbindung.html">Shop-Anbindung</a><a href="preise.html">Preis</a><a href="anleitung.html">Anleitung</a><a href="download.html">Kostenlos testen</a></div>
+  <div class="mnav" id="mnav"><a href="e-rechnung.html">Rechnungen & E-Rechnung</a><a href="eingangsrechnungen.html">Lieferanten bezahlen</a><a href="erstattungen.html">Shop-Erstattungen</a><a href="gehaelter.html">Gehälter überweisen</a><a href="belege.html">Belege & Steuerberater</a><a href="ebics.html">Direkt an die Bank</a><a href="shopify.html">Shopify</a><a href="sicherheit.html">Sicherheit</a><div class="sep"></div><a href="shop-anbindung.html">Shop-Anbindung</a><a href="preise.html">Preis</a><a href="anleitung.html">Anleitung</a><a href="download.html">Download</a></div>
 </nav>
 <main id="top">
 <header class="phero solo">
@@ -79,6 +79,10 @@
 </footer>
 <script>
 (function(){
+  // Rechner erkennen: Download-Knöpfe laden mit einem Klick gleich die passende Version.
+  var ua=navigator.userAgent, os=/android|iphone|ipad|ipod/i.test(ua)||(/mac/i.test(ua)&&navigator.maxTouchPoints>1)?"":/mac/i.test(ua)?"mac":/windows/i.test(ua)?"win":"";
+  if(os){document.querySelectorAll('a.btn-primary[href="download.html"]').forEach(function(a){a.href="download.html#"+os;});
+    var n=document.getElementById("nav-laden");if(n)n.textContent=os==="mac"?"Für Mac laden":"Für Windows laden";}
   var b=document.querySelector('.burger'),m=document.getElementById('mnav');
   if(b&&m)b.addEventListener('click',function(){var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});
   var box=document.querySelector('#film .film');
